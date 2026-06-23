@@ -1,17 +1,85 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
+import React, { useCallback, useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function ManageAccountScreen() {
   const router = useRouter();
-  const [username, setUsername] = useState('พีค'); // ใส่เป็นตัวแปรธรรมดาไว้ก่อนเพื่อแก้ Error
+  
+  const [username, setUsername] = useState('กำลังโหลด...'); 
+  const [userLevel, setUserLevel] = useState(''); 
+  
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+
+  useFocusEffect(
+    useCallback(() => {
+      const fetchUserData = async () => {
+        try {
+          const storedName = await SecureStore.getItemAsync('username');
+          
+          if (storedName) {
+            setUsername(storedName);
+            
+            const safeUsername = encodeURIComponent(storedName);
+            const response = await fetch(`http://10.0.2.2:8000/api/users/${safeUsername}`);
+            const data = await response.json();
+
+            console.log('ข้อมูลที่ได้จากหลังบ้าน (จัดการบัญชี):', data);
+
+            if (data.success) {
+              setUserLevel(data.user.level);
+            } else {
+              setUserLevel('');
+            }
+          } else {
+            setUsername('ผู้ใช้งาน');
+            setUserLevel('');
+          }
+        } catch (error) {
+          console.error('ดึงข้อมูลล้มเหลว:', error);
+          setUserLevel(''); 
+        }
+      };
+
+      fetchUserData();
+    }, [])
+  );
 
   const handleUpdateProfile = () => {
     Alert.alert('สำเร็จ', 'อัปเดตข้อมูลบัญชีเรียบร้อยแล้วครับ');
   };
+
+  const getRoleDisplay = (level: string) => {
+    if (level === 'admin') {
+      return {
+        badgeText: 'แอดมิน',
+        badgeBg: 'bg-amber-100 border-amber-300',
+        badgeTextColor: 'text-amber-600',
+        fullText: 'ผู้ดูแลระบบ (Admin)',
+        iconColor: '#fbbf24'
+      };
+    } else if (level === 'user') {
+      return {
+        badgeText: 'ผู้ใช้ทั่วไป',
+        badgeBg: 'bg-green-100 border-green-300',
+        badgeTextColor: 'text-[#5b8c4d]',
+        fullText: 'ผู้ใช้งานทั่วไป (User)',
+        iconColor: '#5b8c4d'
+      };
+    } else {
+      return {
+        badgeText: 'ไม่ระบุ',
+        badgeBg: 'bg-slate-100 border-slate-300',
+        badgeTextColor: 'text-slate-500',
+        fullText: 'ไม่ระบุตำแหน่ง (Unspecified)',
+        iconColor: '#94a3b8'
+      };
+    }
+  };
+
+  const roleDisplay = getRoleDisplay(userLevel);
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
@@ -27,13 +95,21 @@ export default function ManageAccountScreen() {
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 60 }}>
-        {/* ส่วนแสดง Avatar */}
+        {/* ส่วนแสดง Avatar และสถานะ */}
         <View className="items-center mt-6">
           <View className="w-24 h-24 bg-[#e2edd9] rounded-full items-center justify-center border-4 border-white shadow-sm">
             <FontAwesome name="user" size={48} color="#5b8c4d" />
           </View>
-          <Text className="text-lg font-black text-slate-800 mt-3">{username}</Text>
-          <Text className="text-xs font-bold text-slate-400">ผู้ใช้งานระบบ plook pinto</Text>
+          
+          <View className="flex-row items-center mt-3">
+            <Text className="text-lg font-black text-slate-800">{username}</Text>
+            <View className={`ml-2 px-2.5 py-0.5 rounded-full border ${roleDisplay.badgeBg}`}>
+              <Text className={`text-[10px] font-black ${roleDisplay.badgeTextColor}`}>
+                {roleDisplay.badgeText}
+              </Text>
+            </View>
+          </View>
+          <Text className="text-xs font-bold text-slate-400 mt-1">ผู้ใช้งานระบบ Plook Pinto</Text>
         </View>
 
         {/* ฟอร์มกรอกข้อมูล */}
@@ -47,6 +123,16 @@ export default function ManageAccountScreen() {
             <View className="bg-slate-50 rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-2.5">
               <FontAwesome name="user-o" size={16} color="#94a3b8" />
               <Text className="text-slate-500 font-bold text-sm ml-2.5">{username}</Text>
+            </View>
+          </View>
+          
+          <View className="mb-4">
+            <Text className="text-xs font-bold text-slate-500 mb-1.5">สถานะบัญชี (ตำแหน่ง)</Text>
+            <View className="bg-slate-100 rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-2.5">
+              <FontAwesome name="shield" size={16} color={roleDisplay.iconColor} />
+              <Text className="text-slate-500 font-bold text-sm ml-2.5">
+                {roleDisplay.fullText}
+              </Text>
             </View>
           </View>
 

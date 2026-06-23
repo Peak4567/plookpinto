@@ -5,11 +5,15 @@ module.exports = {
     "./src/components/**/*.{js,jsx,ts,tsx}"
   ],
   theme: {
-    extend: {},
+    extend: {
+      fontFamily: {
+        'ibm': ['IBM-Regular'],
+        'ibm-bold': ['IBM-Bold'],
+      }
+    },
   },
   plugins: [],
   corePlugins: {
-    // ปิดตัวแปลงที่ทำให้เกิด Async บั๊กใน React Native บางตัว
     preflight: false, 
   }
 }

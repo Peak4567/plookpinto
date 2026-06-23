@@ -1,11 +1,11 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link } from 'expo-router';
-import React, { useState } from 'react';
-import { Image, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
+import React from 'react';
+import { Image, Text, TouchableOpacity, View } from 'react-native';
 import LogoImg from '../assets/images/logo.png';
 
 export default function Header() {
-  const [searchQuery, setSearchQuery] = useState('');
+  const router = useRouter();
 
   return (
     <View className="bg-white px-4 pt-14 pb-3 flex-row items-center justify-between shadow-sm">
@@ -25,24 +25,23 @@ export default function Header() {
           plook pinto
         </Text>
         
-        <View className="bg-emerald-100/60 border border-emerald-200/50 rounded-lg flex-row items-center px-3 h-8 justify-between">
-          <TextInput 
-            className="text-slate-800 font-bold text-xs flex-1 h-full p-0 text-center"
-            placeholder="Search Box"
-            placeholderTextColor="#475569"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
+        <TouchableOpacity 
+          onPress={() => router.push('/search')}
+          className="bg-emerald-100/60 border border-emerald-200/50 rounded-lg flex-row items-center px-3 h-8 justify-between"
+        >
+          <Text className="text-slate-500 font-bold text-xs flex-1 text-center">
+            ค้นหาสินค้า...
+          </Text>
           <FontAwesome name="search" size={13} color="#15803d" />
-        </View>
+        </TouchableOpacity>
       </View>
 
       <Link href="/notification" asChild>
         <TouchableOpacity className="w-[45px] items-center justify-center relative">
-        <View className="p-2">
-          <FontAwesome name="bell" size={26} color="#71a062" />
-        </View>
-      <View className="absolute top-2 right-2 w-2.5 h-2.5 bg-emerald-600 rounded-full border border-white" />
+          <View className="p-2">
+            <FontAwesome name="bell" size={26} color="#71a062" />
+          </View>
+          <View className="absolute top-2 right-2 w-2.5 h-2.5 bg-emerald-600 rounded-full border border-white" />
         </TouchableOpacity>
       </Link>
 

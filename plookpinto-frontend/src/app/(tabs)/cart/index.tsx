@@ -2,15 +2,14 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import React, { useState } from 'react';
 import {
-    Alert,
-    Image,
-    ScrollView,
-    Text,
-    TouchableOpacity,
-    View
+  Alert,
+  Image,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
 
-// ข้อมูลจำลองสินค้าในตะกร้า 🌱
 const INITIAL_CART_ITEMS = [
   {
     id: '1',
@@ -38,7 +37,6 @@ const INITIAL_CART_ITEMS = [
 export default function CartScreen() {
   const [items, setItems] = useState(INITIAL_CART_ITEMS);
 
-  // ฟังก์ชันเพิ่ม/ลดจำนวนสินค้า
   const updateQuantity = (id: string, type: 'plus' | 'minus') => {
     setItems(items.map(item => {
       if (item.id === id) {
@@ -49,7 +47,6 @@ export default function CartScreen() {
     }));
   };
 
-  // ฟังก์ชันลบสินค้าออกจากตะกร้า
   const removeItem = (id: string) => {
     Alert.alert('ยืนยัน', 'ต้องการลบสินค้านี้ออกจากตะกร้าใช่ไหม?', [
       { text: 'ยกเลิก', style: 'cancel' },
@@ -57,14 +54,12 @@ export default function CartScreen() {
     ]);
   };
 
-  // คำนวณราคารวม
   const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const shipping = items.length > 0 ? 50 : 0;
   const total = subtotal + shipping;
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
-      {/* ─── แถบหัวบนสุด (Header) ─── */}
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100 shadow-sm">
         <Link href="/home" asChild>
           <TouchableOpacity className="flex-row items-center p-1">
@@ -73,7 +68,7 @@ export default function CartScreen() {
           </TouchableOpacity>
         </Link>
         <Text className="text-xl font-black text-[#5b8c4d]">ตะกร้าของคุณ</Text>
-        <View className="w-10" /> {/* ตัวเว้นวรรคให้หัวข้ออยู่ตรงกลาง */}
+        <View className="w-10" />
       </View>
 
       {items.length > 0 ? (
@@ -87,14 +82,12 @@ export default function CartScreen() {
                 key={item.id} 
                 className="bg-white rounded-2xl p-3 mb-4 flex-row border border-slate-100 shadow-sm"
               >
-                {/* รูปสินค้า */}
                 <Image 
                   source={{ uri: item.image }} 
                   className="w-20 h-20 rounded-xl bg-slate-100"
                   resizeMode="cover"
                 />
                 
-                {/* รายละเอียดสินค้า */}
                 <View className="flex-1 ml-3 justify-between">
                   <View className="flex-row justify-between">
                     <Text className="text-sm font-black text-slate-800 flex-1 mr-2" numberOfLines={1}>
@@ -109,7 +102,6 @@ export default function CartScreen() {
                     ฿{item.price.toLocaleString()}
                   </Text>
 
-                  {/* ตัวปรับจำนวนสินค้า */}
                   <View className="flex-row items-center justify-between mt-2">
                     <View className="flex-row items-center bg-slate-50 rounded-lg border border-slate-200">
                       <TouchableOpacity 
@@ -135,7 +127,6 @@ export default function CartScreen() {
             ))}
           </ScrollView>
 
-          {/* ─── ส่วนสรุปราคาด้านล่าง (Summary Card) ─── */}
           <View className="bg-white px-6 pt-6 pb-10 border-t border-slate-100 shadow-2xl">
             <View className="flex-row justify-between mb-2">
               <Text className="text-slate-500 font-bold">รวมค่าสินค้า</Text>
@@ -160,7 +151,6 @@ export default function CartScreen() {
           </View>
         </View>
       ) : (
-        /* กรณีตะกร้าว่างเปล่า */
         <View className="flex-1 items-center justify-center px-10">
           <View className="w-24 h-24 bg-slate-100 rounded-full items-center justify-center mb-4">
             <FontAwesome name="shopping-basket" size={40} color="#cbd5e0" />

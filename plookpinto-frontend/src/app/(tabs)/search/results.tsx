@@ -1,0 +1,110 @@
+import { FontAwesome } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+
+interface Product {
+  id: number;
+  name: string;
+  price: number;
+  image_url?: string;
+  sold?: number;
+}
+
+export default function SearchResultsScreen() {
+  const router = useRouter();
+  const { q } = useLocalSearchParams();
+  const [activeTab, setActiveTab] = useState('ที่เกี่ยวข้อง');
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const tabs = ['ที่เกี่ยวข้อง', 'ล่าสุด', 'สินค้าขายดี', 'ราคา'];
+
+  useEffect(() => {
+    const fetchSearchResults = async () => {
+      setIsLoading(true);
+      try {
+        const response = await fetch(`http://10.0.2.2:8000/api/search-products?q=${encodeURIComponent(q as string)}`);
+        
+        if (response.ok) {
+          const data = await response.json();
+          setProducts(data);
+        }
+      } catch (error) {
+        console.error("Error:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (q) {
+      fetchSearchResults();
+    }
+  }, [q]);
+
+  return (
+    <View className="flex-1 bg-[#f8f9fa]">
+      <View className="pt-14 pb-2 px-4 bg-white flex-row items-center border-b border-slate-100 z-10">
+        <TouchableOpacity onPress={() => router.back()} className="mr-3">
+          <FontAwesome name="arrow-left" size={20} color="#5b8c4d" />
+        </TouchableOpacity>
+        <View className="flex-1 flex-row items-center bg-slate-100 rounded-xl px-4 py-2 border border-slate-200">
+          <FontAwesome name="search" size={16} color="#5b8c4d" />
+          <Text className="font-ibm-bold ml-3 text-slate-800 flex-1">{q}</Text>
+        </View>
+      </View>
+
+      <View className="bg-white flex-row border-b border-slate-200">
+        {tabs.map((tab) => (
+          <TouchableOpacity 
+            key={tab} 
+            onPress={() => setActiveTab(tab)}
+            className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-[#5b8c4d]' : 'border-transparent'}`}
+          >
+            <View className="flex-row items-center">
+              <Text className={`font-ibm-bold text-xs ${activeTab === tab ? 'text-[#5b8c4d]' : 'text-slate-500'}`}>
+                {tab}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 8 }}>
+        {isLoading ? (
+          <View className="py-10 items-center justify-center">
+            <ActivityIndicator size="large" color="#5b8c4d" />
+          </View>
+        ) : products.length > 0 ? (
+          <View className="flex-row flex-wrap justify-between">
+            {products.map((item) => (
+              <View key={item.id} className="w-[49%] bg-white rounded-lg mb-2 overflow-hidden border border-slate-200 shadow-sm">
+                <Image 
+                  source={{ uri: item.image_url || 'https://via.placeholder.com/150' }} 
+                  className="w-full h-40 bg-slate-100" 
+                  resizeMode="cover" 
+                />
+                <View className="p-2">
+                  <Text className="font-ibm-bold text-xs text-slate-800 mb-2" numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  <View className="flex-row items-center justify-between mt-1">
+                    <Text className="font-ibm-bold text-sm text-[#5b8c4d]">฿{item.price}</Text>
+                    {/* ถ้ายังไม่มีคอลัมน์ sold ให้โชว์เลข 0 ไปก่อน */}
+                    <Text className="font-ibm text-[9px] text-slate-400">
+                      ขายแล้ว {item.sold || 0}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View className="py-10 items-center justify-center">
+            <Text className="font-ibm-bold text-slate-400">ไม่พบสินค้าที่ค้นหา</Text>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}

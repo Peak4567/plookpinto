@@ -10,29 +10,51 @@ export default function AccountScreen() {
   const [currentUsername, setCurrentUsername] = useState('-'); 
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   
-  // 🌟 1. เพิ่ม State สำหรับจำว่าผู้ใช้เลือกโหมดไหนอยู่ ('user' หรือ 'seller')
   const [activeRole, setActiveRole] = useState<'user' | 'seller'>('user');
+  const [userLevel, setUserLevel] = useState('user');
 
-  // ดึงสถานะจาก SecureStore ทุกครั้งที่ผู้ใช้สลับหน้าจอกลับเข้ามาหน้านี้
   useFocusEffect(
     useCallback(() => {
-      const checkLoginStatus = async () => {
+      const fetchUserDataFromDB = async () => {
         try {
           const token = await SecureStore.getItemAsync('userToken');
-          const storedName = await SecureStore.getItemAsync('username');
+          const storedName = await SecureStore.getItemAsync('username'); // ใช้ username หรือ ID อ้างอิง
           
-          if (token === 'isLoggedIn_True') {
-            setIsLoggedIn(true);
-            setCurrentUsername(storedName || 'ผู้ใช้งาน');
+          if (token === 'isLoggedIn_True' && storedName) {
+            
+            const response = await fetch(`http://10.0.2.2:8000/api/users/${storedName}`);
+            const data = await response.json();
+
+            if (data.success) {
+              setIsLoggedIn(true);
+              setCurrentUsername(data.user.username);
+              setUserLevel(data.user.level); 
+              
+              await SecureStore.setItemAsync('userLevel', data.user.level);
+            } else {
+              setIsLoggedIn(false);
+              setCurrentUsername('-');
+              setUserLevel('user');
+            }
+
           } else {
             setIsLoggedIn(false);
             setCurrentUsername('-');
+            setUserLevel('user');
           }
         } catch (error) {
-          console.error('Error checking login status:', error);
+          console.error('Network Error หรือหลังบ้านยังไม่เปิด:', error);
+          const backupName = await SecureStore.getItemAsync('username');
+          const backupLevel = await SecureStore.getItemAsync('userLevel');
+          if (backupName) {
+             setIsLoggedIn(true);
+             setCurrentUsername(backupName);
+             setUserLevel(backupLevel || 'user');
+          }
         }
       };
-      checkLoginStatus();
+
+      fetchUserDataFromDB();
     }, [])
   );
 
@@ -51,9 +73,11 @@ export default function AccountScreen() {
       setLogoutModalVisible(false); 
       await SecureStore.deleteItemAsync('userToken'); 
       await SecureStore.deleteItemAsync('username'); 
+      await SecureStore.deleteItemAsync('userLevel'); 
       
       setIsLoggedIn(false);
       setCurrentUsername('-');
+      setUserLevel('user');
       router.replace('/home'); 
     } catch (error) {
       console.error('Error during logout:', error);
@@ -62,7 +86,6 @@ export default function AccountScreen() {
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
-      {/* ส่วนหัวแอปพลิเคชัน Header */}
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
         <Link href="/home" asChild>
           <TouchableOpacity className="flex-row items-center">
@@ -121,10 +144,7 @@ export default function AccountScreen() {
           </View>
         )}
 
-        {/* บล็อกแสดงข้อมูลรายละเอียดผู้ใช้งานและการ์ดที่อยู่ */}
         <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-          
-          {/* 🌟 2. ปรับปรุงแท็บสลับโหมดผู้ซื้อ / ผู้ขาย ให้กดสลับคลาสสีได้ตามโหมดที่เลือกจริง */}
           <View className="flex-row h-10 border-b border-slate-100">
             <TouchableOpacity 
               onPress={() => setActiveRole('user')}
@@ -156,9 +176,7 @@ export default function AccountScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* 🌟 3. เงื่อนไขสลับการแสดงผลข้อมูลตามปุ่มที่พีคกดเลือก */}
             {activeRole === 'user' ? (
-              // ข้อมูลฝั่งผู้ซื้อ (User Address)
               <View className="w-[55%] pl-2 justify-between">
                 <View className="border-b border-slate-100 pb-1">
                   <Text className="text-[11px] font-bold text-slate-700">ชื่อบัญชี: {currentUsername}</Text>
@@ -169,7 +187,6 @@ export default function AccountScreen() {
                 <View className="py-1"><Text className="text-[11px] font-bold text-slate-700">จังหวัด -</Text></View>
               </View>
             ) : (
-              // ข้อมูลฝั่งร้านค้าผู้ขาย (Seller Shop Data)
               <View className="w-[55%] pl-2 justify-between">
                 <View className="border-b border-slate-100 pb-1">
                   <Text className="text-[11px] font-black text-[#5b8c4d]">ร้านค้า: สวนผักอินทรีย์ของ {currentUsername}</Text>
@@ -203,7 +220,17 @@ export default function AccountScreen() {
           </Link>
         </View>
 
-        {/* รายการเมนูอื่นๆ ลูปแสดงผลอย่างเป็นระเบียบ */}
+        {isLoggedIn && userLevel === 'admin' && (
+          <View className="mx-4 mt-4">
+            <Link href="/admin" asChild>
+              <TouchableOpacity className="bg-slate-800 rounded-xl py-3.5 flex-row items-center justify-center shadow-lg active:bg-slate-900 border border-slate-700">
+                <FontAwesome name="shield" size={16} color="#fbbf24" />
+                <Text className="text-xs font-black text-white ml-2 tracking-wide">เข้าสู่ระบบสั่งการแอดมิน</Text>
+              </TouchableOpacity>
+            </Link>
+          </View>
+        )}
+
         <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           {menuItems.map((item, index) => {
             const Content = (
@@ -238,7 +265,6 @@ export default function AccountScreen() {
         </View>
       </ScrollView>
 
-      {/* โมดอลแจ้งเตือนออกจากระบบ */}
       <Modal
         animationType="fade"
         transparent={true}

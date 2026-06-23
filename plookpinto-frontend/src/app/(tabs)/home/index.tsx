@@ -15,15 +15,12 @@ interface Product {
 export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   
-  // 📍 1. เปลี่ยนจาก Array ล็อกตายตัว มาเป็น State รอรับจากฐานข้อมูลคอมพีค
   const [popularProducts, setPopularProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // 📍 2. ดึงข้อมูลจาก API หลังบ้านทันทีเมื่อเปิดหน้าจอขึ้นมา
   useEffect(() => {
     const fetchPopularProducts = async () => {
       try {
-        // 💡 เปลี่ยนตัวเลขพอร์ตเป็น 8000 ให้ตรงกับระบบหลังบ้านล่าสุดของพีคครับ
         const response = await fetch('http://10.0.2.2:8000/api/popular-products');
         const data = await response.json();
         
@@ -64,7 +61,6 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* ส่วน Banner */}
         <View className="mx-4 mt-4 bg-white border border-slate-200 rounded-2xl flex-row overflow-hidden h-36 shadow-sm">
           <View className="flex-1 items-center justify-center bg-white">
             <Text className="text-xl font-black tracking-wider text-slate-800">Banner</Text>
@@ -74,9 +70,9 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ส่วน หมวดหมู่ */}
         <View className="mt-5 px-4">
-          <Text className="text-base font-black text-slate-900 mb-3">หมวดหมู่</Text>
+          <Text className="text-base font-black text-slate-900 mb-3"> หมวดหมู่</Text>
+          
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
             {categories.map((item) => (
               <TouchableOpacity key={item.id} className="bg-white border border-slate-200 rounded-full flex-row items-center px-4 py-1.5 mr-2 shadow-sm">
@@ -90,7 +86,6 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
         
-        {/* 📍 ส่วน สินค้าขายดี (อัปเดตดึงข้อมูล Dynamic และแสดงผลสวยงามขึ้น) */}
         <View className="mt-5 px-4">
           <Text className="text-base font-black text-slate-900 mb-3">สินค้าขายดี</Text>
           
@@ -121,7 +116,6 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* ส่วน โฆษณาสินค้า */}
         <View className="mt-6 px-4">
           <Text className="text-base font-black text-green-800 text-center mb-4">โฆษณาสินค้า</Text>
           <View className="flex-row flex-wrap justify-between">
