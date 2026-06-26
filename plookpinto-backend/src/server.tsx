@@ -12,6 +12,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+app.use('/uploads', express.static('uploads'));
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL || 'postgresql://postgres:peak@localhost:5432/plookpinto_db',
 });

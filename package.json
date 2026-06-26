@@ -5,6 +5,11 @@
     "dev": "concurrently \"cd plookpinto-frontend && npx expo start\" \"npm run dev --prefix plookpinto-backend\""
   },
   "devDependencies": {
+    "@types/multer": "^2.1.0",
     "concurrently": "^10.0.3"
+  },
+  "dependencies": {
+    "axios": "^1.18.1",
+    "multer": "^2.2.0"
   }
 }

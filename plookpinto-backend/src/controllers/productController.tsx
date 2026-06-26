@@ -6,7 +6,7 @@ export const getPopularProducts = async (req: Request, res: Response): Promise<v
     res.status(200).json(result.rows);
   } catch (error) {
     if (error instanceof Error) {
-      console.error('❌ Get Popular Products Error:', error.message);
+      console.error('Get Popular Products Error:', error.message);
     }
     res.status(500).json({ error: 'เกิดข้อผิดพลาดที่ระบบหลังบ้านในการดึงข้อมูลสินค้า' });
   }
