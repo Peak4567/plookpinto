@@ -16,26 +16,26 @@ export default function ProductStockScreen() {
         <Link href="/account" asChild>
           <TouchableOpacity className="flex-row items-center">
             <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-bold text-slate-700 ml-1">กลับ</Text>
+            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
           </TouchableOpacity>
         </Link>
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-black text-[#5b8c4d]">สินค้าคงเหลือ</Text>
+          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">สินค้าคงเหลือ</Text>
         </View>
         <View className="w-10" />
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
         <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-4">
-          <Text className="text-xs font-black text-slate-400 uppercase tracking-wider mb-2">สรุปคลังสินค้า</Text>
+          <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider mb-2">สรุปคลังสินค้า</Text>
           <View className="flex-row justify-between pt-2">
             <View className="items-center flex-1 border-r border-slate-100">
-              <Text className="text-xs font-bold text-slate-500">รายการทั้งหมด</Text>
-              <Text className="text-xl font-black text-slate-800 mt-1">3</Text>
+              <Text className="text-xs font-ibm-bold text-slate-500">รายการทั้งหมด</Text>
+              <Text className="text-xl font-ibm-bold text-slate-800 mt-1">3</Text>
             </View>
             <View className="items-center flex-1">
-              <Text className="text-xs font-bold text-amber-500">สินค้าใกล้หมด</Text>
-              <Text className="text-xl font-black text-amber-500 mt-1">1</Text>
+              <Text className="text-xs font-ibm-bold text-amber-500">สินค้าใกล้หมด</Text>
+              <Text className="text-xl font-ibm-bold text-amber-500 mt-1">1</Text>
             </View>
           </View>
         </View>
@@ -48,16 +48,16 @@ export default function ProductStockScreen() {
                   <Text className="text-xl">{item.icon}</Text>
                 </View>
                 <View className="ml-3 flex-1">
-                  <Text className="text-xs font-black text-slate-800" numberOfLines={1}>{item.name}</Text>
-                  <Text className="text-[10px] font-bold text-slate-400 mt-0.5">ราคาชิ้นละ: ฿{item.price}</Text>
+                  <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={1}>{item.name}</Text>
+                  <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">ราคาชิ้นละ: ฿{item.price}</Text>
                 </View>
               </View>
               <View className="items-end">
-                <Text className={`text-sm font-black ${item.status === 'low' ? 'text-rose-500' : 'text-slate-800'}`}>
+                <Text className={`text-sm font-ibm-bold ${item.status === 'low' ? 'text-rose-500' : 'text-slate-800'}`}>
                   {item.stock} {item.unit}
                 </Text>
                 {item.status === 'low' && (
-                  <Text className="text-[9px] font-bold text-rose-500 mt-0.5">ใกล้หมดแล้ว</Text>
+                  <Text className="text-[9px] font-ibm-bold text-rose-500 mt-0.5">ใกล้หมดแล้ว</Text>
                 )}
               </View>
             </View>

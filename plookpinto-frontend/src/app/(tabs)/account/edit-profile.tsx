@@ -24,9 +24,9 @@ export default function EditProfileScreen() {
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100 shadow-sm">
         <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-bold text-slate-700 ml-1">ยกเลิก</Text>
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">ยกเลิก</Text>
         </TouchableOpacity>
-        <Text className="text-lg font-black text-slate-800">แก้ไขโปรไฟล์</Text>
+        <Text className="text-lg font-ibm-bold text-slate-800">แก้ไขโปรไฟล์</Text>
         <View className="w-10" />
       </View>
 
@@ -39,16 +39,16 @@ export default function EditProfileScreen() {
               <FontAwesome name="camera" size={12} color="white" />
             </View>
           </TouchableOpacity>
-          <Text className="text-xs font-bold text-[#5b8c4d] mt-3">แตะเพื่อเปลี่ยนรูปโปรไฟล์</Text>
+          <Text className="text-xs font-ibm-bold text-[#5b8c4d] mt-3">แตะเพื่อเปลี่ยนรูปโปรไฟล์</Text>
         </View>
 
         {/* ฟอร์มกรอกชื่อ */}
         <View className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-6">
-          <Text className="text-xs font-black text-slate-500 mb-2">ชื่อบัญชีผู้ใช้งาน</Text>
+          <Text className="text-xs font-ibm-bold text-slate-500 mb-2">ชื่อบัญชีผู้ใช้งาน</Text>
           <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3">
             <FontAwesome name="user" size={16} color="#5b8c4d" className="mr-2" />
             <TextInput
-              className="flex-1 text-slate-800 font-bold text-sm h-11"
+              className="flex-1 text-slate-800 font-ibm-bold text-sm h-11"
               placeholder="กรอกชื่อของคุณ"
               value={name}
               onChangeText={setName}
@@ -61,7 +61,7 @@ export default function EditProfileScreen() {
           onPress={handleSaveProfile}
           className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center shadow-md active:bg-[#587d3c]"
         >
-          <Text className="text-base font-black text-white">บันทึกโปรไฟล์</Text>
+          <Text className="text-base font-ibm-bold text-white">บันทึกโปรไฟล์</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

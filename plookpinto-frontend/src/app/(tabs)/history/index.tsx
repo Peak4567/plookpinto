@@ -45,12 +45,12 @@ export default function OrderHistoryScreen() {
         <Link href="/account" asChild>
           <TouchableOpacity className="flex-row items-center">
             <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-bold text-slate-700 ml-1">กลับ</Text>
+            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
           </TouchableOpacity>
         </Link>
 
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-black text-[#5b8c4d]">ประวัติการสั่งซื้อ</Text>
+          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">ประวัติการสั่งซื้อ</Text>
         </View>
         <View className="w-10" />
       </View>
@@ -66,7 +66,7 @@ export default function OrderHistoryScreen() {
           >
             <Text
               className={`text-xs ${
-                activeTab === tab.id ? 'font-black text-[#5b8c4d]' : 'font-bold text-slate-500'
+                activeTab === tab.id ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm-bold text-slate-500'
               }`}
             >
               {tab.title}
@@ -87,10 +87,10 @@ export default function OrderHistoryScreen() {
               <View className="flex-row justify-between items-center border-b border-slate-100 pb-2 mb-3">
                 <View className="flex-row items-center">
                   <FontAwesome name="shopping-basket" size={14} color="#5b8c4d" />
-                  <Text className="text-xs font-black text-slate-800 ml-2">{order.shopName}</Text>
+                  <Text className="text-xs font-ibm-bold text-slate-800 ml-2">{order.shopName}</Text>
                 </View>
                 <Text
-                  className={`text-[11px] font-black ${
+                  className={`text-[11px] font-ibm-bold ${
                     order.status === 'completed' ? 'text-[#5b8c4d]' : 'text-orange-500'
                   }`}
                 >
@@ -105,34 +105,34 @@ export default function OrderHistoryScreen() {
                       <Text className="text-xl">{item.icon}</Text>
                     </View>
                     <View className="ml-3 flex-1">
-                      <Text className="text-xs font-black text-slate-800" numberOfLines={1}>
+                      <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={1}>
                         {item.name}
                       </Text>
-                      <Text className="text-[10px] font-bold text-slate-400 mt-0.5">
+                      <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">
                         จำนวน: {item.qty}
                       </Text>
                     </View>
                   </View>
-                  <Text className="text-xs font-black text-slate-700">฿{item.price}</Text>
+                  <Text className="text-xs font-ibm-bold text-slate-700">฿{item.price}</Text>
                 </View>
               ))}
 
               <View className="flex-row justify-between items-center border-t border-slate-100 pt-3 mt-1">
-                <Text className="text-[10px] font-bold text-slate-400">
+                <Text className="text-[10px] font-ibm-bold text-slate-400">
                   รวมการจัดส่ง (ค่าส่ง ฿{order.shippingFee})
                 </Text>
                 <View className="flex-row items-baseline">
-                  <Text className="text-[10px] font-bold text-slate-700 mr-1">ยอดคำสั่งซื้อทั้งหมด:</Text>
-                  <Text className="text-sm font-black text-[#5b8c4d]">฿{order.totalPrice}</Text>
+                  <Text className="text-[10px] font-ibm-bold text-slate-700 mr-1">ยอดคำสั่งซื้อทั้งหมด:</Text>
+                  <Text className="text-sm font-ibm-bold text-[#5b8c4d]">฿{order.totalPrice}</Text>
                 </View>
               </View>
 
               <View className="flex-row justify-end mt-4 pt-3 border-t border-slate-50">
                 <TouchableOpacity className="border border-slate-300 rounded-xl px-4 py-1.5 mr-2 active:bg-slate-50">
-                  <Text className="text-[11px] font-black text-slate-600">รายละเอียด</Text>
+                  <Text className="text-[11px] font-ibm-bold text-slate-600">รายละเอียด</Text>
                 </TouchableOpacity>
                 <TouchableOpacity className="bg-[#5b8c4d] rounded-xl px-4 py-1.5 active:bg-[#4a733e]">
-                  <Text className="text-[11px] font-black text-white">ซื้ออีกครั้ง</Text>
+                  <Text className="text-[11px] font-ibm-bold text-white">ซื้ออีกครั้ง</Text>
                 </TouchableOpacity>
               </View>
             </View>

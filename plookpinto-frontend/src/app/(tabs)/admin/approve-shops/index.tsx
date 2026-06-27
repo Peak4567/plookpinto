@@ -117,7 +117,7 @@ export default function AdminApproveShopsScreen() {
 
   return (
     <View className="flex-1 bg-[#f8fafc]">
-      <View className="bg-slate-900 px-4 pt-14 pb-5 shadow-md flex-row items-center justify-between z-10">
+      <View className="bg-slate-900 px-4 pt-14 pb-5 flex-row items-center justify-between z-10">
         <TouchableOpacity
           onPress={() => router.back()}
           className="flex-row items-center bg-slate-800 rounded-xl px-3 py-2"
@@ -152,7 +152,7 @@ export default function AdminApproveShopsScreen() {
                 key={tab.key}
                 onPress={() => setActiveTab(tab.key)}
                 style={{ marginRight: 10 }}
-                className={`px-5 py-2 rounded-full border shadow-sm flex-row items-center ${
+                className={`px-5 py-2 rounded-full border flex-row items-center ${
                   isActive ? 'bg-amber-400 border-amber-400' : 'bg-white border-slate-200'
                 }`}
               >
@@ -191,9 +191,9 @@ export default function AdminApproveShopsScreen() {
             const s = STATUS_STYLES[shop.status];
             const loading = loadingId === shop.id;
             return (
-              <View key={shop.id} className="bg-white rounded-3xl border border-slate-100 mb-4 shadow-sm overflow-hidden">
+              <View key={shop.id} className="bg-white rounded-xl border border-slate-200 mb-4 overflow-hidden">
                 <View className="p-4 flex-row items-start">
-                  <View className="w-14 h-14 bg-indigo-50 rounded-2xl items-center justify-center mr-4">
+                  <View className="w-14 h-14 bg-indigo-50 rounded-xl items-center justify-center mr-4">
                     <FontAwesome name="shopping-bag" size={24} color="#6366f1" />
                   </View>
                   <View style={{ flex: 1 }}>
@@ -210,7 +210,7 @@ export default function AdminApproveShopsScreen() {
                           alignSelf: 'flex-start',
                         }}
                       >
-                        <Text style={{ color: s.textColor, fontSize: 10, fontFamily: 'IBMPlexSansThai-Bold' }}>
+                        <Text className="font-ibm-bold" style={{ color: s.textColor, fontSize: 10 }}>
                           {s.label}
                         </Text>
                       </View>
@@ -232,7 +232,7 @@ export default function AdminApproveShopsScreen() {
                 </View>
 
                 {shop.status === 'rejected' && shop.reason && (
-                  <View className="mx-4 mb-4 bg-red-50 border border-red-100 rounded-2xl p-3">
+                  <View className="mx-4 mb-4 bg-red-50 border border-red-100 rounded-lg p-3">
                     <Text className="font-ibm-bold text-[10px] text-red-500">เหตุผลที่ไม่อนุมัติ:</Text>
                     <Text className="font-ibm text-xs text-red-400 mt-1">{shop.reason}</Text>
                   </View>
@@ -257,7 +257,7 @@ export default function AdminApproveShopsScreen() {
                     <TouchableOpacity
                       onPress={() => handleDecision(shop, 'approved')}
                       disabled={loading}
-                      className="flex-1 bg-emerald-500 py-3 rounded-xl ml-2 flex-row items-center justify-center shadow-sm"
+                      className="flex-1 bg-emerald-500 py-3 rounded-xl ml-2 flex-row items-center justify-center"
                     >
                       {loading ? (
                         <ActivityIndicator size="small" color="#ffffff" />

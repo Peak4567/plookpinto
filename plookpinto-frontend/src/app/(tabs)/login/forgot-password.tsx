@@ -56,21 +56,21 @@ export default function ForgotPasswordScreen() {
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100 shadow-sm">
         <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-bold text-slate-700 ml-1">กลับ</Text>
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
         </TouchableOpacity>
-        <Text className="text-lg font-black text-slate-800">กู้คืนรหัสผ่าน</Text>
+        <Text className="text-lg font-ibm-bold text-slate-800">กู้คืนรหัสผ่าน</Text>
         <View className="w-10" />
       </View>
 
       <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false}>
         <View className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-6">
-          <Text className="text-xl font-black text-[#5b8c4d] mb-1">พบปัญหาในการเข้าสู่ระบบ?</Text>
-          <Text className="text-xs font-bold text-slate-400 mb-5">กรอกชื่อบัญชีผู้ใช้ของคุณด้านล่าง เพื่อขอรับรหัสผ่านชั่วคราวในการล็อกอินเข้าสู่ระบบ PlookPinto</Text>
+          <Text className="text-xl font-ibm-bold text-[#5b8c4d] mb-1">พบปัญหาในการเข้าสู่ระบบ?</Text>
+          <Text className="text-xs font-ibm-bold text-slate-400 mb-5">กรอกชื่อบัญชีผู้ใช้ของคุณด้านล่าง เพื่อขอรับรหัสผ่านชั่วคราวในการล็อกอินเข้าสู่ระบบ PlookPinto</Text>
 
           <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 mb-4">
             <FontAwesome name="user" size={16} color="#5b8c4d" className="mr-2" />
             <TextInput
-              className="flex-1 text-slate-800 font-bold text-sm h-12"
+              className="flex-1 text-slate-800 font-ibm-bold text-sm h-12"
               placeholder="กรอกชื่อบัญชีของคุณ"
               placeholderTextColor="#a0aec0"
               value={username}
@@ -87,7 +87,7 @@ export default function ForgotPasswordScreen() {
             {loading ? (
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
-              <Text className="text-base font-black text-white">ขอรหัสผ่านใหม่</Text>
+              <Text className="text-base font-ibm-bold text-white">ขอรหัสผ่านใหม่</Text>
             )}
           </TouchableOpacity>
         </View>

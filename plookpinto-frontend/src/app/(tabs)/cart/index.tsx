@@ -64,10 +64,10 @@ export default function CartScreen() {
         <Link href="/home" asChild>
           <TouchableOpacity className="flex-row items-center p-1">
             <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-bold text-slate-700 ml-1">กลับ</Text>
+            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
           </TouchableOpacity>
         </Link>
-        <Text className="text-xl font-black text-[#5b8c4d]">ตะกร้าของคุณ</Text>
+        <Text className="text-xl font-ibm-bold text-[#5b8c4d]">ตะกร้าของคุณ</Text>
         <View className="w-10" />
       </View>
 
@@ -90,7 +90,7 @@ export default function CartScreen() {
                 
                 <View className="flex-1 ml-3 justify-between">
                   <View className="flex-row justify-between">
-                    <Text className="text-sm font-black text-slate-800 flex-1 mr-2" numberOfLines={1}>
+                    <Text className="text-sm font-ibm-bold text-slate-800 flex-1 mr-2" numberOfLines={1}>
                       {item.name}
                     </Text>
                     <TouchableOpacity onPress={() => removeItem(item.id)}>
@@ -98,7 +98,7 @@ export default function CartScreen() {
                     </TouchableOpacity>
                   </View>
                   
-                  <Text className="text-[#5b8c4d] font-black text-base">
+                  <Text className="text-[#5b8c4d] font-ibm-bold text-base">
                     ฿{item.price.toLocaleString()}
                   </Text>
 
@@ -110,7 +110,7 @@ export default function CartScreen() {
                       >
                         <FontAwesome name="minus" size={10} color="#718096" />
                       </TouchableOpacity>
-                      <Text className="px-2 font-black text-slate-800">{item.quantity}</Text>
+                      <Text className="px-2 font-ibm-bold text-slate-800">{item.quantity}</Text>
                       <TouchableOpacity 
                         onPress={() => updateQuantity(item.id, 'plus')}
                         className="px-3 py-1"
@@ -118,7 +118,7 @@ export default function CartScreen() {
                         <FontAwesome name="plus" size={10} color="#5b8c4d" />
                       </TouchableOpacity>
                     </View>
-                    <Text className="text-xs font-bold text-slate-400">
+                    <Text className="text-xs font-ibm-bold text-slate-400">
                       รวม: ฿{(item.price * item.quantity).toLocaleString()}
                     </Text>
                   </View>
@@ -129,24 +129,24 @@ export default function CartScreen() {
 
           <View className="bg-white px-6 pt-6 pb-10 border-t border-slate-100 shadow-2xl">
             <View className="flex-row justify-between mb-2">
-              <Text className="text-slate-500 font-bold">รวมค่าสินค้า</Text>
-              <Text className="text-slate-800 font-bold">฿{subtotal.toLocaleString()}</Text>
+              <Text className="text-slate-500 font-ibm-bold">รวมค่าสินค้า</Text>
+              <Text className="text-slate-800 font-ibm-bold">฿{subtotal.toLocaleString()}</Text>
             </View>
             <View className="flex-row justify-between mb-4">
-              <Text className="text-slate-500 font-bold">ค่าจัดส่ง</Text>
-              <Text className="text-slate-800 font-bold">฿{shipping.toLocaleString()}</Text>
+              <Text className="text-slate-500 font-ibm-bold">ค่าจัดส่ง</Text>
+              <Text className="text-slate-800 font-ibm-bold">฿{shipping.toLocaleString()}</Text>
             </View>
             <View className="h-[1px] bg-slate-100 mb-4" />
             <View className="flex-row justify-between items-center mb-6">
-              <Text className="text-lg font-black text-slate-800">ยอดชำระสุทธิ</Text>
-              <Text className="text-2xl font-black text-[#5b8c4d]">฿{total.toLocaleString()}</Text>
+              <Text className="text-lg font-ibm-bold text-slate-800">ยอดชำระสุทธิ</Text>
+              <Text className="text-2xl font-ibm-bold text-[#5b8c4d]">฿{total.toLocaleString()}</Text>
             </View>
 
             <TouchableOpacity 
               className="bg-[#6b9649] rounded-2xl py-4 items-center justify-center shadow-lg active:bg-[#587d3c]"
               onPress={() => Alert.alert('ชำระเงิน', 'กำลังนำคุณไปสู่ระบบชำระเงิน')}
             >
-              <Text className="text-lg font-black text-white">ชำระเงินตอนนี้</Text>
+              <Text className="text-lg font-ibm-bold text-white">ชำระเงินตอนนี้</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -155,13 +155,13 @@ export default function CartScreen() {
           <View className="w-24 h-24 bg-slate-100 rounded-full items-center justify-center mb-4">
             <FontAwesome name="shopping-basket" size={40} color="#cbd5e0" />
           </View>
-          <Text className="text-xl font-black text-slate-800 mb-2">ตะกร้าของคุณยังว่างอยู่</Text>
-          <Text className="text-slate-500 text-center font-bold mb-8">
+          <Text className="text-xl font-ibm-bold text-slate-800 mb-2">ตะกร้าของคุณยังว่างอยู่</Text>
+          <Text className="text-slate-500 text-center font-ibm-bold mb-8">
             ออกไปเลือกชมเมล็ดพันธุ์และอุปกรณ์การเกษตรที่น่าสนใจกันเถอะ!
           </Text>
           <Link href="/home" asChild>
             <TouchableOpacity className="bg-[#6b9649] px-8 py-3 rounded-xl">
-              <Text className="text-white font-black">ไปที่หน้าหลัก</Text>
+              <Text className="text-white font-ibm-bold">ไปที่หน้าหลัก</Text>
             </TouchableOpacity>
           </Link>
         </View>

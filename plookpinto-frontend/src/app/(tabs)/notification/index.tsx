@@ -74,14 +74,14 @@ export default function NotificationScreen() {
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100 shadow-sm">
         <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-bold text-slate-700 ml-1">กลับ</Text>
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
         </TouchableOpacity>
-        <Text className="text-lg font-black text-slate-800">การแจ้งเตือน</Text>
+        <Text className="text-lg font-ibm-bold text-slate-800">การแจ้งเตือน</Text>
         <TouchableOpacity 
           onPress={() => setNotifications(notifications.map(n => ({ ...n, unread: false })))}
           className="p-1"
         >
-          <Text className="text-xs font-bold text-[#5b8c4d]">อ่านทั้งหมด</Text>
+          <Text className="text-xs font-ibm-bold text-[#5b8c4d]">อ่านทั้งหมด</Text>
         </TouchableOpacity>
       </View>
 
@@ -108,18 +108,18 @@ export default function NotificationScreen() {
               <View className="flex-row items-center justify-between mb-1">
                 <Text 
                   style={{ color: noti.iconColor }} 
-                  className="text-[10px] font-black uppercase tracking-wider"
+                  className="text-[10px] font-ibm-bold uppercase tracking-wider"
                 >
                   {noti.category}
                 </Text>
-                <Text className="text-[10px] font-bold text-slate-400">{noti.time}</Text>
+                <Text className="text-[10px] font-ibm-bold text-slate-400">{noti.time}</Text>
               </View>
               
-              <Text className={`text-sm text-slate-800 mb-0.5 ${noti.unread ? 'font-black' : 'font-bold'}`}>
+              <Text className={`text-sm text-slate-800 mb-0.5 ${noti.unread ? 'font-ibm-bold' : 'font-ibm-bold'}`}>
                 {noti.title}
               </Text>
               
-              <Text className="text-xs text-slate-500 font-medium leading-4" numberOfLines={2}>
+              <Text className="text-xs text-slate-500 font-ibm leading-4" numberOfLines={2}>
                 {noti.detail}
               </Text>
             </View>

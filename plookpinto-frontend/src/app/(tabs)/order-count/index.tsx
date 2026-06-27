@@ -18,20 +18,20 @@ export default function OrderCountScreen() {
         <Link href="/account" asChild>
           <TouchableOpacity className="flex-row items-center">
             <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-bold text-slate-700 ml-1">กลับ</Text>
+            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
           </TouchableOpacity>
         </Link>
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-black text-[#5b8c4d]">จำนวนคำสั่งซื้อ</Text>
+          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">จำนวนคำสั่งซื้อ</Text>
         </View>
         <View className="w-10" />
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
         <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-4 items-center">
-          <Text className="text-xs font-black text-slate-400 uppercase tracking-wider">คำสั่งซื้อรวมทั้งหมด</Text>
-          <Text className="text-4xl font-black text-slate-800 mt-2">152</Text>
-          <Text className="text-[10px] font-bold text-slate-400 mt-1">รายการสะสมตั้งแต่เปิดร้าน</Text>
+          <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider">คำสั่งซื้อรวมทั้งหมด</Text>
+          <Text className="text-4xl font-ibm-bold text-slate-800 mt-2">152</Text>
+          <Text className="text-[10px] font-ibm-bold text-slate-400 mt-1">รายการสะสมตั้งแต่เปิดร้าน</Text>
         </View>
 
         <View className="mx-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
@@ -41,9 +41,9 @@ export default function OrderCountScreen() {
                 <View className="w-8 items-center">
                   <FontAwesome name={stat.icon} size={16} color={stat.color} />
                 </View>
-                <Text className="text-xs font-black text-slate-700 ml-2">{stat.title}</Text>
+                <Text className="text-xs font-ibm-bold text-slate-700 ml-2">{stat.title}</Text>
               </View>
-              <Text className="text-sm font-black text-slate-800">{stat.count} รายการ</Text>
+              <Text className="text-sm font-ibm-bold text-slate-800">{stat.count} รายการ</Text>
             </View>
           ))}
         </View>

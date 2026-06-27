@@ -77,12 +77,12 @@ export default function LoginScreen() {
         <Link href="/account" asChild>
           <TouchableOpacity className="flex-row items-center">
             <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-bold text-slate-700 ml-1">กลับหน้าเดิม</Text>
+            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับหน้าเดิม</Text>
           </TouchableOpacity>
         </Link>
         
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-black text-[#5b8c4d]">plook pinto</Text>
+          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">plook pinto</Text>
         </View>
 
         <TouchableOpacity className="p-1">
@@ -96,8 +96,8 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="items-center mt-6">
-          <Text className="text-2xl font-black text-[#5b8c4d]">ลงชื่อเข้าใช้</Text>
-          <Text className="text-xs font-bold text-slate-500 mt-1">ยินดีต้อนรับกลับมา!</Text>
+          <Text className="text-2xl font-ibm-bold text-[#5b8c4d]">ลงชื่อเข้าใช้</Text>
+          <Text className="text-xs font-ibm-bold text-slate-500 mt-1">ยินดีต้อนรับกลับมา!</Text>
         </View>
 
         <View className="mx-4 mt-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm relative pt-10">
@@ -113,7 +113,7 @@ export default function LoginScreen() {
             </View>
             <View className="flex-1 px-3 py-1">
               <TextInput
-                className="text-slate-800 font-bold text-sm h-6 p-0"
+                className="text-slate-800 font-ibm-bold text-sm h-6 p-0"
                 placeholder="กรอกชื่อบัญชี"
                 placeholderTextColor="#a0aec0"
                 value={account}
@@ -121,7 +121,7 @@ export default function LoginScreen() {
                 autoCapitalize="none"
                 editable={!loading}
               />
-              <Text className="text-[10px] text-slate-400 font-medium">ชื่อผู้ใช้งานในระบบ</Text>
+              <Text className="text-[10px] text-slate-400 font-ibm">ชื่อผู้ใช้งานในระบบ</Text>
             </View>
           </View>
 
@@ -131,7 +131,7 @@ export default function LoginScreen() {
             </View>
             <View className="flex-1 px-3 py-1">
               <TextInput
-                className="text-slate-800 font-bold text-sm h-6 p-0"
+                className="text-slate-800 font-ibm-bold text-sm h-6 p-0"
                 placeholder="กรอกรหัสผ่าน"
                 placeholderTextColor="#a0aec0"
                 secureTextEntry={!isPasswordVisible}
@@ -140,7 +140,7 @@ export default function LoginScreen() {
                 autoCapitalize="none"
                 editable={!loading}
               />
-              <Text className="text-[10px] text-slate-400 font-medium">รหัสผ่านของบัญชีคุณ</Text>
+              <Text className="text-[10px] text-slate-400 font-ibm">รหัสผ่านของบัญชีคุณ</Text>
             </View>
             <TouchableOpacity 
               className="w-12 h-12 items-center justify-center"
@@ -158,7 +158,7 @@ export default function LoginScreen() {
             {loading ? (
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
-              <Text className="text-base font-black text-white tracking-wide">ตกลง</Text>
+              <Text className="text-base font-ibm-bold text-white tracking-wide">ตกลง</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -166,33 +166,33 @@ export default function LoginScreen() {
         <View className="mx-4 mt-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm items-center">
           <View className="flex-row items-center w-full mb-4">
             <View className="flex-1 h-[1px] bg-slate-200" />
-            <Text className="text-xs font-bold text-slate-500 mx-3">หรือ</Text>
+            <Text className="text-xs font-ibm-bold text-slate-500 mx-3">หรือ</Text>
             <View className="flex-1 h-[1px] bg-slate-200" />
           </View>
 
           <TouchableOpacity className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center mb-3 active:bg-slate-50">
             <FontAwesome name="google" size={18} color="#ea4335" />
-            <Text className="text-xs font-black text-slate-700 ml-2">เข้าสู่ระบบด้วย Google</Text>
+            <Text className="text-xs font-ibm-bold text-slate-700 ml-2">เข้าสู่ระบบด้วย Google</Text>
           </TouchableOpacity>
 
           <TouchableOpacity className="w-full border border-slate-300 rounded-xl py-2.5 flex-1 flex-row items-center justify-center active:bg-slate-50">
             <FontAwesome name="facebook-official" size={18} color="#1877f2" />
-            <Text className="text-xs font-black text-slate-700 ml-2">เข้าสู่ระบบด้วย Facebook</Text>
+            <Text className="text-xs font-ibm-bold text-slate-700 ml-2">เข้าสู่ระบบด้วย Facebook</Text>
           </TouchableOpacity>
         </View>
 
         <View className="items-center mt-6">
           <Link href="/login/forgot-password" asChild>
             <TouchableOpacity className="mb-4">
-              <Text className="text-xs font-bold text-[#5b8c4d]">ลืมรหัสผ่าน?</Text>
+              <Text className="text-xs font-ibm-bold text-[#5b8c4d]">ลืมรหัสผ่าน?</Text>
             </TouchableOpacity>
           </Link>
           
           <View className="flex-row items-center">
-            <Text className="text-xs font-bold text-slate-500">ยังไม่มีบัญชี? </Text>
+            <Text className="text-xs font-ibm-bold text-slate-500">ยังไม่มีบัญชี? </Text>
             <Link href="/register" asChild>
               <TouchableOpacity>
-                <Text className="text-xs font-black text-[#5b8c4d]">สมัครสมาชิก</Text>
+                <Text className="text-xs font-ibm-bold text-[#5b8c4d]">สมัครสมาชิก</Text>
               </TouchableOpacity>
             </Link>
           </View>

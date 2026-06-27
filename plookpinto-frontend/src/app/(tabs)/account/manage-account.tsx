@@ -86,11 +86,11 @@ export default function ManageAccountScreen() {
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center border-b border-slate-100">
         <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-bold text-slate-700 ml-1">ย้อนกลับ</Text>
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">ย้อนกลับ</Text>
         </TouchableOpacity>
         
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-lg font-black text-slate-800">จัดการบัญชี</Text>
+          <Text className="text-lg font-ibm-bold text-slate-800">จัดการบัญชี</Text>
         </View>
       </View>
 
@@ -102,46 +102,46 @@ export default function ManageAccountScreen() {
           </View>
           
           <View className="flex-row items-center mt-3">
-            <Text className="text-lg font-black text-slate-800">{username}</Text>
+            <Text className="text-lg font-ibm-bold text-slate-800">{username}</Text>
             <View className={`ml-2 px-2.5 py-0.5 rounded-full border ${roleDisplay.badgeBg}`}>
-              <Text className={`text-[10px] font-black ${roleDisplay.badgeTextColor}`}>
+              <Text className={`text-[10px] font-ibm-bold ${roleDisplay.badgeTextColor}`}>
                 {roleDisplay.badgeText}
               </Text>
             </View>
           </View>
-          <Text className="text-xs font-bold text-slate-400 mt-1">ผู้ใช้งานระบบ Plook Pinto</Text>
+          <Text className="text-xs font-ibm-bold text-slate-400 mt-1">ผู้ใช้งานระบบ Plook Pinto</Text>
         </View>
 
         {/* ฟอร์มกรอกข้อมูล */}
         <View className="mx-4 mt-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <Text className="text-sm font-black text-slate-800 mb-4 border-b border-slate-100 pb-2">
+          <Text className="text-sm font-ibm-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">
             ข้อมูลส่วนตัว
           </Text>
 
           <View className="mb-4">
-            <Text className="text-xs font-bold text-slate-500 mb-1.5">ชื่อบัญชีผู้ใช้</Text>
+            <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ชื่อบัญชีผู้ใช้</Text>
             <View className="bg-slate-50 rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-2.5">
               <FontAwesome name="user-o" size={16} color="#94a3b8" />
-              <Text className="text-slate-500 font-bold text-sm ml-2.5">{username}</Text>
+              <Text className="text-slate-500 font-ibm-bold text-sm ml-2.5">{username}</Text>
             </View>
           </View>
           
           <View className="mb-4">
-            <Text className="text-xs font-bold text-slate-500 mb-1.5">สถานะบัญชี (ตำแหน่ง)</Text>
+            <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">สถานะบัญชี (ตำแหน่ง)</Text>
             <View className="bg-slate-100 rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-2.5">
               <FontAwesome name="shield" size={16} color={roleDisplay.iconColor} />
-              <Text className="text-slate-500 font-bold text-sm ml-2.5">
+              <Text className="text-slate-500 font-ibm-bold text-sm ml-2.5">
                 {roleDisplay.fullText}
               </Text>
             </View>
           </View>
 
           <View className="mb-4">
-            <Text className="text-xs font-bold text-slate-500 mb-1.5">อีเมล</Text>
+            <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อีเมล</Text>
             <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-1">
               <FontAwesome name="envelope-o" size={15} color="#5b8c4d" />
               <TextInput
-                className="flex-1 text-slate-800 font-bold text-sm h-9 ml-2.5 p-0"
+                className="flex-1 text-slate-800 font-ibm-bold text-sm h-9 ml-2.5 p-0"
                 placeholder="กรอกอีเมลของคุณ"
                 placeholderTextColor="#a0aec0"
                 value={email}
@@ -156,7 +156,7 @@ export default function ManageAccountScreen() {
             onPress={handleUpdateProfile}
             className="bg-[#6b9649] rounded-xl py-3 items-center justify-center shadow-sm active:bg-[#587d3c]"
           >
-            <Text className="text-base font-black text-white tracking-wide">บันทึกการเปลี่ยนแปลง</Text>
+            <Text className="text-base font-ibm-bold text-white tracking-wide">บันทึกการเปลี่ยนแปลง</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

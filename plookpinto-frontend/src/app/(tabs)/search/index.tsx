@@ -28,7 +28,7 @@ export default function SearchScreen() {
           <FontAwesome name="search" size={16} color="#94a3b8" />
           <TextInput
             autoFocus
-            className="flex-1 ml-3 font-bold text-slate-800"
+            className="flex-1 ml-3 font-ibm-bold text-slate-800"
             placeholder="ค้นหาสินค้า..."
             value={query}
             onChangeText={setQuery}
@@ -47,7 +47,7 @@ export default function SearchScreen() {
         {query.trim() === '' ? (
           <View className="p-4">
             <View className="flex-row items-center justify-between mb-4">
-              <Text className="text-sm font-black text-slate-800">ยอดนิยม</Text>
+              <Text className="text-sm font-ibm-bold text-slate-800">ยอดนิยม</Text>
             </View>
             <View className="flex-row flex-wrap">
               {popularSearches.map((item, index) => (
@@ -56,7 +56,7 @@ export default function SearchScreen() {
                   onPress={() => handleSearch(item)}
                   className="bg-white border border-slate-200 rounded-full px-4 py-2 mr-2 mb-2 shadow-sm"
                 >
-                  <Text className="text-xs font-bold text-slate-600">{item}</Text>
+                  <Text className="text-xs font-ibm-bold text-slate-600">{item}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -71,12 +71,12 @@ export default function SearchScreen() {
                   className="flex-row items-center px-4 py-4 border-b border-slate-100"
                 >
                   <FontAwesome name="search" size={14} color="#94a3b8" />
-                  <Text className="ml-3 text-sm font-bold text-slate-700">{item}</Text>
+                  <Text className="ml-3 text-sm font-ibm-bold text-slate-700">{item}</Text>
                 </TouchableOpacity>
               ))
             ) : (
               <View className="py-8 items-center">
-                <Text className="text-slate-400 font-bold">ไม่พบคำค้นหาที่ใกล้เคียง</Text>
+                <Text className="text-slate-400 font-ibm-bold">ไม่พบคำค้นหาที่ใกล้เคียง</Text>
               </View>
             )}
           </View>

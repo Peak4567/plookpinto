@@ -78,11 +78,11 @@ export default function VideoScreen() {
           <Link href="/home" asChild>
             <TouchableOpacity className="flex-row items-center p-1">
               <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-              <Text className="text-sm font-bold text-slate-700 ml-1">หน้าหลัก</Text>
+              <Text className="text-sm font-ibm-bold text-slate-700 ml-1">หน้าหลัก</Text>
             </TouchableOpacity>
           </Link>
 
-          <Text className="text-xl font-black text-[#5b8c4d]">คลังความรู้เกษตร</Text>
+          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">คลังความรู้เกษตร</Text>
           
           <TouchableOpacity className="p-1">
             <FontAwesome name="history" size={20} color="#718096" />
@@ -93,7 +93,7 @@ export default function VideoScreen() {
         <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 px-3 py-1.5">
           <FontAwesome name="search" size={16} color="#a0aec0" className="mr-2" />
           <TextInput
-            className="flex-1 text-slate-800 font-bold text-sm p-0 m-0"
+            className="flex-1 text-slate-800 font-ibm-bold text-sm p-0 m-0"
             placeholder="ค้นหาวิธีปลูกผัก, สูตรปุ๋ย, ระบบน้ำ..."
             placeholderTextColor="#a0aec0"
             value={searchQuery}
@@ -126,7 +126,7 @@ export default function VideoScreen() {
                     : 'bg-white border-slate-200'
                 }`}
               >
-                <Text className={`text-xs font-black ${isActive ? 'text-white' : 'text-slate-600'}`}>
+                <Text className={`text-xs font-ibm-bold ${isActive ? 'text-white' : 'text-slate-600'}`}>
                   {category}
                 </Text>
               </TouchableOpacity>
@@ -155,7 +155,7 @@ export default function VideoScreen() {
                   resizeMode="cover"
                 />
                 <View className="absolute bottom-2 right-2 bg-black/70 px-2 py-0.5 rounded-md">
-                  <Text className="text-[10px] font-bold text-white">{video.duration}</Text>
+                  <Text className="text-[10px] font-ibm-bold text-white">{video.duration}</Text>
                 </View>
                 <View className="absolute inset-0 items-center justify-center">
                   <View className="w-12 h-12 bg-black/40 rounded-full items-center justify-center backdrop-blur-md">
@@ -170,13 +170,13 @@ export default function VideoScreen() {
                 </View>
 
                 <View className="flex-1">
-                  <Text className="text-sm font-black text-slate-800 leading-5" numberOfLines={2}>
+                  <Text className="text-sm font-ibm-bold text-slate-800 leading-5" numberOfLines={2}>
                     {video.title}
                   </Text>
-                  <Text className="text-xs font-bold text-slate-500 mt-1">
+                  <Text className="text-xs font-ibm-bold text-slate-500 mt-1">
                     {video.channel}
                   </Text>
-                  <Text className="text-[10px] text-slate-400 font-medium mt-0.5">
+                  <Text className="text-[10px] text-slate-400 font-ibm mt-0.5">
                     การดู {video.views} • {video.time}
                   </Text>
                 </View>
@@ -190,7 +190,7 @@ export default function VideoScreen() {
         ) : (
           <View className="items-center justify-center py-20">
             <FontAwesome name="search-plus" size={40} color="#cbd5e0" />
-            <Text className="text-slate-500 font-bold mt-2">ไม่พบวิดีโอที่คุณกำลังตามหา</Text>
+            <Text className="text-slate-500 font-ibm-bold mt-2">ไม่พบวิดีโอที่คุณกำลังตามหา</Text>
           </View>
         )}
       </ScrollView>

@@ -64,8 +64,8 @@ export default function ChatScreen() {
           
           {/* ชื่อผู้ที่เราคุยด้วย */}
           <View className="ml-3">
-            <Text className="text-base font-black text-slate-800">ฝ่ายสนับสนุนชุมชน</Text>
-            <Text className="text-[10px] font-bold text-[#5b8c4d]">กำลังออนไลน์</Text>
+            <Text className="text-base font-ibm-bold text-slate-800">ฝ่ายสนับสนุนชุมชน</Text>
+            <Text className="text-[10px] font-ibm-bold text-[#5b8c4d]">กำลังออนไลน์</Text>
           </View>
         </View>
 
@@ -101,7 +101,7 @@ export default function ChatScreen() {
                 }`}
             >
               <Text 
-                className={`text-sm font-medium leading-5 
+                className={`text-sm font-ibm leading-5 
                   ${msg.isMe ? 'text-white' : 'text-slate-800'}`}
               >
                 {msg.text}
@@ -109,7 +109,7 @@ export default function ChatScreen() {
               
               {/* เวลาส่งข้อความ */}
               <Text 
-                className={`text-[9px] text-right mt-1 font-bold 
+                className={`text-[9px] text-right mt-1 font-ibm-bold 
                   ${msg.isMe ? 'text-emerald-100' : 'text-slate-400'}`}
               >
                 {msg.time}
@@ -127,7 +127,7 @@ export default function ChatScreen() {
 
         <View className="flex-1 bg-[#f5f6f4] rounded-2xl px-4 py-2 border border-slate-200 flex-row items-center">
           <TextInput
-            className="flex-1 text-slate-800 font-bold text-sm max-h-20 p-0 m-0"
+            className="flex-1 text-slate-800 font-ibm-bold text-sm max-h-20 p-0 m-0"
             placeholder="พิมพ์ข้อความของคุณ..."
             placeholderTextColor="#a0aec0"
             multiline={true}

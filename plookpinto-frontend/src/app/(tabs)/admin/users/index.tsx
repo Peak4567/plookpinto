@@ -127,7 +127,7 @@ export default function AdminUsersScreen() {
 
   return (
     <View className="flex-1 bg-[#f8fafc]">
-      <View className="bg-slate-900 px-4 pt-14 pb-5 shadow-md flex-row items-center justify-between z-10">
+      <View className="bg-slate-900 px-4 pt-14 pb-5 flex-row items-center justify-between z-10">
         <TouchableOpacity
           onPress={() => router.back()}
           className="flex-row items-center bg-slate-800 rounded-xl px-3 py-2"
@@ -145,7 +145,7 @@ export default function AdminUsersScreen() {
       </View>
 
       <View className="px-4 pt-5 pb-3">
-        <View className="flex-row items-center bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm">
+        <View className="flex-row items-center bg-white border border-slate-200 rounded-xl px-4 py-3">
           <FontAwesome name="search" size={16} color="#94a3b8" />
           <TextInput
             value={searchText}
@@ -173,7 +173,7 @@ export default function AdminUsersScreen() {
               key={tab.key}
               onPress={() => setActiveTab(tab.key)}
               style={{ marginRight: 10 }}
-              className={`px-5 py-2 rounded-full border shadow-sm ${
+              className={`px-5 py-2 rounded-full border ${
                 activeTab === tab.key ? 'bg-amber-400 border-amber-400' : 'bg-white border-slate-200'
               }`}
             >
@@ -206,7 +206,7 @@ export default function AdminUsersScreen() {
           filtered.map((user) => (
             <View
               key={user.id}
-              className="bg-white rounded-3xl border border-slate-100 mb-4 shadow-sm overflow-hidden"
+              className="bg-white rounded-xl border border-slate-200 mb-3 overflow-hidden"
             >
               <View className="p-4 flex-row items-center">
                 <View 
@@ -239,10 +239,10 @@ export default function AdminUsersScreen() {
                         borderRadius: 8,
                         paddingHorizontal: 8,
                         paddingVertical: 3,
-                        marginRight: 6
+                        marginRight: 6,
                       }}
                     >
-                      <Text style={{ color: '#fff', fontSize: 10, fontFamily: 'IBMPlexSansThai-Bold' }}>
+                      <Text className="font-ibm-bold text-white" style={{ fontSize: 10 }}>
                         {ROLE_LABELS[user.role]}
                       </Text>
                     </View>
@@ -254,7 +254,7 @@ export default function AdminUsersScreen() {
                         paddingVertical: 3,
                       }}
                     >
-                      <Text style={{ color: STATUS_COLORS[user.status], fontSize: 10, fontFamily: 'IBMPlexSansThai-Bold' }}>
+                      <Text className="font-ibm-bold" style={{ color: STATUS_COLORS[user.status], fontSize: 10 }}>
                         {STATUS_LABELS[user.status]}
                       </Text>
                     </View>
@@ -263,7 +263,7 @@ export default function AdminUsersScreen() {
 
                 <TouchableOpacity
                   onPress={() => showActionSheet(user)}
-                  className="w-10 h-10 bg-slate-50 border border-slate-200 rounded-full items-center justify-center shadow-sm"
+                  className="w-10 h-10 bg-slate-50 border border-slate-200 rounded-full items-center justify-center"
                 >
                   <FontAwesome name="ellipsis-v" size={16} color="#64748b" />
                 </TouchableOpacity>

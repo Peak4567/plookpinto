@@ -98,11 +98,11 @@ export default function ShopManagementScreen() {
         <Link href="/account" asChild>
           <TouchableOpacity className="flex-row items-center">
             <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-bold text-slate-700 ml-1">กลับ</Text>
+            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
           </TouchableOpacity>
         </Link>
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-black text-[#5b8c4d]">จัดการร้านค้า</Text>
+          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">จัดการร้านค้า</Text>
         </View>
         <View className="w-10" />
       </View>
@@ -118,8 +118,8 @@ export default function ShopManagementScreen() {
               <FontAwesome name="home" size={22} color="#5b8c4d" />
             </View>
             <View className="ml-3">
-              <Text className="text-base font-black text-slate-800">สถานะร้านค้า</Text>
-              <Text className="text-xs font-bold text-slate-400 mt-0.5">
+              <Text className="text-base font-ibm-bold text-slate-800">สถานะร้านค้า</Text>
+              <Text className="text-xs font-ibm-bold text-slate-400 mt-0.5">
                 {isShopOpen ? 'กำลังเปิดรับออเดอร์ลูกค้า' : 'ปิดร้านชั่วคราว'}
               </Text>
             </View>
@@ -133,7 +133,7 @@ export default function ShopManagementScreen() {
         </View>
 
         <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <Text className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
+          <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider mb-3">
             เมนูการจัดการ
           </Text>
           <View className="flex-row justify-between">
@@ -146,7 +146,7 @@ export default function ShopManagementScreen() {
                 className="w-[31%] bg-[#f5f6f4] rounded-xl py-3.5 items-center justify-center border border-slate-200/60 active:bg-slate-100 shadow-sm"
               >
                 <FontAwesome name={btn.icon} size={20} color={btn.color} />
-                <Text className="text-[11px] font-black text-slate-700 mt-2 text-center">
+                <Text className="text-[11px] font-ibm-bold text-slate-700 mt-2 text-center">
                   {btn.title}
                 </Text>
               </TouchableOpacity>
@@ -155,7 +155,7 @@ export default function ShopManagementScreen() {
         </View>
 
         <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <Text className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3">
+          <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider mb-3">
             ภาพรวมวันนี้
           </Text>
           <View className="flex-row justify-between">
@@ -165,9 +165,9 @@ export default function ShopManagementScreen() {
                 className="w-[31%] border border-slate-100 rounded-xl p-3 items-center bg-slate-50/50"
               >
                 <FontAwesome name={data.icon} size={14} color="#719e64" />
-                <Text className="text-[10px] font-bold text-slate-400 mt-1.5">{data.title}</Text>
-                <Text className="text-xl font-black text-slate-800 mt-1">{data.count}</Text>
-                <Text className="text-[9px] font-bold text-slate-400 mt-0.5">{data.label}</Text>
+                <Text className="text-[10px] font-ibm-bold text-slate-400 mt-1.5">{data.title}</Text>
+                <Text className="text-xl font-ibm-bold text-slate-800 mt-1">{data.count}</Text>
+                <Text className="text-[9px] font-ibm-bold text-slate-400 mt-0.5">{data.label}</Text>
               </View>
             ))}
           </View>
@@ -175,14 +175,14 @@ export default function ShopManagementScreen() {
 
         <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <View className="border-b border-slate-100 p-3.5 bg-slate-50/50">
-            <Text className="text-xs font-black text-slate-700">คำสั่งซื้อล่าสุดที่ต้องจัดการ</Text>
+            <Text className="text-xs font-ibm-bold text-slate-700">คำสั่งซื้อล่าสุดที่ต้องจัดการ</Text>
           </View>
 
           <View className="p-4 items-center justify-center py-8">
             <View className="w-12 h-12 bg-slate-100 rounded-full items-center justify-center mb-2">
               <FontAwesome name="check-circle" size={20} color="#b1c2a3" />
             </View>
-            <Text className="text-xs font-black text-slate-400">จัดการคำสั่งซื้อทั้งหมดเรียบร้อยแล้ว</Text>
+            <Text className="text-xs font-ibm-bold text-slate-400">จัดการคำสั่งซื้อทั้งหมดเรียบร้อยแล้ว</Text>
           </View>
         </View>
         
@@ -198,7 +198,7 @@ export default function ShopManagementScreen() {
         <View className="flex-1 bg-black/40 justify-end">
           <View className="bg-white rounded-t-3xl p-6 h-[85%] shadow-lg">
             <View className="flex-row justify-between items-center mb-6">
-              <Text className="text-xl font-black text-slate-800">เพิ่มสินค้าใหม่</Text>
+              <Text className="text-xl font-ibm-bold text-slate-800">เพิ่มสินค้าใหม่</Text>
               <TouchableOpacity onPress={() => setIsAddProductModalVisible(false)}>
                 <FontAwesome name="times-circle" size={24} color="#cbd5e1" />
               </TouchableOpacity>
@@ -206,43 +206,43 @@ export default function ShopManagementScreen() {
             
             <ScrollView showsVerticalScrollIndicator={false}>
               
-              <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">ชื่อคนเพิ่มสินค้า</Text>
+              <Text className="text-sm font-ibm-bold text-slate-700 mb-2 ml-1">ชื่อคนเพิ่มสินค้า</Text>
               <View className="bg-slate-100 p-4 rounded-xl mb-4 border border-slate-200 flex-row items-center justify-between">
                 {isUserLoading ? (
                   <ActivityIndicator size="small" color="#5b8c4d" />
                 ) : (
-                  <Text className="font-bold text-slate-600">{addedBy}</Text>
+                  <Text className="font-ibm-bold text-slate-600">{addedBy}</Text>
                 )}
                 <FontAwesome name="lock" size={14} color="#94a3b8" />
               </View>
 
-              <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">ชื่อสินค้า</Text>
+              <Text className="text-sm font-ibm-bold text-slate-700 mb-2 ml-1">ชื่อสินค้า</Text>
               <TextInput 
                 placeholder="เช่น ผักกาดหอมออร์แกนิค" 
                 value={productName}
                 onChangeText={setProductName}
-                className="bg-slate-50 border border-slate-200 p-4 rounded-xl mb-4 font-bold text-slate-800" 
+                className="bg-slate-50 border border-slate-200 p-4 rounded-xl mb-4 font-ibm-bold text-slate-800" 
               />
               
               <View className="flex-row justify-between mb-8">
                 <View className="w-[48%]">
-                  <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">ราคา (บาท)</Text>
+                  <Text className="text-sm font-ibm-bold text-slate-700 mb-2 ml-1">ราคา (บาท)</Text>
                   <TextInput 
                     placeholder="0.00" 
                     keyboardType="numeric" 
                     value={productPrice}
                     onChangeText={setProductPrice}
-                    className="bg-slate-50 border border-slate-200 p-4 rounded-xl font-bold text-slate-800" 
+                    className="bg-slate-50 border border-slate-200 p-4 rounded-xl font-ibm-bold text-slate-800" 
                   />
                 </View>
                 <View className="w-[48%]">
-                  <Text className="text-sm font-bold text-slate-700 mb-2 ml-1">จำนวนสต๊อก</Text>
+                  <Text className="text-sm font-ibm-bold text-slate-700 mb-2 ml-1">จำนวนสต๊อก</Text>
                   <TextInput 
                     placeholder="0" 
                     keyboardType="numeric" 
                     value={productStock}
                     onChangeText={setProductStock}
-                    className="bg-slate-50 border border-slate-200 p-4 rounded-xl font-bold text-slate-800" 
+                    className="bg-slate-50 border border-slate-200 p-4 rounded-xl font-ibm-bold text-slate-800" 
                   />
                 </View>
               </View>
@@ -255,7 +255,7 @@ export default function ShopManagementScreen() {
                 {isLoading ? (
                   <ActivityIndicator color="white" />
                 ) : (
-                  <Text className="text-white font-black text-base">บันทึกสินค้า</Text>
+                  <Text className="text-white font-ibm-bold text-base">บันทึกสินค้า</Text>
                 )}
               </TouchableOpacity>
               
@@ -263,7 +263,7 @@ export default function ShopManagementScreen() {
                 onPress={() => setIsAddProductModalVisible(false)} 
                 className="mt-4 p-4 items-center"
               >
-                <Text className="text-slate-400 font-bold">ยกเลิก</Text>
+                <Text className="text-slate-400 font-ibm-bold">ยกเลิก</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>

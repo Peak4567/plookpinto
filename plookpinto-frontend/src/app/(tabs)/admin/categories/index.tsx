@@ -143,7 +143,7 @@ export default function AdminCategoriesScreen() {
             { label: 'เปิดใช้งาน', value: activeCount, color: '#10b981' },
             { label: 'ปิดอยู่', value: categories.length - activeCount, color: '#94a3b8' },
           ].map((item) => (
-            <View key={item.label} className="flex-1 bg-white rounded-2xl border border-slate-200 p-3.5 items-center">
+            <View key={item.label} className="flex-1 bg-white rounded-xl border border-slate-200 p-3.5 items-center">
               <Text className="font-ibm-bold text-xl" style={{ color: item.color }}>{item.value}</Text>
               <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">{item.label}</Text>
             </View>
@@ -154,7 +154,7 @@ export default function AdminCategoriesScreen() {
         {categories.map((cat) => (
           <View
             key={cat.id}
-            className="bg-white rounded-2xl border border-slate-200 mb-3 overflow-hidden"
+            className="bg-white rounded-xl border border-slate-200 mb-3 overflow-hidden"
             style={{ opacity: cat.is_active ? 1 : 0.55 }}
           >
             <View className="p-3.5 flex-row items-center">
@@ -185,11 +185,8 @@ export default function AdminCategoriesScreen() {
                     }}
                   >
                     <Text
-                      style={{
-                        color: cat.is_active ? '#059669' : '#94a3b8',
-                        fontSize: 10,
-                        fontFamily: 'IBMPlexSansThai-Bold',
-                      }}
+                      className="font-ibm-bold"
+                      style={{ color: cat.is_active ? '#059669' : '#94a3b8', fontSize: 10 }}
                     >
                       {cat.is_active ? 'เปิดใช้งาน' : 'ปิดอยู่'}
                     </Text>
@@ -232,7 +229,7 @@ export default function AdminCategoriesScreen() {
       {/* Add / Edit Modal */}
       <Modal visible={modalVisible} animationType="slide" transparent>
         <View className="flex-1 bg-black/40 justify-end">
-          <View className="bg-white rounded-t-3xl px-5 pt-6 pb-10">
+          <View className="bg-white rounded-t-2xl px-5 pt-6 pb-10">
             <View className="flex-row items-center justify-between mb-5">
               <Text className="font-ibm-bold text-base text-slate-800">
                 {editTarget ? 'แก้ไขหมวดหมู่' : 'เพิ่มหมวดหมู่ใหม่'}

@@ -52,7 +52,7 @@ export default function AdminDashboardScreen() {
 
         <View className="flex-row flex-wrap justify-between px-4 mt-2">
           {stats.map((stat) => (
-            <View key={stat.id} className="bg-white w-[48%] p-4 rounded-2xl mb-4 border border-slate-200 shadow-sm">
+            <View key={stat.id} className="bg-white w-[48%] p-4 rounded-xl mb-4 border border-slate-200">
               <View className="flex-row justify-between items-start mb-2">
                 <View className="w-8 h-8 rounded-full items-center justify-center" style={{ backgroundColor: `${stat.color}15` }}>
                   <FontAwesome name={stat.icon as any} size={14} color={stat.color} />
@@ -79,7 +79,7 @@ export default function AdminDashboardScreen() {
                   router.push(menu.route as any);
                 }
               }}
-              className="bg-white rounded-2xl p-4 mb-3 flex-row items-center justify-between border border-slate-200 shadow-sm active:bg-slate-50"
+              className="bg-white rounded-xl p-4 mb-3 flex-row items-center justify-between border border-slate-200 active:bg-slate-50"
             >
               <View className="flex-row items-center flex-1 pr-4">
                 <View className="w-10 h-10 bg-slate-100 rounded-xl items-center justify-center border border-slate-200">
