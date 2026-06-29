@@ -1,4 +1,5 @@
 import { FontAwesome } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,7 +14,9 @@ import {
 import BottomNavigation from '../../../components/BottomNavigation';
 import Header from '../../../components/Header';
 
-const BANNER_WIDTH = Dimensions.get('window').width - 32; // mx-4 (16 each side)
+const SCREEN_WIDTH = Dimensions.get('window').width;
+const BANNER_WIDTH = SCREEN_WIDTH;
+const CARD_WIDTH = (SCREEN_WIDTH - 16 * 2 - 8) / 2;
 
 interface Product {
   id: number;
@@ -34,48 +37,98 @@ const MOCK_ADS: Ad[] = [
   { id: 3, image_url: 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=800&q=80' },
 ];
 
+const QUICK_ICONS = [
+  { icon: 'tags',        label: 'ดีลเด็ด',  route: null },
+  { icon: 'truck',       label: 'ส่งฟรี',    route: null },
+  { icon: 'leaf',        label: 'สินค้าสด',  route: null },
+  { icon: 'play-circle', label: 'วิดีโอ',    route: '/(tabs)/video' },
+  { icon: 'th-large',   label: 'หมวดหมู่',  route: null },
+];
+
+const CATEGORIES = [
+  { icon: '🥦', label: 'ผัก' },
+  { icon: '🍎', label: 'ผลไม้' },
+  { icon: '🌾', label: 'ธัญพืช' },
+  { icon: '🌿', label: 'สมุนไพร' },
+  { icon: '🥚', label: 'ไข่/นม' },
+  { icon: '🌱', label: 'ต้นกล้า' },
+  { icon: '🪴', label: 'ปุ๋ย' },
+  { icon: '🚜', label: 'เครื่องมือ' },
+  { icon: '🍯', label: 'แปรรูป' },
+  { icon: '📦', label: 'อื่นๆ' },
+];
+
+const MOCK_SHOPS = [
+  { id: 1, name: 'สวนผักอินทรีย์', rating: 4.9, sold: '2.1k', image: 'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=200&q=80' },
+  { id: 2, name: 'ไร่ข้าวทอง',     rating: 4.8, sold: '1.8k', image: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=200&q=80' },
+  { id: 3, name: 'สวนผลไม้ไทย',   rating: 4.7, sold: '3.2k', image: 'https://images.unsplash.com/photo-1474564862817-1704ac24f27e?w=200&q=80' },
+  { id: 4, name: 'ฟาร์มสมุนไพร',  rating: 4.9, sold: '980',  image: 'https://images.unsplash.com/photo-1463936575829-25148e1db1b8?w=200&q=80' },
+];
+
+function useCountdown() {
+  const [time, setTime] = useState({ h: 5, m: 59, s: 59 });
+  useEffect(() => {
+    const id = setInterval(() => {
+      setTime((prev) => {
+        let { h, m, s } = prev;
+        s--;
+        if (s < 0) { s = 59; m--; }
+        if (m < 0) { m = 59; h--; }
+        if (h < 0) { h = 5; m = 59; s = 59; }
+        return { h, m, s };
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(time.h)}:${pad(time.m)}:${pad(time.s)}`;
+}
+
+function SectionHeader({ title, onPress }: { title: string; onPress?: () => void }) {
+  return (
+    <View className="flex-row items-center justify-between px-4 pt-4 pb-2">
+      <Text className="font-ibm-bold text-slate-800 text-sm">{title}</Text>
+      {onPress && (
+        <TouchableOpacity onPress={onPress} className="flex-row items-center">
+          <Text className="font-ibm text-slate-400 text-xs mr-1">ดูทั้งหมด</Text>
+          <FontAwesome name="chevron-right" size={10} color="#94a3b8" />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
 export default function HomeScreen() {
+  const router = useRouter();
   const [popularProducts, setPopularProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
   const [ads, setAds] = useState<Ad[]>([]);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const bannerRef = useRef<FlatList<Ad>>(null);
   const autoScrollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const countdown = useCountdown();
 
   useEffect(() => {
-    const fetchPopularProducts = async () => {
+    const fetchProducts = async () => {
       try {
-        const response = await fetch('http://10.0.2.2:8000/api/popular-products');
-        const data = await response.json();
-        if (response.ok) {
-          setPopularProducts(data);
-        }
-      } catch (error) {
-        console.error('Network error fetching products:', error);
-      } finally {
-        setLoading(false);
-      }
+        const r = await fetch('http://10.0.2.2:8000/api/popular-products');
+        const d = await r.json();
+        if (r.ok) setPopularProducts(d);
+      } catch {}
+      finally { setLoading(false); }
     };
-
     const fetchAds = async () => {
       try {
-        const response = await fetch('http://10.0.2.2:8000/api/home-banners');
-        const data = await response.json();
-        if (response.ok && Array.isArray(data) && data.length > 0) {
-          setAds(data);
-        } else {
-          setAds(MOCK_ADS);
-        }
-      } catch {
-        setAds(MOCK_ADS);
-      }
+        const r = await fetch('http://10.0.2.2:8000/api/home-banners');
+        const d = await r.json();
+        if (r.ok && Array.isArray(d) && d.length > 0) setAds(d);
+        else setAds(MOCK_ADS);
+      } catch { setAds(MOCK_ADS); }
     };
-
-    fetchPopularProducts();
+    fetchProducts();
     fetchAds();
   }, []);
 
-  // Auto-scroll banner ทุก 3 วินาที
   useEffect(() => {
     if (ads.length <= 1) return;
     autoScrollRef.current = setInterval(() => {
@@ -85,35 +138,20 @@ export default function HomeScreen() {
         return next;
       });
     }, 3000);
-    return () => {
-      if (autoScrollRef.current) clearInterval(autoScrollRef.current);
-    };
+    return () => { if (autoScrollRef.current) clearInterval(autoScrollRef.current); };
   }, [ads]);
 
-  const categories = [
-    { id: 1, name: 'แอปเปิ้ล', icon: '🌿' },
-    { id: 2, name: 'กล้วย', icon: '🌱' },
-    { id: 3, name: 'มะละกอ', icon: '🍃' },
-    { id: 4, name: 'ส้ม', icon: '🍏' },
-  ];
-
-  const adCards = [
-    { id: 1, text: 'Lorem Ipsum is\nsimply dummy' },
-    { id: 2, text: 'Lorem Ipsum is\nsimply dummy' },
-    { id: 3, text: 'Lorem Ipsum is\nsimply dummy' },
-    { id: 4, text: 'Lorem Ipsum is\nsimply dummy' },
-  ];
-
   return (
-    <View className="flex-1 bg-white">
-      <Header/>
+    <View className="flex-1 bg-[#f5f5f5]">
+      <Header />
+
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Banner Carousel ── */}
-        <View className="mx-4 mt-4 rounded-2xl overflow-hidden border border-slate-200 h-36">
+        {/* ── Banner ── */}
+        <View style={{ height: 160 }}>
           {ads.length === 0 ? (
             <View className="flex-1 items-center justify-center bg-slate-100">
               <ActivityIndicator size="small" color="#5b8c4d" />
@@ -133,45 +171,28 @@ export default function HomeScreen() {
                   index,
                 })}
                 onMomentumScrollEnd={(e) => {
-                  const index = Math.round(
-                    e.nativeEvent.contentOffset.x / BANNER_WIDTH
-                  );
+                  const index = Math.round(e.nativeEvent.contentOffset.x / BANNER_WIDTH);
                   setCurrentAdIndex(index);
                 }}
                 renderItem={({ item }) => (
                   <Image
                     source={{ uri: item.image_url }}
-                    style={{ width: BANNER_WIDTH, height: 144 }}
+                    style={{ width: BANNER_WIDTH, height: 160 }}
                     resizeMode="cover"
                   />
                 )}
               />
-              {/* Dot indicators */}
               {ads.length > 1 && (
-                <View
-                  style={{
-                    position: 'absolute',
-                    bottom: 8,
-                    left: 0,
-                    right: 0,
-                    flexDirection: 'row',
-                    justifyContent: 'center',
-                    gap: 5,
-                  }}
-                >
+                <View style={{
+                  position: 'absolute', bottom: 8, left: 0, right: 0,
+                  flexDirection: 'row', justifyContent: 'center', gap: 5,
+                }}>
                   {ads.map((_, i) => (
-                    <View
-                      key={i}
-                      style={{
-                        width: i === currentAdIndex ? 16 : 6,
-                        height: 6,
-                        borderRadius: 3,
-                        backgroundColor:
-                          i === currentAdIndex
-                            ? '#ffffff'
-                            : 'rgba(255,255,255,0.5)',
-                      }}
-                    />
+                    <View key={i} style={{
+                      width: i === currentAdIndex ? 16 : 5,
+                      height: 5, borderRadius: 3,
+                      backgroundColor: i === currentAdIndex ? '#fff' : 'rgba(255,255,255,0.5)',
+                    }} />
                   ))}
                 </View>
               )}
@@ -179,73 +200,198 @@ export default function HomeScreen() {
           )}
         </View>
 
-        <View className="mt-5 px-4">
-          <Text className="text-base font-ibm-bold text-slate-900 mb-3">หมวดหมู่</Text>
+        {/* ── Quick Icons ── */}
+        <View className="bg-white px-4 py-3 flex-row justify-between">
+          {QUICK_ICONS.map((item) => (
+            <TouchableOpacity
+              key={item.label}
+              className="items-center"
+              style={{ width: (SCREEN_WIDTH - 32) / 5 }}
+              onPress={() => item.route && router.push(item.route as any)}
+            >
+              <View className="w-11 h-11 rounded-full bg-[#f5f5f5] items-center justify-center mb-1">
+                <FontAwesome name={item.icon as any} size={18} color="#5b8c4d" />
+              </View>
+              <Text className="font-ibm text-slate-500" style={{ fontSize: 10 }}>{item.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
-            {categories.map((item) => (
-              <TouchableOpacity key={item.id} className="bg-white border border-slate-200 rounded-full flex-row items-center px-4 py-1.5 mr-2 shadow-sm">
-                <Text className="text-sm mr-1">{item.icon}</Text>
-                <Text className="text-xs font-ibm-bold text-slate-800">{item.name}</Text>
+        <View className="h-2" />
+
+        {/* ── Flash Deal ── */}
+        <View className="bg-white">
+          <View className="flex-row items-center px-4 pt-3 pb-2">
+            <Text className="font-ibm-bold text-slate-800 text-sm mr-2">⚡ ดีลสุดปัง</Text>
+            <View className="bg-slate-800 rounded px-2 py-0.5">
+              <Text className="font-ibm text-white text-xs">{countdown}</Text>
+            </View>
+            <TouchableOpacity className="ml-auto flex-row items-center">
+              <Text className="font-ibm text-slate-400 text-xs mr-1">ดูทั้งหมด</Text>
+              <FontAwesome name="chevron-right" size={10} color="#94a3b8" />
+            </TouchableOpacity>
+          </View>
+
+          {loading ? (
+            <View className="py-6 items-center">
+              <ActivityIndicator size="small" color="#5b8c4d" />
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 14, gap: 10 }}
+            >
+              {popularProducts.slice(0, 6).map((item) => (
+                <TouchableOpacity key={item.id} style={{ width: 90 }}>
+                  <Image
+                    source={{ uri: item.image_url }}
+                    style={{ width: 90, height: 90, borderRadius: 8 }}
+                    resizeMode="cover"
+                    className="bg-slate-100"
+                  />
+                  <Text className="font-ibm-bold text-[#5b8c4d] text-xs mt-1">
+                    ฿{item.price.toLocaleString()}
+                  </Text>
+                  <Text className="font-ibm text-slate-400 text-[9px]" numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+
+        <View className="h-2" />
+
+        {/* ── Categories ── */}
+        <View className="bg-white px-4 pt-3 pb-2">
+          <SectionHeader title="หมวดหมู่สินค้า" />
+          <View className="flex-row flex-wrap">
+            {CATEGORIES.map((cat) => (
+              <TouchableOpacity
+                key={cat.label}
+                className="items-center mb-3"
+                style={{ width: (SCREEN_WIDTH - 32) / 5 }}
+              >
+                <View className="w-12 h-12 rounded-2xl bg-[#f5f5f5] items-center justify-center mb-1">
+                  <Text style={{ fontSize: 22 }}>{cat.icon}</Text>
+                </View>
+                <Text className="font-ibm text-slate-500" style={{ fontSize: 10 }}>{cat.label}</Text>
               </TouchableOpacity>
             ))}
-            <TouchableOpacity className="bg-slate-200 w-8 h-8 rounded-full items-center justify-center shadow-sm">
-              <FontAwesome name="chevron-right" size={12} color="#475569" />
-            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View className="h-2" />
+
+        {/* ── Vouchers ── */}
+        <View className="bg-white px-4 py-3">
+          <SectionHeader title="คูปองของฉัน" />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingBottom: 4 }}
+          >
+            {[
+              { label: 'ส่วนลด 20%',   sub: 'ขั้นต่ำ ฿199' },
+              { label: 'ซื้อ 2 แถม 1', sub: 'สินค้าเกษตร' },
+              { label: 'คะแนน 2×',     sub: 'สมาชิกใหม่' },
+              { label: 'ส่งฟรี',        sub: 'ไม่มีขั้นต่ำ' },
+            ].map((v) => (
+              <View
+                key={v.label}
+                className="bg-[#f5f5f5] rounded-xl py-2.5 px-4"
+                style={{ minWidth: 110 }}
+              >
+                <Text className="font-ibm-bold text-slate-800 text-xs">{v.label}</Text>
+                <Text className="font-ibm text-slate-400 text-[10px] mt-0.5">{v.sub}</Text>
+                <TouchableOpacity className="mt-2">
+                  <Text className="font-ibm text-[#5b8c4d] text-[10px]">รับสิทธิ์ →</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
           </ScrollView>
         </View>
 
-        <View className="mt-5 px-4">
-          <Text className="text-base font-ibm-bold text-slate-900 mb-3">สินค้าขายดี</Text>
+        <View className="h-2" />
+
+        {/* ── Recommended Shops ── */}
+        <View className="bg-white">
+          <SectionHeader title="ร้านค้าแนะนำ" onPress={() => {}} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 14, gap: 12 }}
+          >
+            {MOCK_SHOPS.map((shop) => (
+              <TouchableOpacity key={shop.id} className="items-center" style={{ width: 72 }}>
+                <Image
+                  source={{ uri: shop.image }}
+                  style={{ width: 60, height: 60, borderRadius: 30 }}
+                  resizeMode="cover"
+                  className="bg-slate-100"
+                />
+                <Text className="font-ibm-bold text-slate-700 text-[10px] mt-1.5 text-center" numberOfLines={1}>
+                  {shop.name}
+                </Text>
+                <View className="flex-row items-center mt-0.5">
+                  <FontAwesome name="star" size={8} color="#f59e0b" />
+                  <Text className="font-ibm text-slate-400 text-[9px] ml-0.5">{shop.rating}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View className="h-2" />
+
+        {/* ── Popular Products ── */}
+        <View className="bg-white px-4 pt-1 pb-4">
+          <SectionHeader title="สินค้ายอดนิยม" onPress={() => {}} />
 
           {loading ? (
-            <ActivityIndicator size="small" color="#5b8c4d" className="py-4" />
+            <View className="py-6 items-center">
+              <ActivityIndicator size="small" color="#5b8c4d" />
+            </View>
           ) : (
-            <View className="flex-row justify-between flex-wrap">
+            <View className="flex-row flex-wrap justify-between">
               {popularProducts.map((item) => (
-                <View key={item.id} className="bg-[#f8fafc] border border-slate-200 rounded-xl p-2 items-center w-[23%] shadow-sm mb-2">
+                <TouchableOpacity
+                  key={item.id}
+                  style={{ width: CARD_WIDTH, marginBottom: 12 }}
+                  activeOpacity={0.85}
+                >
                   <Image
                     source={{ uri: item.image_url }}
-                    className="w-12 h-12 rounded-lg bg-slate-100 mb-1"
+                    style={{ width: CARD_WIDTH, height: CARD_WIDTH * 0.85, borderRadius: 8 }}
                     resizeMode="cover"
+                    className="bg-slate-100"
                   />
-                  <Text className="text-[9px] font-ibm-bold text-slate-800 text-center" numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                  <Text className="text-[8px] font-ibm text-slate-400 text-center" numberOfLines={1}>
-                    {item.shop_name}
-                  </Text>
-                  <Text className="text-[10px] font-ibm-bold text-[#5b8c4d] mt-0.5">
-                    ฿{item.price}
-                  </Text>
-                </View>
+                  <View className="pt-1.5">
+                    <Text className="font-ibm-bold text-slate-800 text-xs leading-4" numberOfLines={2}>
+                      {item.name}
+                    </Text>
+                    <Text className="font-ibm text-slate-400 text-[10px] mt-0.5" numberOfLines={1}>
+                      {item.shop_name}
+                    </Text>
+                    <View className="flex-row items-center justify-between mt-1">
+                      <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
+                        ฿{item.price.toLocaleString()}
+                      </Text>
+                      <TouchableOpacity className="bg-[#f5f5f5] rounded-full w-6 h-6 items-center justify-center">
+                        <FontAwesome name="plus" size={10} color="#5b8c4d" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </TouchableOpacity>
               ))}
             </View>
           )}
         </View>
-
-        <View className="mt-6 px-4">
-          <Text className="text-base font-ibm-bold text-green-800 text-center mb-4">โฆษณาสินค้า</Text>
-          <View className="flex-row flex-wrap justify-between">
-            {adCards.map((item, index) => (
-              <View
-                key={item.id}
-                className={`bg-[#ffe1e1] rounded-3xl p-4 w-[48%] h-36 justify-between mb-4 relative shadow-sm border ${
-                  index === 2 ? 'border-2 border-blue-500' : 'border-slate-100'
-                }`}
-              >
-                <Text className="text-xs font-ibm text-slate-900 leading-tight">
-                  {item.text}
-                </Text>
-                <View className="absolute bottom-2 right-2">
-                  <Text className="text-5xl">🍒</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
       </ScrollView>
-      <BottomNavigation/>
+
+      <BottomNavigation />
     </View>
   );
 }

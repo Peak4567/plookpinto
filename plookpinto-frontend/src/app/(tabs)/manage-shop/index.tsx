@@ -1,275 +1,224 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Dimensions,
+  Image,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import BottomNavigation from '../../../components/BottomNavigation';
 
-export default function ShopManagementScreen() {
-  const [isShopOpen, setIsShopOpen] = useState(true);
-  const [isAddProductModalVisible, setIsAddProductModalVisible] = useState(false);
+const SCREEN_WIDTH = Dimensions.get('window').width;
+const CARD_WIDTH = (SCREEN_WIDTH - 16 * 2 - 8) / 2;
 
-  const [productName, setProductName] = useState('');
-  const [productPrice, setProductPrice] = useState('');
-  const [productStock, setProductStock] = useState('');
-  const [addedBy, setAddedBy] = useState(''); 
-  const [isLoading, setIsLoading] = useState(false);
-  const [isUserLoading, setIsUserLoading] = useState(true);
+interface Product {
+  id: number;
+  name: string;
+  shop_name: string;
+  price: number;
+  image_url: string;
+}
+
+const SHOP_CATEGORIES = ['ทั้งหมด', 'ผัก', 'ผลไม้', 'สมุนไพร', 'ปุ๋ย/ดิน', 'เมล็ดพันธุ์'];
+
+export default function PlookPintoShopScreen() {
+  const router = useRouter();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeCategory, setActiveCategory] = useState('ทั้งหมด');
+  const [followed, setFollowed] = useState(false);
 
   useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        const response = await fetch('http://192.168.1.8:8000/api/current-user');
-        
-        if (response.ok) {
-          const data = await response.json();
-          console.log("ข้อมูลที่ได้จากหลังบ้าน:", data); // 💡 เช็คค่าที่ได้ใน Terminal
-
-          // รองรับทั้งฟิลด์ name, username หรือถ้าไม่มีจริงๆ จะใช้คำว่า 'ไม่ระบุ'
-          setAddedBy(data.name || data.username || 'ไม่ระบุ');
-        } else {
-          console.log("API ตอบกลับมาแต่ไม่สำเร็จ (Status:", response.status, ")");
-          setAddedBy('ไม่ระบุ'); // สำรองไว้เผื่อ API พัง
-        }
-      } catch (error) {
-        console.error("เกิดข้อผิดพลาดในการดึงข้อมูล:", error);
-        setAddedBy('ไม่ระบุ'); // สำรองไว้เผื่อเน็ตหลุดหรือลืมเปิด Server
-      } finally {
-        setIsUserLoading(false);
-      }
-    };
-
-    fetchUserData();
+    fetch('http://10.0.2.2:8000/api/popular-products')
+      .then((r) => r.json())
+      .then((d) => { if (Array.isArray(d)) setProducts(d); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
-  const handleSaveProduct = async () => {
-    if (!productName || !productPrice || !productStock || !addedBy) {
-      Alert.alert("แจ้งเตือน", "กรุณากรอกข้อมูลสินค้าให้ครบทุกช่อง");
-      return;
-    }
-
-    setIsLoading(true);
-
-    try {
-      const response = await fetch('http://192.168.1.8:8000/api/products', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: productName,
-          price: parseFloat(productPrice),
-          stock: parseInt(productStock, 10),
-          status: 'รออนุมัติ', 
-          added_by: addedBy 
-        }),
-      });
-
-      if (response.ok) {
-        Alert.alert("สำเร็จ!", "บันทึกสินค้าลงในฐานข้อมูลเรียบร้อยแล้ว");
-        setIsAddProductModalVisible(false);
-        setProductName('');
-        setProductPrice('');
-        setProductStock('');
-      } else {
-        Alert.alert("ข้อผิดพลาด", "ไม่สามารถบันทึกสินค้าได้ ลองใหม่อีกครั้ง");
-      }
-    } catch (error) {
-      console.error(error);
-      Alert.alert("ข้อผิดพลาด", "ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const managementButtons = [
-    { id: 1, title: 'เพิ่มสินค้าใหม่', icon: 'plus-circle' as const, color: '#5b8c4d' },
-    { id: 2, title: 'แก้ไขข้อมูลร้าน', icon: 'edit' as const, color: '#4a733e' },
-    { id: 3, title: 'ตั้งค่าการจัดส่ง', icon: 'truck' as const, color: '#6b9649' },
-  ];
-
-  const summaryData = [
-    { id: 1, title: 'คำสั่งซื้อใหม่', count: '5', label: 'รายการ', icon: 'shopping-basket' as const },
-    { id: 2, title: 'สินค้าหมด', count: '2', label: 'รายการ', icon: 'exclamation-circle' as const },
-    { id: 3, title: 'รีวิวจากลูกค้า', count: '4.8', label: 'คะแนน', icon: 'star' as const },
-  ];
-
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-          </TouchableOpacity>
-        </Link>
-        <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">จัดการร้านค้า</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-[#f5f5f5]">
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
 
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex-row items-center justify-between">
-          <View className="flex-row items-center">
-            <View className="w-12 h-12 bg-[#e2edd9] rounded-xl items-center justify-center border border-slate-100">
-              <FontAwesome name="home" size={22} color="#5b8c4d" />
-            </View>
-            <View className="ml-3">
-              <Text className="text-base font-ibm-bold text-slate-800">สถานะร้านค้า</Text>
-              <Text className="text-xs font-ibm-bold text-slate-400 mt-0.5">
-                {isShopOpen ? 'กำลังเปิดรับออเดอร์ลูกค้า' : 'ปิดร้านชั่วคราว'}
-              </Text>
-            </View>
-          </View>
-          <Switch
-            trackColor={{ false: '#cbd5e1', true: '#a3e635' }}
-            thumbColor={isShopOpen ? '#5b8c4d' : '#f1f5f9'}
-            onValueChange={() => setIsShopOpen(!isShopOpen)}
-            value={isShopOpen}
+        {/* ── Shop Banner ── */}
+        <View style={{ position: 'relative', height: 160 }}>
+          <Image
+            source={{ uri: 'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=800&q=80' }}
+            style={{ width: SCREEN_WIDTH, height: 160 }}
+            resizeMode="cover"
+            className="bg-slate-200"
           />
+          {/* Back button */}
+          <TouchableOpacity
+            onPress={() => router.push('/(tabs)/home')}
+            style={{
+              position: 'absolute', top: 48, left: 16,
+              backgroundColor: 'rgba(0,0,0,0.35)',
+              width: 34, height: 34, borderRadius: 17,
+              alignItems: 'center', justifyContent: 'center',
+            }}
+          >
+            <FontAwesome name="arrow-left" size={15} color="#fff" />
+          </TouchableOpacity>
         </View>
 
-        <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider mb-3">
-            เมนูการจัดการ
-          </Text>
-          <View className="flex-row justify-between">
-            {managementButtons.map((btn) => (
-              <TouchableOpacity
-                key={btn.id}
-                onPress={() => {
-                  if (btn.id === 1) setIsAddProductModalVisible(true);
-                }}
-                className="w-[31%] bg-[#f5f6f4] rounded-xl py-3.5 items-center justify-center border border-slate-200/60 active:bg-slate-100 shadow-sm"
+        {/* ── Shop Info Card ── */}
+        <View className="bg-white px-4 pt-4 pb-4">
+          <View className="flex-row items-start">
+            {/* Avatar */}
+            <View style={{
+              width: 64, height: 64, borderRadius: 32,
+              backgroundColor: '#eaf4e2',
+              alignItems: 'center', justifyContent: 'center',
+              marginTop: -32,
+            }}>
+              <Text style={{ fontSize: 28 }}>🌱</Text>
+            </View>
+
+            <View className="flex-1 ml-3 mt-1">
+              <Text className="font-ibm-bold text-slate-800 text-base">ปลูกปิ่นโต</Text>
+              <Text className="font-ibm text-slate-400 text-xs mt-0.5">ร้านเกษตรออร์แกนิก ผักสด ผลไม้ ปลอดภัย</Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => setFollowed((f) => !f)}
+              className="mt-1 px-4 py-1.5 rounded-lg"
+              style={{ backgroundColor: followed ? '#f5f5f5' : '#5b8c4d' }}
+            >
+              <Text
+                className="font-ibm text-xs"
+                style={{ color: followed ? '#5b8c4d' : '#fff' }}
               >
-                <FontAwesome name={btn.icon} size={20} color={btn.color} />
-                <Text className="text-[11px] font-ibm-bold text-slate-700 mt-2 text-center">
-                  {btn.title}
+                {followed ? 'ติดตามแล้ว' : '+ ติดตาม'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Stats row */}
+          <View className="flex-row mt-4" style={{ gap: 0 }}>
+            {[
+              { label: 'สินค้า',   value: products.length || '—' },
+              { label: 'ผู้ติดตาม', value: '1.2k' },
+              { label: 'คะแนน',   value: '4.9 ⭐' },
+              { label: 'ขายแล้ว', value: '3.4k' },
+            ].map((stat, i) => (
+              <View
+                key={stat.label}
+                className="flex-1 items-center"
+                style={i < 3 ? { borderRightWidth: 1, borderRightColor: '#f0f0f0' } : {}}
+              >
+                <Text className="font-ibm-bold text-slate-800 text-sm">{stat.value}</Text>
+                <Text className="font-ibm text-slate-400 text-[10px] mt-0.5">{stat.label}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View className="h-2" />
+
+        {/* ── Category Tabs ── */}
+        <View className="bg-white">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 10, gap: 8 }}
+          >
+            {SHOP_CATEGORIES.map((cat) => (
+              <TouchableOpacity
+                key={cat}
+                onPress={() => setActiveCategory(cat)}
+                style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: activeCategory === cat ? '#5b8c4d' : '#f5f5f5',
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'IBM-Regular',
+                    fontSize: 12,
+                    color: activeCategory === cat ? '#fff' : '#64748b',
+                  }}
+                >
+                  {cat}
                 </Text>
               </TouchableOpacity>
             ))}
-          </View>
+          </ScrollView>
         </View>
 
-        <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider mb-3">
-            ภาพรวมวันนี้
-          </Text>
-          <View className="flex-row justify-between">
-            {summaryData.map((data) => (
-              <View
-                key={data.id}
-                className="w-[31%] border border-slate-100 rounded-xl p-3 items-center bg-slate-50/50"
-              >
-                <FontAwesome name={data.icon} size={14} color="#719e64" />
-                <Text className="text-[10px] font-ibm-bold text-slate-400 mt-1.5">{data.title}</Text>
-                <Text className="text-xl font-ibm-bold text-slate-800 mt-1">{data.count}</Text>
-                <Text className="text-[9px] font-ibm-bold text-slate-400 mt-0.5">{data.label}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
+        <View className="h-2" />
 
-        <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-          <View className="border-b border-slate-100 p-3.5 bg-slate-50/50">
-            <Text className="text-xs font-ibm-bold text-slate-700">คำสั่งซื้อล่าสุดที่ต้องจัดการ</Text>
+        {/* ── Product Grid ── */}
+        <View className="bg-white px-4 pt-3 pb-4">
+          <View className="flex-row items-center justify-between mb-3">
+            <Text className="font-ibm-bold text-slate-800 text-sm">สินค้าทั้งหมด</Text>
+            <Text className="font-ibm text-slate-400 text-xs">{products.length} รายการ</Text>
           </View>
 
-          <View className="p-4 items-center justify-center py-8">
-            <View className="w-12 h-12 bg-slate-100 rounded-full items-center justify-center mb-2">
-              <FontAwesome name="check-circle" size={20} color="#b1c2a3" />
+          {loading ? (
+            <View className="py-12 items-center">
+              <ActivityIndicator size="small" color="#5b8c4d" />
             </View>
-            <Text className="text-xs font-ibm-bold text-slate-400">จัดการคำสั่งซื้อทั้งหมดเรียบร้อยแล้ว</Text>
-          </View>
+          ) : products.length === 0 ? (
+            <View className="py-16 items-center">
+              <Text className="font-ibm text-slate-400 text-sm">ยังไม่มีสินค้าในร้าน</Text>
+            </View>
+          ) : (
+            <View className="flex-row flex-wrap justify-between">
+              {products.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={{ width: CARD_WIDTH, marginBottom: 12 }}
+                  activeOpacity={0.85}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(tabs)/manage-shop/product',
+                      params: {
+                        id: String(item.id),
+                        name: item.name,
+                        price: String(item.price),
+                        image_url: item.image_url,
+                        shop_name: item.shop_name,
+                      },
+                    })
+                  }
+                >
+                  <Image
+                    source={{ uri: item.image_url }}
+                    style={{ width: CARD_WIDTH, height: CARD_WIDTH, borderRadius: 10 }}
+                    resizeMode="cover"
+                    className="bg-slate-100"
+                  />
+                  <View className="pt-2">
+                    <Text className="font-ibm-bold text-slate-800 text-xs leading-4" numberOfLines={2}>
+                      {item.name}
+                    </Text>
+                    <Text className="font-ibm text-slate-400 text-[10px] mt-0.5" numberOfLines={1}>
+                      {item.shop_name}
+                    </Text>
+                    <View className="flex-row items-center justify-between mt-1.5">
+                      <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
+                        ฿{item.price.toLocaleString()}
+                      </Text>
+                      <TouchableOpacity className="bg-[#f5f5f5] rounded-full w-6 h-6 items-center justify-center">
+                        <FontAwesome name="plus" size={10} color="#5b8c4d" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
         </View>
-        
+
       </ScrollView>
-
-      {/* Modal เพิ่มสินค้า */}
-      <Modal
-        visible={isAddProductModalVisible}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setIsAddProductModalVisible(false)}
-      >
-        <View className="flex-1 bg-black/40 justify-end">
-          <View className="bg-white rounded-t-3xl p-6 h-[85%] shadow-lg">
-            <View className="flex-row justify-between items-center mb-6">
-              <Text className="text-xl font-ibm-bold text-slate-800">เพิ่มสินค้าใหม่</Text>
-              <TouchableOpacity onPress={() => setIsAddProductModalVisible(false)}>
-                <FontAwesome name="times-circle" size={24} color="#cbd5e1" />
-              </TouchableOpacity>
-            </View>
-            
-            <ScrollView showsVerticalScrollIndicator={false}>
-              
-              <Text className="text-sm font-ibm-bold text-slate-700 mb-2 ml-1">ชื่อคนเพิ่มสินค้า</Text>
-              <View className="bg-slate-100 p-4 rounded-xl mb-4 border border-slate-200 flex-row items-center justify-between">
-                {isUserLoading ? (
-                  <ActivityIndicator size="small" color="#5b8c4d" />
-                ) : (
-                  <Text className="font-ibm-bold text-slate-600">{addedBy}</Text>
-                )}
-                <FontAwesome name="lock" size={14} color="#94a3b8" />
-              </View>
-
-              <Text className="text-sm font-ibm-bold text-slate-700 mb-2 ml-1">ชื่อสินค้า</Text>
-              <TextInput 
-                placeholder="เช่น ผักกาดหอมออร์แกนิค" 
-                value={productName}
-                onChangeText={setProductName}
-                className="bg-slate-50 border border-slate-200 p-4 rounded-xl mb-4 font-ibm-bold text-slate-800" 
-              />
-              
-              <View className="flex-row justify-between mb-8">
-                <View className="w-[48%]">
-                  <Text className="text-sm font-ibm-bold text-slate-700 mb-2 ml-1">ราคา (บาท)</Text>
-                  <TextInput 
-                    placeholder="0.00" 
-                    keyboardType="numeric" 
-                    value={productPrice}
-                    onChangeText={setProductPrice}
-                    className="bg-slate-50 border border-slate-200 p-4 rounded-xl font-ibm-bold text-slate-800" 
-                  />
-                </View>
-                <View className="w-[48%]">
-                  <Text className="text-sm font-ibm-bold text-slate-700 mb-2 ml-1">จำนวนสต๊อก</Text>
-                  <TextInput 
-                    placeholder="0" 
-                    keyboardType="numeric" 
-                    value={productStock}
-                    onChangeText={setProductStock}
-                    className="bg-slate-50 border border-slate-200 p-4 rounded-xl font-ibm-bold text-slate-800" 
-                  />
-                </View>
-              </View>
-              
-              <TouchableOpacity 
-                onPress={handleSaveProduct}
-                disabled={isLoading || isUserLoading}
-                className={`p-4 rounded-xl items-center shadow-sm ${isLoading || isUserLoading ? 'bg-slate-400' : 'bg-[#5b8c4d]'}`}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color="white" />
-                ) : (
-                  <Text className="text-white font-ibm-bold text-base">บันทึกสินค้า</Text>
-                )}
-              </TouchableOpacity>
-              
-              <TouchableOpacity 
-                onPress={() => setIsAddProductModalVisible(false)} 
-                className="mt-4 p-4 items-center"
-              >
-                <Text className="text-slate-400 font-ibm-bold">ยกเลิก</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
+      <BottomNavigation />
     </View>
   );
 }

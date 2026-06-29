@@ -8,43 +8,45 @@ export default function Header() {
   const router = useRouter();
 
   return (
-    <View className="bg-white px-4 pt-14 pb-3 flex-row items-center justify-between shadow-sm">
-      
-      <View className="items-center justify-center w-[65px]">
-        <View className="w-12 h-12 rounded-xl items-center justify-center overflow-hidden">
-          <Image 
-            source={LogoImg} 
-            className="w-full h-full"
-            resizeMode="contain" 
-          />
+    <View className="bg-white pt-14 pb-2 px-4">
+      {/* Row 1: Logo + Brand + Notification */}
+      <View className="flex-row items-center justify-between mb-2">
+        <View className="flex-row items-center">
+          <View className="w-8 h-8 rounded-lg overflow-hidden mr-2">
+            <Image source={LogoImg} className="w-full h-full" resizeMode="contain" />
+          </View>
+          <Text className="font-ibm-bold text-[#5b8c4d] text-base">plook pinto</Text>
+        </View>
+
+        <View className="flex-row items-center" style={{ gap: 16 }}>
+          <Link href="/notification" asChild>
+            <TouchableOpacity style={{ position: 'relative' }}>
+              <FontAwesome name="bell-o" size={22} color="#475569" />
+              <View style={{
+                position: 'absolute', top: -2, right: -2,
+                width: 8, height: 8, borderRadius: 4,
+                backgroundColor: '#5b8c4d',
+              }} />
+            </TouchableOpacity>
+          </Link>
+          <Link href="/cart" asChild>
+            <TouchableOpacity>
+              <FontAwesome name="shopping-bag" size={22} color="#475569" />
+            </TouchableOpacity>
+          </Link>
         </View>
       </View>
 
-      <View className="flex-1 mx-3 justify-center">
-        <Text className="text-[12px] font-bold text-green-700 text-center mb-1">
-          plook pinto
-        </Text>
-        
-        <TouchableOpacity 
-          onPress={() => router.push('/search')}
-          className="bg-emerald-100/60 border border-emerald-200/50 rounded-lg flex-row items-center px-3 h-8 justify-between"
-        >
-          <Text className="text-slate-500 font-bold text-xs flex-1 text-center">
-            ค้นหาสินค้า...
-          </Text>
-          <FontAwesome name="search" size={13} color="#15803d" />
-        </TouchableOpacity>
-      </View>
-
-      <Link href="/notification" asChild>
-        <TouchableOpacity className="w-[45px] items-center justify-center relative">
-          <View className="p-2">
-            <FontAwesome name="bell" size={26} color="#71a062" />
-          </View>
-          <View className="absolute top-2 right-2 w-2.5 h-2.5 bg-emerald-600 rounded-full border border-white" />
-        </TouchableOpacity>
-      </Link>
-
+      {/* Row 2: Search bar */}
+      <TouchableOpacity
+        onPress={() => router.push('/search')}
+        className="flex-row items-center bg-[#f5f5f5] rounded-xl px-3 py-2.5"
+      >
+        <FontAwesome name="search" size={14} color="#94a3b8" />
+        <Text className="font-ibm text-slate-400 text-sm ml-2 flex-1">ค้นหาสินค้าเกษตร...</Text>
+        <View className="h-4 w-px bg-slate-300 mx-2" />
+        <FontAwesome name="camera" size={14} color="#94a3b8" />
+      </TouchableOpacity>
     </View>
   );
 }

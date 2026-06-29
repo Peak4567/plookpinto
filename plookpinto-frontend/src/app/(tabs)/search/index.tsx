@@ -1,16 +1,59 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Dimensions,
+  Image,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+
+const CARD_WIDTH = (Dimensions.get('window').width - 16 * 2 - 10) / 2;
+
+interface Product {
+  id: number;
+  name: string;
+  shop_name: string;
+  price: number;
+  image_url: string;
+}
 
 export default function SearchScreen() {
   const router = useRouter();
   const [query, setQuery] = useState('');
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const mockDatabase = ['แอปเปิ้ลออร์แกนิค', 'แอปเปิ้ลฟูจิ', 'กล้วยหอม', 'กล้วยน้ำว้า', 'มะละกอฮอลแลนด์', 'ผักกาดขาว', 'ปุ๋ยคอก', 'ดินปลูก'];
-  const popularSearches = ['ปุ๋ย', 'เมล็ดพันธุ์', 'แอปเปิ้ล', 'กล้วย', 'ผักออร์แกนิค', 'อุปกรณ์การเกษตร'];
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        const res = await fetch('http://10.0.2.2:8000/api/popular-products');
+        const data = await res.json();
+        if (res.ok && Array.isArray(data)) {
+          setProducts(data);
+        }
+      } catch (e) {
+        console.error('fetch popular-products error:', e);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProducts();
+  }, []);
 
-  const suggestions = query.trim() === '' ? [] : mockDatabase.filter(item => item.includes(query));
+  // ยอดนิยม = ชื่อสินค้าจาก DB
+  const popularKeywords = products.map((p) => p.name);
+
+  // autocomplete = กรองชื่อสินค้าจาก DB ตาม query
+  const suggestions = query.trim() === ''
+    ? []
+    : products.filter((p) =>
+        p.name.toLowerCase().includes(query.toLowerCase())
+      );
 
   const handleSearch = (text: string) => {
     if (text.trim()) {
@@ -20,6 +63,7 @@ export default function SearchScreen() {
 
   return (
     <View className="flex-1 bg-white">
+      {/* Header */}
       <View className="pt-14 pb-4 px-4 bg-white border-b border-slate-100 flex-row items-center">
         <TouchableOpacity onPress={() => router.back()} className="mr-3">
           <FontAwesome name="arrow-left" size={20} color="#5b8c4d" />
@@ -28,7 +72,7 @@ export default function SearchScreen() {
           <FontAwesome name="search" size={16} color="#94a3b8" />
           <TextInput
             autoFocus
-            className="flex-1 ml-3 font-ibm-bold text-slate-800"
+            className="flex-1 ml-3 font-ibm text-slate-800"
             placeholder="ค้นหาสินค้า..."
             value={query}
             onChangeText={setQuery}
@@ -45,38 +89,97 @@ export default function SearchScreen() {
 
       <ScrollView className="flex-1 bg-[#f8f9fa]" showsVerticalScrollIndicator={false}>
         {query.trim() === '' ? (
-          <View className="p-4">
-            <View className="flex-row items-center justify-between mb-4">
-              <Text className="text-sm font-ibm-bold text-slate-800">ยอดนิยม</Text>
+          <>
+            {/* ยอดนิยม — ดึงชื่อสินค้าจาก DB */}
+            <View className="px-4 pt-4 pb-2">
+              <Text className="text-sm font-ibm-bold text-slate-800 mb-3">ยอดนิยม</Text>
+
+              {loading ? (
+                <ActivityIndicator size="small" color="#5b8c4d" />
+              ) : (
+                <View className="flex-row flex-wrap">
+                  {popularKeywords.map((keyword, index) => (
+                    <TouchableOpacity
+                      key={index}
+                      onPress={() => handleSearch(keyword)}
+                      className="bg-white border border-slate-200 rounded-full px-4 py-2 mr-2 mb-2 shadow-sm"
+                    >
+                      <Text className="text-xs font-ibm text-slate-600">{keyword}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
             </View>
-            <View className="flex-row flex-wrap">
-              {popularSearches.map((item, index) => (
-                <TouchableOpacity 
-                  key={index} 
-                  onPress={() => handleSearch(item)}
-                  className="bg-white border border-slate-200 rounded-full px-4 py-2 mr-2 mb-2 shadow-sm"
-                >
-                  <Text className="text-xs font-ibm-bold text-slate-600">{item}</Text>
-                </TouchableOpacity>
-              ))}
+
+            {/* Divider */}
+            <View className="h-1.5 bg-slate-100 my-2" />
+
+            {/* สินค้าแนะนำ — grid 2 คอลัมน์ */}
+            <View className="px-4 pt-3 pb-8">
+              <Text className="text-sm font-ibm-bold text-slate-800 mb-3">สินค้าแนะนำ</Text>
+
+              {loading ? (
+                <View className="items-center py-10">
+                  <ActivityIndicator size="small" color="#5b8c4d" />
+                </View>
+              ) : products.length === 0 ? (
+                <View className="items-center py-10">
+                  <Text className="text-slate-400 font-ibm text-sm">ยังไม่มีสินค้าในระบบ</Text>
+                </View>
+              ) : (
+                <View className="flex-row flex-wrap justify-between">
+                  {products.map((item) => (
+                    <TouchableOpacity
+                      key={item.id}
+                      activeOpacity={0.85}
+                      style={{ width: CARD_WIDTH, marginBottom: 10 }}
+                      className="bg-white rounded-xl border border-slate-200 overflow-hidden"
+                    >
+                      <Image
+                        source={{ uri: item.image_url }}
+                        style={{ width: CARD_WIDTH, height: CARD_WIDTH }}
+                        resizeMode="cover"
+                        className="bg-slate-100"
+                      />
+                      <View className="p-2">
+                        <Text className="text-xs font-ibm-bold text-slate-800 leading-4" numberOfLines={2}>
+                          {item.name}
+                        </Text>
+                        <Text className="text-[10px] font-ibm text-slate-400 mt-0.5" numberOfLines={1}>
+                          {item.shop_name}
+                        </Text>
+                        <Text className="text-sm font-ibm-bold text-[#5b8c4d] mt-1">
+                          ฿{item.price.toLocaleString()}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
             </View>
-          </View>
+          </>
         ) : (
+          /* Autocomplete จากชื่อสินค้าใน DB */
           <View className="bg-white">
             {suggestions.length > 0 ? (
-              suggestions.map((item, index) => (
-                <TouchableOpacity 
-                  key={index} 
-                  onPress={() => handleSearch(item)}
+              suggestions.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  onPress={() => handleSearch(item.name)}
                   className="flex-row items-center px-4 py-4 border-b border-slate-100"
                 >
                   <FontAwesome name="search" size={14} color="#94a3b8" />
-                  <Text className="ml-3 text-sm font-ibm-bold text-slate-700">{item}</Text>
+                  <View className="ml-3 flex-1">
+                    <Text className="text-sm font-ibm text-slate-700">{item.name}</Text>
+                    <Text className="text-[10px] font-ibm text-slate-400 mt-0.5">{item.shop_name}</Text>
+                  </View>
+                  <Text className="text-xs font-ibm-bold text-[#5b8c4d]">฿{item.price.toLocaleString()}</Text>
                 </TouchableOpacity>
               ))
             ) : (
               <View className="py-8 items-center">
-                <Text className="text-slate-400 font-ibm-bold">ไม่พบคำค้นหาที่ใกล้เคียง</Text>
+                <FontAwesome name="search" size={32} color="#cbd5e1" />
+                <Text className="text-slate-400 font-ibm text-sm mt-3">ไม่พบสินค้าที่ค้นหา</Text>
               </View>
             )}
           </View>
