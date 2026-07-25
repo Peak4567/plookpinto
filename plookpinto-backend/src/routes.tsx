@@ -1,7 +1,13 @@
 import { Router } from 'express';
-import { checkUserLevel, forgotPassword, getCurrentUser, login, register } from './controllers/authController.js';
-import { addProduct, getPopularProducts, searchProducts } from './controllers/productController.js';
-import { addHomeBanner, deleteHomeBanner, getHomeBanners, getSystemSettings, updateSystemSettings, upload } from './controllers/settingsController.js';
+import { checkUserLevel, deleteUser, forgotPassword, getAllUsers, getCurrentUser, login, register, updateUser, updateUserAvatar } from './controllers/authController.js';
+import { getAllConversations, getConversationMessages, getMessages, sendAdminMessage, sendMessage } from './controllers/chatController.js';
+import { createOrder, getAllOrders, getMyOrders, updateOrderStatus } from './controllers/orderController.js';
+import { addProduct, deleteProduct, getAllProductsAdmin, getMyProducts, getPopularProducts, getProductDetail, searchProducts, togglePromoted, updateProduct, updateProductStatus } from './controllers/productController.js';
+import { createPromo, deletePromo, getActivePromos, getAllPromos, updatePromo, validatePromo } from './controllers/promoController.js';
+import { addHomeBanner, deleteHomeBanner, getHomeBanners, getSystemSettings, toggleBannerActive, updateSystemSettings, upload } from './controllers/settingsController.js';
+import { applyForShop, getAllShopRequests, getMyShop, updateMyShop, updateShopRequest } from './controllers/shopController.js';
+import { createTicket, getAllTickets, getMyTickets, updateTicket } from './controllers/ticketController.js';
+import { adminAdjustWallet, getWallet } from './controllers/walletController.js';
 
 const router = Router();
 
@@ -10,10 +16,57 @@ router.post('/login', login);
 router.post('/forgot-password', forgotPassword);
 router.get('/popular-products', getPopularProducts);
 router.get('/users/:username', checkUserLevel);
+router.put('/users/:id', updateUser);
+router.post('/users/:id/avatar', upload.single('image'), updateUserAvatar);
+
+router.get('/admin/users', getAllUsers);
+router.put('/admin/users/:id', updateUser);
+router.post('/admin/users/:id/avatar', upload.single('image'), updateUserAvatar);
+router.delete('/admin/users/:id', deleteUser);
 
 router.get('/current-user', getCurrentUser);
-router.post('/products', addProduct);
+router.post('/products', upload.single('image'), addProduct);
+router.put('/products/:id', upload.single('image'), updateProduct);
+router.delete('/products/:id', deleteProduct);
+router.get('/products/mine/:username', getMyProducts);
+router.get('/products/:id', getProductDetail);
 router.get('/search-products', searchProducts);
+
+router.get('/admin/products', getAllProductsAdmin);
+router.patch('/admin/products/:id/status', updateProductStatus);
+router.patch('/admin/products/:id/promote', togglePromoted);
+
+router.post('/shops', upload.fields([{ name: 'id_card', maxCount: 1 }, { name: 'farmer_registration', maxCount: 1 }]), applyForShop);
+router.get('/shops/mine/:userId', getMyShop);
+router.put('/shops/mine/:userId', updateMyShop);
+router.get('/admin/shop-requests', getAllShopRequests);
+router.patch('/admin/shop-requests/:id', updateShopRequest);
+
+router.post('/tickets', createTicket);
+router.get('/tickets/mine/:userId', getMyTickets);
+router.get('/admin/tickets', getAllTickets);
+router.patch('/admin/tickets/:id', updateTicket);
+
+router.get('/wallet/:userId', getWallet);
+router.post('/admin/wallet/:userId/adjust', adminAdjustWallet);
+
+router.get('/promo-codes/active', getActivePromos);
+router.post('/promo-codes/validate', validatePromo);
+router.get('/admin/promo-codes', getAllPromos);
+router.post('/admin/promo-codes', createPromo);
+router.put('/admin/promo-codes/:id', updatePromo);
+router.delete('/admin/promo-codes/:id', deletePromo);
+
+router.post('/orders', createOrder);
+router.get('/orders/mine/:userId', getMyOrders);
+router.get('/admin/orders', getAllOrders);
+router.patch('/admin/orders/:id', updateOrderStatus);
+
+router.get('/chat/:userId', getMessages);
+router.post('/chat/:userId', sendMessage);
+router.get('/admin/chats', getAllConversations);
+router.get('/admin/chats/:conversationId/messages', getConversationMessages);
+router.post('/admin/chats/:conversationId/messages', sendAdminMessage);
 
 router.get('/system-settings', getSystemSettings);
 router.put('/system-settings', updateSystemSettings);
@@ -21,5 +74,6 @@ router.get('/home-banners', getHomeBanners);
 
 router.post('/home-banners', upload.single('image'), addHomeBanner);
 router.delete('/home-banners/:id', deleteHomeBanner);
+router.patch('/home-banners/:id/toggle', toggleBannerActive);
 
 export default router;

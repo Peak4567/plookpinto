@@ -28,13 +28,13 @@ export default function OrderCountScreen() {
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-4 items-center">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-5 mb-4 items-center">
           <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider">คำสั่งซื้อรวมทั้งหมด</Text>
           <Text className="text-4xl font-ibm-bold text-slate-800 mt-2">152</Text>
           <Text className="text-[10px] font-ibm-bold text-slate-400 mt-1">รายการสะสมตั้งแต่เปิดร้าน</Text>
         </View>
 
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
           {orderStats.map((stat, index) => (
             <View key={stat.id} className={`flex-row items-center justify-between p-4 ${index !== orderStats.length - 1 ? 'border-b border-slate-100' : ''}`}>
               <View className="flex-row items-center">

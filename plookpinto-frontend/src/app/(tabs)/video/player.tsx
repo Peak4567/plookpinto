@@ -69,7 +69,7 @@ export default function VideoPlayerScreen() {
 
           {/* Channel */}
           <View className="flex-row items-center mt-3">
-            <View className="w-9 h-9 rounded-full bg-[#5b8c4d] items-center justify-center mr-3">
+            <View className="mr-3">
               <FontAwesome name="leaf" size={14} color="#fff" />
             </View>
             <View className="flex-1">

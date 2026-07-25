@@ -19,7 +19,7 @@ export default function ForgotPasswordScreen() {
 
       // ยิงข้อมูลไปหาเซิร์ฟเวอร์หลังบ้าน Node.js พอร์ต 5000 
       // 💡 อย่าลืมปรับเลข IP หากเทสบนอุปกรณ์จริงหรือ iOS Simulator ตามที่เราเคยคุยกันนะคร้าบ
-      const response = await fetch('http://10.0.2.2:5000/api/forgot-password', {
+      const response = await fetch('http://10.0.2.2:8001/api/forgot-password', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -53,7 +53,7 @@ export default function ForgotPasswordScreen() {
   return (
     <View className="flex-1 bg-[#f8f9fa]">
       {/* ส่วนหัว Header */}
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100 shadow-sm">
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
         <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
           <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
@@ -63,7 +63,7 @@ export default function ForgotPasswordScreen() {
       </View>
 
       <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false}>
-        <View className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-6">
+        <View className="bg-white rounded-xl border border-slate-200 p-5 mb-6">
           <Text className="text-xl font-ibm-bold text-[#5b8c4d] mb-1">พบปัญหาในการเข้าสู่ระบบ?</Text>
           <Text className="text-xs font-ibm-bold text-slate-400 mb-5">กรอกชื่อบัญชีผู้ใช้ของคุณด้านล่าง เพื่อขอรับรหัสผ่านชั่วคราวในการล็อกอินเข้าสู่ระบบ PlookPinto</Text>
 
@@ -82,7 +82,7 @@ export default function ForgotPasswordScreen() {
           <TouchableOpacity 
             onPress={handleResetPassword}
             disabled={loading}
-            className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center shadow-sm active:bg-[#587d3c]"
+            className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c]"
           >
             {loading ? (
               <ActivityIndicator size="small" color="#ffffff" />

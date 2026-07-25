@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 
-const API_BASE_URL = 'http://10.0.2.2:8000/api';
+const API_BASE_URL = 'http://10.0.2.2:8001/api';
 
 type ShopStatus = 'pending' | 'approved' | 'rejected';
 
@@ -117,21 +117,18 @@ export default function AdminApproveShopsScreen() {
 
   return (
     <View className="flex-1 bg-[#f8fafc]">
-      <View className="bg-slate-900 px-4 pt-14 pb-5 flex-row items-center justify-between z-10">
-        <TouchableOpacity
-          onPress={() => router.back()}
-          className="flex-row items-center bg-slate-800 rounded-xl px-3 py-2"
-        >
-          <FontAwesome name="chevron-left" size={14} color="#fbbf24" />
-          <Text className="font-ibm-bold text-xs text-slate-200 ml-2">กลับ</Text>
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
+        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-sm text-slate-700 ml-1">กลับ</Text>
         </TouchableOpacity>
         <View className="flex-row items-center">
-          <FontAwesome name="check-square-o" size={16} color="#fbbf24" />
-          <Text className="font-ibm-bold text-lg text-white ml-2 tracking-wide">อนุมัติร้านค้า</Text>
+          <FontAwesome name="check-square-o" size={16} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-lg text-slate-800 ml-2 tracking-wide">อนุมัติร้านค้า</Text>
         </View>
         {pendingCount > 0 ? (
-          <View className="bg-amber-400 rounded-lg px-2.5 py-1 items-center justify-center">
-            <Text className="font-ibm-bold text-[10px] text-slate-900">{pendingCount} รายการ</Text>
+          <View className="bg-[#e2edd9] rounded-xl px-2.5 py-1 items-center justify-center">
+            <Text className="font-ibm-bold text-[10px] text-[#5b8c4d]">{pendingCount} รายการ</Text>
           </View>
         ) : (
           <View style={{ width: 60 }} />
@@ -180,7 +177,7 @@ export default function AdminApproveShopsScreen() {
       >
         {filtered.length === 0 ? (
           <View className="items-center justify-center py-24">
-            <View className="w-20 h-20 bg-slate-100 rounded-full items-center justify-center mb-4">
+            <View className="mb-4">
               <FontAwesome name="inbox" size={28} color="#94a3b8" />
             </View>
             <Text className="font-ibm-bold text-base text-slate-600">ไม่มีคำขอในหมวดหมู่นี้</Text>
@@ -193,7 +190,7 @@ export default function AdminApproveShopsScreen() {
             return (
               <View key={shop.id} className="bg-white rounded-xl border border-slate-200 mb-4 overflow-hidden">
                 <View className="p-4 flex-row items-start">
-                  <View className="w-14 h-14 bg-indigo-50 rounded-xl items-center justify-center mr-4">
+                  <View className="mr-4">
                     <FontAwesome name="shopping-bag" size={24} color="#6366f1" />
                   </View>
                   <View style={{ flex: 1 }}>
@@ -219,11 +216,11 @@ export default function AdminApproveShopsScreen() {
                     <Text className="font-ibm text-xs text-slate-400 mb-2">{shop.owner_email}</Text>
                     
                     <View className="flex-row items-center flex-wrap">
-                      <View className="flex-row items-center bg-slate-50 px-2 py-1 rounded-md mr-2 mb-1">
+                      <View className="flex-row items-center bg-slate-50 px-2 py-1 rounded-xl mr-2 mb-1">
                         <FontAwesome name="tag" size={10} color="#64748b" />
                         <Text className="font-ibm text-[10px] text-slate-500 ml-1.5">{shop.category}</Text>
                       </View>
-                      <View className="flex-row items-center bg-slate-50 px-2 py-1 rounded-md mb-1">
+                      <View className="flex-row items-center bg-slate-50 px-2 py-1 rounded-xl mb-1">
                         <FontAwesome name="calendar" size={10} color="#64748b" />
                         <Text className="font-ibm text-[10px] text-slate-500 ml-1.5">{shop.submitted_at}</Text>
                       </View>
@@ -232,7 +229,7 @@ export default function AdminApproveShopsScreen() {
                 </View>
 
                 {shop.status === 'rejected' && shop.reason && (
-                  <View className="mx-4 mb-4 bg-red-50 border border-red-100 rounded-lg p-3">
+                  <View className="mx-4 mb-4 bg-red-50 border border-red-100 rounded-xl p-3">
                     <Text className="font-ibm-bold text-[10px] text-red-500">เหตุผลที่ไม่อนุมัติ:</Text>
                     <Text className="font-ibm text-xs text-red-400 mt-1">{shop.reason}</Text>
                   </View>

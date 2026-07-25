@@ -1,43 +1,84 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link } from 'expo-router';
-import React, { useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+
+const API_BASE_URL = 'http://10.0.2.2:8001/api';
+
+const TABS = [
+  { id: 'all', title: 'ทั้งหมด' },
+  { id: 'pending', title: 'ที่ต้องชำระ' },
+  { id: 'toShip', title: 'ที่ต้องจัดส่ง' },
+  { id: 'toReceive', title: 'ที่ต้องได้รับ' },
+  { id: 'toRate', title: 'ให้คะแนน' },
+  { id: 'other', title: 'อื่นๆ' },
+];
+
+// สถานะจริงจากระบบ (paid/shipped/completed/cancelled) แมปเข้ากับแท็บฝั่งผู้ซื้อ
+const STATUS_TO_TAB: Record<string, string> = {
+  paid: 'toShip',
+  shipped: 'toReceive',
+  completed: 'toRate',
+  cancelled: 'other',
+};
+const STATUS_LABEL: Record<string, string> = {
+  paid: 'รอจัดส่ง',
+  shipped: 'กำลังจัดส่ง',
+  completed: 'สำเร็จแล้ว',
+  cancelled: 'ยกเลิกแล้ว',
+};
+
+interface OrderItem {
+  id: number;
+  product_name: string;
+  image_url: string | null;
+  price: string;
+  qty: number;
+  subtotal: string;
+}
+
+interface Order {
+  id: string;
+  order_no: string;
+  total_amount: string;
+  discount_amount: string;
+  status: string;
+  created_at: string;
+  items: OrderItem[];
+}
 
 export default function OrderHistoryScreen() {
-  const [activeTab, setActiveTab] = useState('all');
+  const { status } = useLocalSearchParams<{ status?: string }>();
+  const initialTab = TABS.some((tab) => tab.id === status) ? (status as string) : 'all';
+  const [activeTab, setActiveTab] = useState(initialTab);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const tabs = [
-    { id: 'all', title: 'ทั้งหมด' },
-    { id: 'pending', title: 'ที่ต้องชำระ' },
-    { id: 'shipping', title: 'ต้องจัดส่ง' },
-    { id: 'completed', title: 'สำเร็จแล้ว' },
-  ];
+  useFocusEffect(
+    useCallback(() => {
+      const fetchOrders = async () => {
+        try {
+          const userId = await SecureStore.getItemAsync('userId');
+          if (!userId) {
+            setIsLoading(false);
+            return;
+          }
+          const res = await fetch(`${API_BASE_URL}/orders/mine/${userId}`);
+          const data = await res.json();
+          if (Array.isArray(data)) setOrders(data);
+        } catch (error) {
+          console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      setIsLoading(true);
+      fetchOrders();
+    }, [])
+  );
 
-  const orders = [
-    {
-      id: '1',
-      shopName: 'สวนป้าสมร ผักออร์แกนิก',
-      status: 'completed',
-      statusText: 'สำเร็จแล้ว',
-      items: [
-        { name: 'แอปเปิ้ลฟูจิสด', qty: 2, price: 120, icon: '🍎' },
-        { name: 'ผักสลัดคอส', qty: 1, price: 45, icon: '🌿' },
-      ],
-      totalPrice: 285,
-      shippingFee: 40,
-    },
-    {
-      id: '2',
-      shopName: 'บ้านสวนส้มสายน้ำผึ้ง',
-      status: 'shipping',
-      statusText: 'กำลังจัดส่ง',
-      items: [
-        { name: 'ส้มสายน้ำผึ้ง 1kg', qty: 1, price: 95, icon: '🍏' },
-      ],
-      totalPrice: 135,
-      shippingFee: 40,
-    },
-  ];
+  const filtered = orders.filter((order) => activeTab === 'all' || STATUS_TO_TAB[order.status] === activeTab);
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
@@ -49,95 +90,86 @@ export default function OrderHistoryScreen() {
           </TouchableOpacity>
         </Link>
 
-        <View className="absolute left-0 right-0 top-14 items-center -z-10">
+        <View className="absolute left-0 right-0 top-14 items-center">
           <Text className="text-xl font-ibm-bold text-[#5b8c4d]">ประวัติการสั่งซื้อ</Text>
         </View>
         <View className="w-10" />
       </View>
 
-      <View className="bg-white flex-row justify-around border-b border-slate-200">
-        {tabs.map((tab) => (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="bg-white border-b border-slate-200"
+        contentContainerStyle={{ paddingHorizontal: 8 }}
+      >
+        {TABS.map((tab) => (
           <TouchableOpacity
             key={tab.id}
             onPress={() => setActiveTab(tab.id)}
-            className={`py-3 px-2 border-b-2 ${
-              activeTab === tab.id ? 'border-[#5b8c4d]' : 'border-transparent'
-            }`}
+            className={`py-3 px-3 border-b-2 ${activeTab === tab.id ? 'border-[#5b8c4d]' : 'border-transparent'}`}
           >
-            <Text
-              className={`text-xs ${
-                activeTab === tab.id ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm-bold text-slate-500'
-              }`}
-            >
+            <Text className={`text-xs ${activeTab === tab.id ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm-bold text-slate-500'}`}>
               {tab.title}
             </Text>
           </TouchableOpacity>
         ))}
-      </View>
-
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingBottom: 120, paddingTop: 12 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {orders
-          .filter((order) => activeTab === 'all' || order.status === activeTab)
-          .map((order) => (
-            <View key={order.id} className="mx-4 mb-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-              <View className="flex-row justify-between items-center border-b border-slate-100 pb-2 mb-3">
-                <View className="flex-row items-center">
-                  <FontAwesome name="shopping-basket" size={14} color="#5b8c4d" />
-                  <Text className="text-xs font-ibm-bold text-slate-800 ml-2">{order.shopName}</Text>
-                </View>
-                <Text
-                  className={`text-[11px] font-ibm-bold ${
-                    order.status === 'completed' ? 'text-[#5b8c4d]' : 'text-orange-500'
-                  }`}
-                >
-                  {order.statusText}
-                </Text>
-              </View>
-
-              {order.items.map((item, index) => (
-                <View key={index} className="flex-row items-center justify-between mb-3">
-                  <View className="flex-row items-center flex-1">
-                    <View className="w-10 h-10 bg-slate-100 rounded-xl items-center justify-center border border-slate-200/60">
-                      <Text className="text-xl">{item.icon}</Text>
-                    </View>
-                    <View className="ml-3 flex-1">
-                      <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={1}>
-                        {item.name}
-                      </Text>
-                      <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">
-                        จำนวน: {item.qty}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text className="text-xs font-ibm-bold text-slate-700">฿{item.price}</Text>
-                </View>
-              ))}
-
-              <View className="flex-row justify-between items-center border-t border-slate-100 pt-3 mt-1">
-                <Text className="text-[10px] font-ibm-bold text-slate-400">
-                  รวมการจัดส่ง (ค่าส่ง ฿{order.shippingFee})
-                </Text>
-                <View className="flex-row items-baseline">
-                  <Text className="text-[10px] font-ibm-bold text-slate-700 mr-1">ยอดคำสั่งซื้อทั้งหมด:</Text>
-                  <Text className="text-sm font-ibm-bold text-[#5b8c4d]">฿{order.totalPrice}</Text>
-                </View>
-              </View>
-
-              <View className="flex-row justify-end mt-4 pt-3 border-t border-slate-50">
-                <TouchableOpacity className="border border-slate-300 rounded-xl px-4 py-1.5 mr-2 active:bg-slate-50">
-                  <Text className="text-[11px] font-ibm-bold text-slate-600">รายละเอียด</Text>
-                </TouchableOpacity>
-                <TouchableOpacity className="bg-[#5b8c4d] rounded-xl px-4 py-1.5 active:bg-[#4a733e]">
-                  <Text className="text-[11px] font-ibm-bold text-white">ซื้ออีกครั้ง</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))}
       </ScrollView>
+
+      {isLoading ? (
+        <View className="items-center mt-10">
+          <ActivityIndicator size="small" color="#5b8c4d" />
+        </View>
+      ) : (
+        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 12 }} showsVerticalScrollIndicator={false}>
+          {filtered.length === 0 ? (
+            <View className="items-center justify-center py-20">
+              <FontAwesome name="shopping-basket" size={28} color="#b1c2a3" />
+              <Text className="text-xs font-ibm-bold text-slate-400 mt-2">ยังไม่มีคำสั่งซื้อในหมวดนี้</Text>
+            </View>
+          ) : (
+            filtered.map((order) => (
+              <View key={order.id} className="mx-4 mb-4 bg-white rounded-xl border border-slate-200 p-4">
+                <View className="flex-row justify-between items-center border-b border-slate-100 pb-2 mb-3">
+                  <View className="flex-row items-center">
+                    <FontAwesome name="shopping-basket" size={14} color="#5b8c4d" />
+                    <Text className="text-xs font-ibm-bold text-slate-800 ml-2">{order.order_no}</Text>
+                  </View>
+                  <Text className={`text-[11px] font-ibm-bold ${order.status === 'completed' ? 'text-[#5b8c4d]' : order.status === 'cancelled' ? 'text-red-500' : 'text-orange-500'}`}>
+                    {STATUS_LABEL[order.status] || order.status}
+                  </Text>
+                </View>
+
+                {order.items.map((item) => (
+                  <View key={item.id} className="flex-row items-center justify-between mb-3">
+                    <View className="flex-row items-center flex-1">
+                      <View className="w-10 h-10 bg-slate-100 rounded-xl items-center justify-center overflow-hidden">
+                        {item.image_url ? (
+                          <Image source={{ uri: item.image_url }} className="w-full h-full" resizeMode="cover" />
+                        ) : (
+                          <FontAwesome name="image" size={14} color="#b1c2a3" />
+                        )}
+                      </View>
+                      <View className="ml-3 flex-1">
+                        <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={1}>{item.product_name}</Text>
+                        <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">จำนวน: {item.qty}</Text>
+                      </View>
+                    </View>
+                    <Text className="text-xs font-ibm-bold text-slate-700">฿{Number(item.subtotal).toLocaleString()}</Text>
+                  </View>
+                ))}
+
+                <View className="flex-row justify-between items-center border-t border-slate-100 pt-3 mt-1">
+                  <Text className="text-[10px] font-ibm-bold text-slate-400">{order.created_at}</Text>
+                  <View className="flex-row items-baseline">
+                    <Text className="text-[10px] font-ibm-bold text-slate-700 mr-1">ยอดชำระ:</Text>
+                    <Text className="text-sm font-ibm-bold text-[#5b8c4d]">฿{Number(order.total_amount).toLocaleString()}</Text>
+                  </View>
+                </View>
+              </View>
+            ))
+          )}
+        </ScrollView>
+      )}
     </View>
   );
 }

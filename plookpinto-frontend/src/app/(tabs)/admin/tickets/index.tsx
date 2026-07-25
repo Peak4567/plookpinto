@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 
-const API_BASE_URL = 'http://10.0.2.2:8000/api';
+const API_BASE_URL = 'http://10.0.2.2:8001/api';
 
 type TicketStatus = 'open' | 'in_progress' | 'resolved';
 type TicketType = 'payment' | 'shipping' | 'product' | 'shop' | 'account' | 'other';
@@ -130,20 +130,17 @@ export default function AdminTicketsScreen() {
 
   return (
     <View className="flex-1 bg-[#f8fafc]">
-      <View className="bg-slate-900 px-4 pt-14 pb-5 flex-row items-center justify-between z-10">
-        <TouchableOpacity
-          onPress={() => router.back()}
-          className="flex-row items-center bg-slate-800 rounded-xl px-3 py-2"
-        >
-          <FontAwesome name="chevron-left" size={14} color="#fbbf24" />
-          <Text className="font-ibm-bold text-xs text-slate-200 ml-2">กลับ</Text>
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
+        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-sm text-slate-700 ml-1">กลับ</Text>
         </TouchableOpacity>
         <View className="flex-row items-center">
-          <FontAwesome name="headphones" size={18} color="#fbbf24" />
-          <Text className="font-ibm-bold text-lg text-white ml-2 tracking-wide">ศูนย์ช่วยเหลือ</Text>
+          <FontAwesome name="headphones" size={18} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-lg text-slate-800 ml-2 tracking-wide">ศูนย์ช่วยเหลือ</Text>
         </View>
         {openCount > 0 ? (
-          <View className="bg-red-500 rounded-lg px-2.5 py-1 items-center justify-center">
+          <View className="bg-red-500 rounded-xl px-2.5 py-1 items-center justify-center">
             <Text className="font-ibm-bold text-[10px] text-white">รอแก้ {openCount}</Text>
           </View>
         ) : (
@@ -156,8 +153,8 @@ export default function AdminTicketsScreen() {
           const st = STATUS_MAP[s];
           return (
             <View key={s} className="flex-1 bg-white rounded-xl border border-slate-200 p-3 items-center">
-              <View className="w-8 h-8 rounded-full items-center justify-center mb-1" style={{ backgroundColor: st.bg }}>
-                <FontAwesome name={st.icon as any} size={14} color={st.color} />
+              <View className="mb-1">
+                <FontAwesome name={st.icon as any} size={18} color={st.color} />
               </View>
               <Text className="font-ibm-bold text-lg text-slate-700">
                 {tickets.filter((t) => t.status === s).length}
@@ -198,7 +195,7 @@ export default function AdminTicketsScreen() {
       >
         {filtered.length === 0 ? (
           <View className="items-center justify-center py-24">
-            <View className="w-20 h-20 bg-slate-100 rounded-full items-center justify-center mb-4">
+            <View className="mb-4">
               <FontAwesome name="check-circle-o" size={32} color="#94a3b8" />
             </View>
             <Text className="font-ibm-bold text-base text-slate-600">ยอดเยี่ยม!</Text>
@@ -257,14 +254,14 @@ export default function AdminTicketsScreen() {
 
                   <View className="flex-row items-center justify-between pt-3 border-t border-slate-100">
                     <View className="flex-row items-center flex-1 pr-2">
-                      <View className="w-6 h-6 bg-slate-100 rounded-full items-center justify-center mr-2">
+                      <View className="mr-2">
                         <FontAwesome name="user" size={10} color="#94a3b8" />
                       </View>
                       <Text className="font-ibm text-[10px] text-slate-500" numberOfLines={1}>
                         {ticket.reporter_name}
                       </Text>
                     </View>
-                    <Text className="font-ibm text-[10px] text-slate-400 bg-slate-50 px-2 py-1 rounded-md">
+                    <Text className="font-ibm text-[10px] text-slate-400 bg-slate-50 px-2 py-1 rounded-xl">
                       {ticket.created_at}
                     </Text>
                   </View>
@@ -286,7 +283,7 @@ export default function AdminTicketsScreen() {
 
       <Modal visible={!!selectedTicket} animationType="slide" transparent>
         <View className="flex-1 bg-slate-900/40 justify-end">
-          <View className="bg-white rounded-t-2xl overflow-hidden" style={{ maxHeight: '90%' }}>
+          <View className="bg-white rounded-t-xl overflow-hidden" style={{ maxHeight: '90%' }}>
             {selectedTicket && (
               <>
                 <View className="items-center pt-3 pb-1">
@@ -296,7 +293,7 @@ export default function AdminTicketsScreen() {
                 <View className="flex-row items-start justify-between px-6 pt-4 pb-5 border-b border-slate-100">
                   <View style={{ flex: 1, marginRight: 16 }}>
                     <View className="flex-row items-center mb-1">
-                      <Text className="font-ibm-bold text-[10px] text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
+                      <Text className="font-ibm-bold text-[10px] text-slate-400 bg-slate-100 px-2 py-0.5 rounded-xl">
                         {selectedTicket.ticket_no}
                       </Text>
                     </View>
@@ -304,18 +301,15 @@ export default function AdminTicketsScreen() {
                       {selectedTicket.subject}
                     </Text>
                   </View>
-                  <TouchableOpacity 
-                    onPress={() => setSelectedTicket(null)}
-                    className="w-8 h-8 bg-slate-100 rounded-full items-center justify-center"
-                  >
-                    <FontAwesome name="times" size={14} color="#64748b" />
+                  <TouchableOpacity onPress={() => setSelectedTicket(null)} className="w-8 h-8 items-center justify-center">
+                    <FontAwesome name="times" size={16} color="#64748b" />
                   </TouchableOpacity>
                 </View>
 
                 <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
                   <View className="bg-slate-50 rounded-xl border border-slate-200 p-4 mb-6">
                     <View className="flex-row items-center mb-3 pb-3 border-b border-slate-200">
-                      <View className="w-10 h-10 bg-white rounded-full items-center justify-center shadow-sm mr-3">
+                      <View className="mr-3">
                         <FontAwesome name="user" size={16} color="#94a3b8" />
                       </View>
                       <View className="flex-1">
@@ -384,7 +378,7 @@ export default function AdminTicketsScreen() {
                   <TouchableOpacity
                     onPress={() => handleUpdateStatus(selectedTicket.status)}
                     disabled={isLoading}
-                    className="bg-slate-900 py-4 rounded-xl items-center"
+                    className="bg-[#6b9649] py-4 rounded-xl items-center"
                   >
                     {isLoading ? (
                       <ActivityIndicator color="white" />

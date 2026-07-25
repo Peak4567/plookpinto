@@ -40,7 +40,7 @@ export default function IncomeScreen() {
         contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        <View className="mx-4 bg-[#5b8c4d] rounded-2xl p-5 shadow-sm">
+        <View className="mx-4 bg-[#5b8c4d] rounded-xl p-5">
           <Text className="text-xs font-ibm-bold text-emerald-100 uppercase tracking-wider">
             รายได้สุทธิประจำเดือนนี้
           </Text>
@@ -50,13 +50,13 @@ export default function IncomeScreen() {
               <Text className="text-[10px] font-ibm-bold text-emerald-100">ยอดถอนได้ปัจจุบัน</Text>
               <Text className="text-sm font-ibm-bold text-white mt-0.5">฿8,940.00</Text>
             </View>
-            <TouchableOpacity className="bg-white rounded-xl px-4 py-2 shadow-sm active:bg-slate-50">
+            <TouchableOpacity className="bg-white rounded-xl px-4 py-2 active:bg-slate-50">
               <Text className="text-xs font-ibm-bold text-[#5b8c4d]">ถอนเงิน</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4">
           <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider mb-4">
             กราฟสรุปรายได้ 6 เดือนล่าสุด
           </Text>
@@ -69,7 +69,7 @@ export default function IncomeScreen() {
                 </Text>
                 <View 
                   style={{ height: data.height }} 
-                  className={`w-7 rounded-t-lg ${index === 4 ? 'bg-[#5b8c4d]' : 'bg-[#b1c2a3]'}`} 
+                  className={`w-7 rounded-t-xl ${index === 4 ? 'bg-[#5b8c4d]' : 'bg-[#b1c2a3]'}`} 
                 />
                 <Text className="text-[10px] font-ibm-bold text-slate-400 mt-2">{data.month}</Text>
               </View>
@@ -77,7 +77,7 @@ export default function IncomeScreen() {
           </View>
         </View>
 
-        <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
           <View className="border-b border-slate-100 p-3.5 bg-slate-50/50">
             <Text className="text-xs font-ibm-bold text-slate-700">ประวัติการทำรายการล่าสุด</Text>
           </View>

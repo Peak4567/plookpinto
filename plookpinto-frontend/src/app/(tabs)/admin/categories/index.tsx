@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 
-const API_BASE_URL = 'http://10.0.2.2:8000/api';
+const API_BASE_URL = 'http://10.0.2.2:8001/api';
 
 interface Category {
   id: string;
@@ -110,22 +110,16 @@ export default function AdminCategoriesScreen() {
   return (
     <View className="flex-1 bg-[#f1f5f9]">
       {/* Header */}
-      <View className="bg-slate-900 px-4 pt-14 pb-5 flex-row items-center justify-between">
-        <TouchableOpacity
-          onPress={() => router.back()}
-          className="flex-row items-center bg-slate-800 rounded-lg px-2 py-1.5"
-        >
-          <FontAwesome name="chevron-left" size={14} color="#fbbf24" />
-          <Text className="font-ibm-bold text-xs text-slate-300 ml-1.5">กลับ</Text>
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
+        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-sm text-slate-700 ml-1">กลับ</Text>
         </TouchableOpacity>
         <View className="flex-row items-center">
-          <FontAwesome name="tags" size={18} color="#fbbf24" />
-          <Text className="font-ibm-bold text-base text-white ml-2">จัดการหมวดหมู่</Text>
+          <FontAwesome name="tags" size={18} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-base text-slate-800 ml-2">จัดการหมวดหมู่</Text>
         </View>
-        <TouchableOpacity
-          onPress={openAdd}
-          className="flex-row items-center bg-amber-500 rounded-lg px-2.5 py-1.5"
-        >
+        <TouchableOpacity onPress={openAdd} className="flex-row items-center bg-[#6b9649] rounded-xl px-2.5 py-1.5">
           <FontAwesome name="plus" size={12} color="white" />
           <Text className="font-ibm-bold text-xs text-white ml-1">เพิ่ม</Text>
         </TouchableOpacity>
@@ -159,13 +153,10 @@ export default function AdminCategoriesScreen() {
           >
             <View className="p-3.5 flex-row items-center">
               {/* Icon */}
-              <View
-                className="w-11 h-11 rounded-xl items-center justify-center mr-3"
-                style={{ backgroundColor: cat.is_active ? '#fef9ee' : '#f1f5f9' }}
-              >
+              <View className="mr-3">
                 <FontAwesome
                   name={cat.icon as any}
-                  size={20}
+                  size={22}
                   color={cat.is_active ? '#f59e0b' : '#94a3b8'}
                 />
               </View>
@@ -196,29 +187,18 @@ export default function AdminCategoriesScreen() {
 
               {/* Action buttons */}
               <View className="flex-row items-center" style={{ gap: 8 }}>
-                <TouchableOpacity
-                  onPress={() => toggleActive(cat)}
-                  className={`w-8 h-8 rounded-lg items-center justify-center border ${
-                    cat.is_active ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-100 border-slate-200'
-                  }`}
-                >
+                <TouchableOpacity onPress={() => toggleActive(cat)} className="w-8 h-8 items-center justify-center">
                   <FontAwesome
                     name={cat.is_active ? 'eye' : 'eye-slash'}
-                    size={13}
+                    size={15}
                     color={cat.is_active ? '#10b981' : '#94a3b8'}
                   />
                 </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => openEdit(cat)}
-                  className="w-8 h-8 rounded-lg items-center justify-center border bg-blue-50 border-blue-200"
-                >
-                  <FontAwesome name="pencil" size={13} color="#3b82f6" />
+                <TouchableOpacity onPress={() => openEdit(cat)} className="w-8 h-8 items-center justify-center">
+                  <FontAwesome name="pencil" size={15} color="#3b82f6" />
                 </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => handleDelete(cat)}
-                  className="w-8 h-8 rounded-lg items-center justify-center border bg-red-50 border-red-200"
-                >
-                  <FontAwesome name="trash" size={13} color="#ef4444" />
+                <TouchableOpacity onPress={() => handleDelete(cat)} className="w-8 h-8 items-center justify-center">
+                  <FontAwesome name="trash" size={15} color="#ef4444" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -229,7 +209,7 @@ export default function AdminCategoriesScreen() {
       {/* Add / Edit Modal */}
       <Modal visible={modalVisible} animationType="slide" transparent>
         <View className="flex-1 bg-black/40 justify-end">
-          <View className="bg-white rounded-t-2xl px-5 pt-6 pb-10">
+          <View className="bg-white rounded-t-xl px-5 pt-6 pb-10">
             <View className="flex-row items-center justify-between mb-5">
               <Text className="font-ibm-bold text-base text-slate-800">
                 {editTarget ? 'แก้ไขหมวดหมู่' : 'เพิ่มหมวดหมู่ใหม่'}
@@ -255,7 +235,7 @@ export default function AdminCategoriesScreen() {
                   key={icon}
                   onPress={() => setFormIcon(icon)}
                   className={`w-11 h-11 rounded-xl items-center justify-center border ${
-                    formIcon === icon ? 'bg-amber-50 border-amber-400' : 'bg-slate-50 border-slate-200'
+                    formIcon === icon ? 'border-amber-400' : 'border-slate-200'
                   }`}
                 >
                   <FontAwesome
@@ -270,7 +250,7 @@ export default function AdminCategoriesScreen() {
             <TouchableOpacity
               onPress={handleSave}
               disabled={isLoading}
-              className={`py-4 rounded-xl items-center ${isLoading ? 'bg-slate-300' : 'bg-slate-900'}`}
+              className={`py-4 rounded-xl items-center ${isLoading ? 'bg-slate-300' : 'bg-[#6b9649]'}`}
             >
               {isLoading ? (
                 <ActivityIndicator color="white" />

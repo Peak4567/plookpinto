@@ -1,16 +1,15 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link, useFocusEffect, useRouter } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
-import { Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import BottomNavigation from '../../../components/BottomNavigation';
 
 export default function AccountScreen() {
-  const router = useRouter(); 
-  const [isLoggedIn, setIsLoggedIn] = useState(false); 
-  const [currentUsername, setCurrentUsername] = useState('-'); 
-  const [logoutModalVisible, setLogoutModalVisible] = useState(false);
-  
-  const [activeRole, setActiveRole] = useState<'user' | 'seller'>('user');
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [currentUsername, setCurrentUsername] = useState('-');
+  const [displayName, setDisplayName] = useState('-');
+  const [avatarUrl, setAvatarUrl] = useState('');
   const [userLevel, setUserLevel] = useState('user');
 
   useFocusEffect(
@@ -19,27 +18,32 @@ export default function AccountScreen() {
         try {
           const token = await SecureStore.getItemAsync('userToken');
           const storedName = await SecureStore.getItemAsync('username'); // ใช้ username หรือ ID อ้างอิง
-          
+
           if (token === 'isLoggedIn_True' && storedName) {
-            
-            const response = await fetch(`http://10.0.2.2:8000/api/users/${storedName}`);
+
+            const response = await fetch(`http://10.0.2.2:8001/api/users/${storedName}`);
             const data = await response.json();
 
             if (data.success) {
               setIsLoggedIn(true);
               setCurrentUsername(data.user.username);
-              setUserLevel(data.user.level); 
-              
+              setUserLevel(data.user.level);
+              const fullName = [data.user.first_name, data.user.last_name].filter(Boolean).join(' ');
+              setDisplayName(fullName || data.user.username);
+              setAvatarUrl(data.user.avatar_url || '');
+
               await SecureStore.setItemAsync('userLevel', data.user.level);
             } else {
               setIsLoggedIn(false);
               setCurrentUsername('-');
+              setDisplayName('-');
               setUserLevel('user');
             }
 
           } else {
             setIsLoggedIn(false);
             setCurrentUsername('-');
+            setDisplayName('-');
             setUserLevel('user');
           }
         } catch (error) {
@@ -49,6 +53,7 @@ export default function AccountScreen() {
           if (backupName) {
              setIsLoggedIn(true);
              setCurrentUsername(backupName);
+             setDisplayName(backupName);
              setUserLevel(backupLevel || 'user');
           }
         }
@@ -59,182 +64,143 @@ export default function AccountScreen() {
   );
 
   const menuItems: { id: number; title: string; icon: any; href: string }[] = [
-    { id: 1, title: 'ประวัติการสั่งซื้อ', icon: 'file-text', href: '/history' },
-    { id: 2, title: 'จัดการร้านค้า', icon: 'home', href: '/manage-shop' },
-    { id: 3, title: 'รายได้ต่อเดือน (ตัวเลขกับกราฟ)', icon: 'credit-card', href: '/income' },
-    { id: 4, title: 'รายการสินค้าที่เหลือ', icon: 'shopping-bag', href: '/product-stock' },
-    { id: 5, title: 'จำนวนคำสั่งซื้อ', icon: 'list-alt', href: '/order-count' },
-    { id: 6, title: 'ค่าแนบเฉลี่ยร้าน', icon: 'bar-chart', href: '/shop-rating' },
-    { id: 7, title: 'ศูนย์ช่วยเหลือ', icon: 'support', href: '/help-center' },
+    { id: 1, title: 'เปิดร้านค้า', icon: 'shopping-bag', href: '/account/open-shop' },
+    { id: 2, title: 'ไลฟ์ และวิดีโอ', icon: 'video-camera', href: '/video' },
+    { id: 3, title: 'ศูนย์ช่วยเหลือ', icon: 'support', href: '/help-center' },
+    { id: 4, title: 'แชทกับเรา', icon: 'comments', href: '/chat' },
   ];
 
-  const confirmLogout = async () => {
-    try {
-      setLogoutModalVisible(false); 
-      await SecureStore.deleteItemAsync('userToken'); 
-      await SecureStore.deleteItemAsync('username'); 
-      await SecureStore.deleteItemAsync('userLevel'); 
-      
-      setIsLoggedIn(false);
-      setCurrentUsername('-');
-      setUserLevel('user');
-      router.replace('/home'); 
-    } catch (error) {
-      console.error('Error during logout:', error);
-    }
-  };
+  const purchaseItems: { id: number; title: string; icon: any; status?: string }[] = [
+    { id: 1, title: 'ประวัติการซื้อ', icon: 'file-text-o' },
+    { id: 2, title: 'ที่ต้องชำระ', icon: 'hourglass-half', status: 'pending' },
+    { id: 3, title: 'ที่ต้องจัดส่ง', icon: 'archive', status: 'toShip' },
+    { id: 4, title: 'ที่ต้องได้รับ', icon: 'truck', status: 'toReceive' },
+    { id: 5, title: 'ให้คะแนน', icon: 'star-o', status: 'toRate' },
+    { id: 6, title: 'อื่นๆ', icon: 'ellipsis-h', status: 'other' },
+  ];
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/home" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับหน้าเดิม</Text>
-          </TouchableOpacity>
-        </Link>
-        
-        <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">โปรไฟล์</Text>
-          <Text className="text-xs font-ibm-bold text-slate-500 mt-0.5">
-            {isLoggedIn ? `สวัสดีครับคุณ ${currentUsername}` : 'หน้า 3 โปรไฟล์'}
-          </Text>
+      <View className="bg-white px-4 pt-14 pb-3 flex-row items-center justify-between border-b border-slate-100">
+        <Text className="text-xl font-ibm-bold text-[#5b8c4d]">บัญชีของฉัน</Text>
+
+        <View className="flex-row items-center" style={{ gap: 18 }}>
+          <Link href="/chat" asChild>
+            <TouchableOpacity>
+              <FontAwesome name="comment-o" size={21} color="#475569" />
+            </TouchableOpacity>
+          </Link>
+          <Link href="/cart" asChild>
+            <TouchableOpacity>
+              <FontAwesome name="shopping-bag" size={21} color="#475569" />
+            </TouchableOpacity>
+          </Link>
+          <Link href="/account/settings" asChild>
+            <TouchableOpacity>
+              <FontAwesome name="cog" size={23} color="#475569" />
+            </TouchableOpacity>
+          </Link>
         </View>
-        <View className="w-10" />
       </View>
 
-      <ScrollView 
-        className="flex-1" 
-        contentContainerStyle={{ paddingBottom: 120 }}
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: 20 }}
         showsVerticalScrollIndicator={false}
       >
-        
+
         {!isLoggedIn ? (
           <View className="flex-row mx-4 mt-4 justify-between">
             <Link href="/login" asChild>
-              <TouchableOpacity className="bg-[#5b8c4d] rounded-xl py-2.5 flex-1 mr-1.5 flex-row items-center justify-center shadow-sm active:bg-[#4a733e]">
+              <TouchableOpacity className="bg-[#5b8c4d] rounded-xl py-2.5 flex-1 mr-1.5 flex-row items-center justify-center active:bg-[#4a733e]">
                 <FontAwesome name="sign-in" size={14} color="white" />
                 <Text className="text-xs font-ibm-bold text-white ml-1.5">เข้าสู่ระบบ</Text>
               </TouchableOpacity>
             </Link>
-            
+
             <Link href="/register" asChild>
-              <TouchableOpacity className="bg-white border border-[#5b8c4d] rounded-xl py-2.5 flex-1 ml-1.5 flex-row items-center justify-center shadow-sm active:bg-slate-50">
+              <TouchableOpacity className="bg-white border border-[#5b8c4d] rounded-xl py-2.5 flex-1 ml-1.5 flex-row items-center justify-center active:bg-slate-50">
                 <FontAwesome name="user-plus" size={13} color="#5b8c4d" />
                 <Text className="text-xs font-ibm-bold text-[#5b8c4d] ml-1.5">สมัครสมาชิก</Text>
               </TouchableOpacity>
             </Link>
           </View>
         ) : (
-          <View className="flex-row mx-4 mt-4 justify-between">
-            <Link href="/account/manage-account" asChild>
-              <TouchableOpacity className="bg-[#5b8c4d] rounded-xl py-2.5 flex-1 mr-1.5 flex-row items-center justify-center shadow-sm active:bg-[#4a733e]">
-                <FontAwesome name="sliders" size={14} color="white" />
-                <Text className="text-xs font-ibm-bold text-white ml-1.5">จัดการบัญชี</Text>
-              </TouchableOpacity>
-            </Link>
-            
-            <TouchableOpacity 
-              onPress={() => setLogoutModalVisible(true)}
-              className="bg-white border border-red-500 rounded-xl py-2.5 flex-1 ml-1.5 flex-row items-center justify-center shadow-sm active:bg-red-50"
-            >
-              <FontAwesome name="sign-out" size={14} color="#ef4444" />
-              <Text className="text-xs font-ibm-bold text-red-500 ml-1.5">ออกจากระบบ</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-          <View className="flex-row h-10 border-b border-slate-100">
-            <TouchableOpacity 
-              onPress={() => setActiveRole('user')}
-              className={`flex-1 flex-row items-center justify-center ${activeRole === 'user' ? 'bg-[#e2edd9]' : 'bg-[#fafafa]'}`}
-            >
-              <FontAwesome name="user" size={16} color={activeRole === 'user' ? '#5b8c4d' : '#94a3b8'} />
-              <Text className={`text-xs font-ibm-bold ml-1.5 ${activeRole === 'user' ? 'text-[#5b8c4d]' : 'text-slate-400'}`}>for user</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity 
-              onPress={() => setActiveRole('seller')}
-              className={`flex-1 flex-row items-center justify-center ${activeRole === 'seller' ? 'bg-[#e2edd9]' : 'bg-[#fafafa]'}`}
-            >
-              <FontAwesome name="building" size={15} color={activeRole === 'seller' ? '#5b8c4d' : '#94a3b8'} />
-              <Text className={`text-xs font-ibm-bold ml-1.5 ${activeRole === 'seller' ? 'text-[#5b8c4d]' : 'text-slate-400'}`}>สำหรับผู้ขาย</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View className="flex-row p-4">
-            <View className="w-[45%] items-center justify-center pr-2">
-              <TouchableOpacity className="w-full aspect-square bg-[#f5f6f4] rounded-xl items-center justify-center border border-dashed border-slate-300 p-2">
-                <FontAwesome name="picture-o" size={32} color="#b1c2a3" />
-                <Text className="text-[10px] font-ibm-bold text-slate-400 text-center mt-2">
-                  {activeRole === 'user' ? 'ภาพหน้าโปรไฟล์' : 'โลโก้ร้านค้า'}
-                </Text>
-                <Text className="text-[9px] font-ibm-bold text-slate-400 text-center mt-0.5">
-                  (แตะเพื่อแก้ไขรูป)
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {activeRole === 'user' ? (
-              <View className="w-[55%] pl-2 justify-between">
-                <View className="border-b border-slate-100 pb-1">
-                  <Text className="text-[11px] font-ibm-bold text-slate-700">ชื่อบัญชี: {currentUsername}</Text>
-                </View>
-                <View className="border-b border-slate-100 py-1"><Text className="text-[11px] font-ibm-bold text-slate-700">บ้านเลขที่ -</Text></View>
-                <View className="border-b border-slate-100 py-1"><Text className="text-[11px] font-ibm-bold text-slate-700">ตำบล -</Text></View>
-                <View className="border-b border-slate-100 py-1"><Text className="text-[11px] font-ibm-bold text-slate-700">อำเภอ -</Text></View>
-                <View className="py-1"><Text className="text-[11px] font-ibm-bold text-slate-700">จังหวัด -</Text></View>
+          <Link href="/account/manage-account" asChild>
+            <TouchableOpacity className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4 flex-row items-center active:bg-slate-50">
+              <View className="w-16 h-16 rounded-full bg-[#e2edd9] items-center justify-center border-2 border-white overflow-hidden">
+                {avatarUrl ? (
+                  <Image source={{ uri: avatarUrl }} className="w-full h-full" resizeMode="cover" />
+                ) : (
+                  <FontAwesome name="user" size={30} color="#5b8c4d" />
+                )}
               </View>
-            ) : (
-              <View className="w-[55%] pl-2 justify-between">
-                <View className="border-b border-slate-100 pb-1">
-                  <Text className="text-[11px] font-ibm-bold text-[#5b8c4d]">ร้านค้า: สวนผักอินทรีย์ของ {currentUsername}</Text>
-                </View>
-                <View className="border-b border-slate-100 py-1"><Text className="text-[11px] font-ibm-bold text-slate-700">สถานะร้าน: เปิดบริการ 🌱</Text></View>
-                <View className="border-b border-slate-100 py-1"><Text className="text-[11px] font-ibm-bold text-slate-700">ทะเบียนเกษตรกร: รอดำเนินการ</Text></View>
-                <View className="border-b border-slate-100 py-1"><Text className="text-[11px] font-ibm-bold text-slate-700">คะแนนร้าน: 5.0 ★</Text></View>
-                <View className="py-1"><Text className="text-[11px] font-ibm-bold text-slate-700">ส่งจาก: ประเทศไทย</Text></View>
+              <View className="ml-3 flex-1">
+                <Text className="text-base font-ibm-bold text-slate-800" numberOfLines={1}>{displayName}</Text>
+                <Text className="text-xs font-ibm-bold text-slate-400 mt-0.5">@{currentUsername} · แตะเพื่อดูโปรไฟล์</Text>
               </View>
-            )}
-          </View>
-        </View>
-
-        <View className="flex-row mx-4 mt-3 justify-between">
-          <Link href="/account/edit-profile" asChild>
-            <TouchableOpacity className="bg-white border border border-slate-200 rounded-xl py-2 flex-1 mr-1.5 flex-row items-center justify-center shadow-sm active:bg-slate-50">
-              <FontAwesome name="pencil" size={13} color="#5b8c4d" />
-              <Text className="text-xs font-ibm-bold text-slate-700 ml-1.5">
-                {activeRole === 'user' ? 'แก้ไขโปรไฟล์' : 'แก้ไขข้อมูลร้าน'}
-              </Text>
+              <FontAwesome name="chevron-right" size={14} color="#b1c2a3" />
             </TouchableOpacity>
           </Link>
-          
-          <Link href="/account/edit-address" asChild>
-            <TouchableOpacity className="bg-white border border-slate-200 rounded-xl py-2 flex-1 ml-1.5 flex-row items-center justify-center shadow-sm active:bg-slate-50">
-              <FontAwesome name="map-marker" size={13} color="#5b8c4d" />
-              <Text className="text-xs font-ibm-bold text-slate-700 ml-1.5">
-                {activeRole === 'user' ? 'แก้ไขที่อยู่' : 'ที่อยู่ตั้งร้านค้า'}
-              </Text>
+        )}
+
+        {/* บริการทางการเงิน */}
+        <Text className="mx-4 mt-6 mb-2 text-sm font-ibm-bold text-slate-800">บริการทางการเงิน</Text>
+        <View className="flex-row mx-4">
+          <Link href="/wallet" asChild>
+            <TouchableOpacity className="flex-1 bg-white rounded-xl border border-slate-200 p-3.5 mr-1.5 active:bg-slate-50">
+              <View className="mb-2.5">
+                <FontAwesome name="credit-card" size={15} color="#5b8c4d" />
+              </View>
+              <Text className="text-xs font-ibm-bold text-slate-800">MyWallet</Text>
+              <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">กระเป๋าเงินของฉัน</Text>
+            </TouchableOpacity>
+          </Link>
+
+          <Link href="/promotions" asChild>
+            <TouchableOpacity className="flex-1 bg-white rounded-xl border border-slate-200 p-3.5 ml-1.5 active:bg-slate-50">
+              <View className="mb-2.5">
+                <FontAwesome name="gift" size={15} color="#d97706" />
+              </View>
+              <Text className="text-xs font-ibm-bold text-slate-800">โปรโมชั่น &amp; แคมเปญ</Text>
+              <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">คูปองและส่วนลด</Text>
             </TouchableOpacity>
           </Link>
         </View>
 
-        {isLoggedIn && userLevel === 'admin' && (
-          <View className="mx-4 mt-4">
-            <Link href="/admin" asChild>
-              <TouchableOpacity className="bg-slate-800 rounded-xl py-3.5 flex-row items-center justify-center shadow-lg active:bg-slate-900 border border-slate-700">
-                <FontAwesome name="shield" size={16} color="#fbbf24" />
-                <Text className="text-xs font-ibm-bold text-white ml-2 tracking-wide">เข้าสู่ระบบสั่งการแอดมิน</Text>
+        {/* การซื้อของฉัน */}
+        <View className="mx-4 mt-5 flex-row items-center justify-between">
+          <Text className="text-sm font-ibm-bold text-slate-800">การซื้อของฉัน</Text>
+          <Link href="/history" asChild>
+            <TouchableOpacity className="flex-row items-center">
+              <Text className="text-[11px] font-ibm-bold text-[#5b8c4d]">ดูทั้งหมด</Text>
+              <FontAwesome name="chevron-right" size={10} color="#5b8c4d" style={{ marginLeft: 3 }} />
+            </TouchableOpacity>
+          </Link>
+        </View>
+
+        <View className="mx-4 mt-2 bg-white rounded-xl border border-slate-200 flex-row flex-wrap py-3">
+          {purchaseItems.map((item) => (
+            <Link
+              key={item.id}
+              href={item.status ? { pathname: '/history', params: { status: item.status } } : '/history'}
+              asChild
+            >
+              <TouchableOpacity className="w-1/3 items-center py-2.5 active:opacity-70">
+                <FontAwesome name={item.icon} size={17} color="#5b8c4d" />
+                <Text className="text-[10px] font-ibm-bold text-slate-600 mt-1.5 text-center">
+                  {item.title}
+                </Text>
               </TouchableOpacity>
             </Link>
-          </View>
-        )}
+          ))}
+        </View>
 
-        <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <Text className="mx-4 mt-6 mb-2 text-sm font-ibm-bold text-slate-800">อื่นๆ</Text>
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
           {menuItems.map((item, index) => {
             const Content = (
-              <TouchableOpacity 
+              <TouchableOpacity
                 key={item.id}
                 className={`flex-row items-center justify-between p-3.5 active:bg-slate-50 ${
                   index !== menuItems.length - 1 ? 'border-b border-slate-100' : ''
@@ -263,40 +229,19 @@ export default function AccountScreen() {
             );
           })}
         </View>
+
+        {isLoggedIn && userLevel === 'admin' && (
+          <View className="mx-4 mt-4">
+            <Link href="/admin" asChild>
+              <TouchableOpacity className="bg-white rounded-xl py-3.5 items-center justify-center border border-slate-200 active:bg-slate-50">
+                <Text className="text-xs font-ibm-bold text-slate-700 tracking-wide">เข้าสู่ระบบสั่งการแอดมิน</Text>
+              </TouchableOpacity>
+            </Link>
+          </View>
+        )}
       </ScrollView>
 
-      <Modal
-        animationType="fade"
-        transparent={true}
-        visible={logoutModalVisible}
-        onRequestClose={() => setLogoutModalVisible(false)}
-      >
-        <View className="flex-1 justify-center items-center bg-black/50 px-6">
-          <View className="w-full bg-white rounded-3xl p-6 items-center shadow-2xl border border-slate-100 max-w-[320px]">
-            <View className="w-14 h-14 bg-red-50 rounded-full items-center justify-center mb-4 border border-red-100">
-              <FontAwesome name="sign-out" size={24} color="#ef4444" />
-            </View>
-            <Text className="text-lg font-ibm-bold text-slate-800 text-center">ยืนยันออกจากระบบ</Text>
-            <Text className="text-xs font-ibm-bold text-slate-400 text-center mt-1.5 mb-6 px-2">
-              คุณต้องการออกจากระบบใช่หรือไม่ครับพีค? ระบบจะทำการเคลียร์ข้อมูลชั่วคราวออกทั้งหมด
-            </Text>
-            <View className="flex-row w-full space-x-3">
-              <TouchableOpacity 
-                onPress={() => setLogoutModalVisible(false)}
-                className="flex-1 bg-slate-100 py-3 rounded-xl active:bg-slate-200"
-              >
-                <Text className="text-slate-600 font-ibm-bold text-center text-xs">ยกเลิก</Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                onPress={confirmLogout}
-                className="flex-1 bg-red-500 py-3 rounded-xl shadow-sm active:bg-red-600"
-              >
-                <Text className="text-white font-ibm-bold text-center text-xs">ออกจากระบบ</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <BottomNavigation />
     </View>
   );
 }

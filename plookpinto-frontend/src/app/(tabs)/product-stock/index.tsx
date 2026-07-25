@@ -26,7 +26,7 @@ export default function ProductStockScreen() {
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-4">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-4">
           <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider mb-2">สรุปคลังสินค้า</Text>
           <View className="flex-row justify-between pt-2">
             <View className="items-center flex-1 border-r border-slate-100">
@@ -40,7 +40,7 @@ export default function ProductStockScreen() {
           </View>
         </View>
 
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
           {stockItems.map((item, index) => (
             <View key={item.id} className={`flex-row items-center justify-between p-4 ${index !== stockItems.length - 1 ? 'border-b border-slate-100' : ''}`}>
               <View className="flex-row items-center flex-1 pr-3">

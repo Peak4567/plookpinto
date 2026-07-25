@@ -29,7 +29,7 @@ export default function RegisterScreen() {
     try {
       setLoading(true);
       
-      const response = await fetch('http://192.168.1.10:8000/api/register', {
+      const response = await fetch('http://10.0.2.2:8001/api/register', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -103,7 +103,7 @@ export default function RegisterScreen() {
           <Text className="text-xs font-ibm-bold text-slate-500 mt-1">สร้างบัญชีใหม่เพื่อใช้งานแอปพลิเคชัน</Text>
         </View>
 
-        <View className="mx-4 mt-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <View className="mx-4 mt-5 bg-white rounded-xl border border-slate-200 p-4">
           <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden mb-4">
             <View className="w-12 h-12 items-center justify-center border-r border-slate-200/60">
               <FontAwesome name="user" size={18} color="#5b8c4d" />
@@ -158,7 +158,7 @@ export default function RegisterScreen() {
           </View>
 
           <TouchableOpacity 
-            className="bg-[#6b9649] rounded-xl py-3 items-center justify-center shadow-sm active:bg-[#587d3c]"
+            className="bg-[#6b9649] rounded-xl py-3 items-center justify-center active:bg-[#587d3c]"
             onPress={handleRegister}
             disabled={loading}
           >
@@ -170,7 +170,7 @@ export default function RegisterScreen() {
           </TouchableOpacity>
         </View>
 
-        <View className="mx-4 mt-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm items-center">
+        <View className="mx-4 mt-6 bg-white rounded-xl border border-slate-200 p-4 items-center">
           <View className="flex-row items-center w-full mb-4">
             <View className="flex-1 h-[1px] bg-slate-200" />
             <Text className="text-xs font-ibm-bold text-slate-500 mx-3">สามารถเลือกช่องทางต่อไปนี้ได้</Text>

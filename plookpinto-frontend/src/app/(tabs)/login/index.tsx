@@ -21,7 +21,7 @@ export default function LoginScreen() {
       setLoading(true);
 
       const IP_ADDRESS = '10.0.2.2'; 
-      const BACKEND_URL = `http://${IP_ADDRESS}:8000/api/login`;
+      const BACKEND_URL = `http://${IP_ADDRESS}:8001/api/login`;
 
       const response = await fetch(BACKEND_URL, {
         method: 'POST',
@@ -52,6 +52,7 @@ export default function LoginScreen() {
       // บันทึกค่าสถานะล็อกอินลง SecureStore ของเครื่องจำลอง
       await SecureStore.setItemAsync('userToken', 'isLoggedIn_True');
       await SecureStore.setItemAsync('username', data.user.username);
+      await SecureStore.setItemAsync('userId', String(data.user.id));
 
       Alert.alert('สำเร็จ', data.message || 'เข้าสู่ระบบเรียบร้อยแล้วครับ!', [
         { 
@@ -100,11 +101,9 @@ export default function LoginScreen() {
           <Text className="text-xs font-ibm-bold text-slate-500 mt-1">ยินดีต้อนรับกลับมา!</Text>
         </View>
 
-        <View className="mx-4 mt-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm relative pt-10">
+        <View className="mx-4 mt-5 bg-white rounded-xl border border-slate-200 p-4 relative pt-10">
           <View className="absolute -top-7 left-0 right-0 items-center">
-            <View className="w-14 h-14 bg-[#e2edd9] rounded-full items-center justify-center border border-white shadow-sm">
-              <FontAwesome name="user" size={26} color="#5b8c4d" />
-            </View>
+            <FontAwesome name="user" size={26} color="#5b8c4d" />
           </View>
 
           <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden mb-4 mt-2">
@@ -151,7 +150,7 @@ export default function LoginScreen() {
           </View>
 
           <TouchableOpacity 
-            className="bg-[#6b9649] rounded-xl py-3 items-center justify-center shadow-sm active:bg-[#587d3c]"
+            className="bg-[#6b9649] rounded-xl py-3 items-center justify-center active:bg-[#587d3c]"
             onPress={handleLogin}
             disabled={loading}
           >
@@ -163,7 +162,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
 
-        <View className="mx-4 mt-6 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm items-center">
+        <View className="mx-4 mt-6 bg-white rounded-xl border border-slate-200 p-4 items-center">
           <View className="flex-row items-center w-full mb-4">
             <View className="flex-1 h-[1px] bg-slate-200" />
             <Text className="text-xs font-ibm-bold text-slate-500 mx-3">หรือ</Text>

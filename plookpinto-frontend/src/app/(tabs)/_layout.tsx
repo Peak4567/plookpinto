@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Text, TextInput } from 'react-native';
+import { CartProvider } from '../../context/CartContext';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -15,8 +16,8 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, error] = useFonts({
-    'IBM-Regular': require('../../../assets/fonts/IBMPlexSansThaiLooped-Regular.ttf'),
-    'IBM-Bold': require('../../../assets/fonts/IBMPlexSansThaiLooped-Bold.ttf'),
+    'IBM-Regular': require('@expo-google-fonts/kanit/400Regular/Kanit_400Regular.ttf'),
+    'IBM-Bold': require('@expo-google-fonts/kanit/700Bold/Kanit_700Bold.ttf'),
   });
 
   useEffect(() => {
@@ -30,6 +31,8 @@ export default function RootLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }} />
+    <CartProvider>
+      <Stack screenOptions={{ headerShown: false }} />
+    </CartProvider>
   );
 }

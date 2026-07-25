@@ -27,7 +27,7 @@ export default function HelpCenterScreen() {
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-4">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-4">
           <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider mb-3">คำถามที่พบบ่อย (FAQ)</Text>
           <View className="border border-slate-100 rounded-xl overflow-hidden">
             {faqs.map((faq, index) => (
@@ -39,12 +39,20 @@ export default function HelpCenterScreen() {
           </View>
         </View>
 
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm items-center">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 items-center">
           <Text className="text-xs font-ibm-bold text-slate-700 text-center mb-3">หากยังพบปัญหาการใช้งาน สามารถติดต่อเราได้โดยตรง</Text>
-          <TouchableOpacity className="bg-[#5b8c4d] rounded-xl py-2.5 w-full flex-row items-center justify-center shadow-sm active:bg-[#4a733e]">
-            <FontAwesome name="commenting-o" size={16} color="white" />
-            <Text className="text-xs font-ibm-bold text-white ml-2">แชทติดต่อเจ้าหน้าที่</Text>
-          </TouchableOpacity>
+          <Link href="/help-center/report-problem" asChild>
+            <TouchableOpacity className="bg-[#5b8c4d] rounded-xl py-2.5 w-full flex-row items-center justify-center active:bg-[#4a733e] mb-2.5">
+              <FontAwesome name="exclamation-circle" size={16} color="white" />
+              <Text className="text-xs font-ibm-bold text-white ml-2">แจ้งรายงานปัญหา</Text>
+            </TouchableOpacity>
+          </Link>
+          <Link href="/chat" asChild>
+            <TouchableOpacity className="border border-slate-200 rounded-xl py-2.5 w-full flex-row items-center justify-center active:bg-slate-50">
+              <FontAwesome name="commenting-o" size={16} color="#5b8c4d" />
+              <Text className="text-xs font-ibm-bold text-[#5b8c4d] ml-2">แชทติดต่อเจ้าหน้าที่</Text>
+            </TouchableOpacity>
+          </Link>
         </View>
       </ScrollView>
     </View>

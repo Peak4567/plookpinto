@@ -81,7 +81,11 @@ export const updateSystemSettings = async (req: Request, res: Response): Promise
 
 export const getHomeBanners = async (req: Request, res: Response): Promise<void> => {
   try {
-    const result = await pool.query('SELECT * FROM home_banners ORDER BY id ASC');
+    const { activeOnly } = req.query;
+    const query = activeOnly === 'true'
+      ? 'SELECT * FROM home_banners WHERE is_active = true ORDER BY id ASC'
+      : 'SELECT * FROM home_banners ORDER BY id ASC';
+    const result = await pool.query(query);
     res.status(200).json(result.rows);
   } catch (error) {
     if (error instanceof Error) {
@@ -91,13 +95,33 @@ export const getHomeBanners = async (req: Request, res: Response): Promise<void>
   }
 };
 
+export const toggleBannerActive = async (req: Request, res: Response): Promise<void> => {
+  const { id } = req.params;
+  try {
+    const result = await pool.query(
+      'UPDATE home_banners SET is_active = NOT is_active WHERE id = $1 RETURNING *',
+      [id]
+    );
+    if (result.rows.length === 0) {
+      res.status(404).json({ success: false, error: 'ไม่พบแบนเนอร์นี้' });
+      return;
+    }
+    res.status(200).json({ success: true, banner: result.rows[0] });
+  } catch (error) {
+    if (error instanceof Error) {
+      console.error('Toggle Banner Error:', error.message);
+    }
+    res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดในการอัปเดตแบนเนอร์' });
+  }
+};
+
 export const addHomeBanner = async (req: Request, res: Response): Promise<void> => {
   if (!req.file) {
     res.status(400).json({ success: false, error: 'กรุณาอัปโหลดไฟล์รูปภาพแบนเนอร์' });
     return;
   }
 
-  const imageUrl = `http://10.0.2.2:8000/uploads/${req.file.filename}`;
+  const imageUrl = `http://10.0.2.2:8001/uploads/${req.file.filename}`;
 
   try {
     const result = await pool.query(

@@ -1,0 +1,138 @@
+import { FontAwesome } from '@expo/vector-icons';
+import { Link, useRouter } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
+import React from 'react';
+import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+
+type SettingsItem = { id: string; title: string; icon: any; href?: string };
+
+const ACCOUNT_ITEMS: SettingsItem[] = [
+  { id: 'security', title: 'บัญชี & ความปลอดภัย', icon: 'user-circle-o', href: '/account/manage-account' },
+  { id: 'address', title: 'ที่อยู่ของฉัน', icon: 'map-marker', href: '/account/edit-address' },
+  { id: 'bank', title: 'ข้อมูลบัญชีธนาคาร/บัตร', icon: 'credit-card' },
+];
+
+const PREFERENCE_ITEMS: SettingsItem[] = [
+  { id: 'chat-settings', title: 'การตั้งค่าแชท', icon: 'comment-o' },
+  { id: 'order-settings', title: 'การตั้งค่าคำสั่งซื้อ', icon: 'list-alt' },
+  { id: 'notifications', title: 'การแจ้งเตือน', icon: 'bell-o' },
+  { id: 'privacy', title: 'ความเป็นส่วนตัว', icon: 'lock' },
+  { id: 'language', title: 'ภาษา', icon: 'globe' },
+];
+
+const SUPPORT_ITEMS: SettingsItem[] = [
+  { id: 'help', title: 'ศูนย์ช่วยเหลือ', icon: 'support', href: '/help-center' },
+  { id: 'rules', title: 'กฎข้อบังคับ', icon: 'gavel' },
+  { id: 'policy', title: 'นโยบาย PlookPinto', icon: 'file-text-o' },
+  { id: 'rate', title: 'ให้คะแนนแอพ', icon: 'star-o' },
+  { id: 'about', title: 'เกี่ยวกับ', icon: 'info-circle' },
+];
+
+function SettingsGroup({ items, notReady }: { items: SettingsItem[]; notReady: (title: string) => void }) {
+  return (
+    <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
+      {items.map((item, index) => {
+        const Content = (
+          <TouchableOpacity
+            className={`flex-row items-center justify-between p-3.5 active:bg-slate-50 ${
+              index !== items.length - 1 ? 'border-b border-slate-100' : ''
+            }`}
+            onPress={item.href ? undefined : () => notReady(item.title)}
+          >
+            <View className="flex-row items-center">
+              <View className="w-6 items-center">
+                <FontAwesome name={item.icon} size={16} color="#5b8c4d" />
+              </View>
+              <Text className="text-xs font-ibm-bold text-slate-800 ml-2.5">{item.title}</Text>
+            </View>
+            <FontAwesome name="chevron-right" size={12} color="#b1c2a3" />
+          </TouchableOpacity>
+        );
+
+        return item.href ? (
+          <Link key={item.id} href={item.href as any} asChild>
+            {Content}
+          </Link>
+        ) : (
+          <React.Fragment key={item.id}>{Content}</React.Fragment>
+        );
+      })}
+    </View>
+  );
+}
+
+export default function SettingsScreen() {
+  const router = useRouter();
+
+  const notReady = (title: string) => Alert.alert(title, 'ฟีเจอร์นี้กำลังอยู่ระหว่างการพัฒนาครับ');
+
+  const clearSession = async () => {
+    await SecureStore.deleteItemAsync('userToken');
+    await SecureStore.deleteItemAsync('username');
+    await SecureStore.deleteItemAsync('userLevel');
+    await SecureStore.deleteItemAsync('userId');
+  };
+
+  const handleSwitchAccount = () => {
+    Alert.alert('เปลี่ยนบัญชีผู้ใช้', 'ต้องการออกจากบัญชีปัจจุบันเพื่อเข้าสู่ระบบด้วยบัญชีอื่นหรือไม่?', [
+      { text: 'ยกเลิก', style: 'cancel' },
+      {
+        text: 'เปลี่ยนบัญชี',
+        onPress: async () => {
+          await clearSession();
+          router.replace('/login');
+        },
+      },
+    ]);
+  };
+
+  const handleLogout = () => {
+    Alert.alert('ยืนยันออกจากระบบ', 'คุณต้องการออกจากระบบใช่หรือไม่ครับพีค? ระบบจะทำการเคลียร์ข้อมูลชั่วคราวออกทั้งหมด', [
+      { text: 'ยกเลิก', style: 'cancel' },
+      {
+        text: 'ออกจากระบบ',
+        style: 'destructive',
+        onPress: async () => {
+          await clearSession();
+          router.replace('/home');
+        },
+      },
+    ]);
+  };
+
+  return (
+    <View className="flex-1 bg-[#f8f9fa]">
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
+        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
+        </TouchableOpacity>
+        <View className="absolute left-0 right-0 top-14 items-center">
+          <Text className="text-lg font-ibm-bold text-slate-800">การตั้งค่า</Text>
+        </View>
+        <View className="w-10" />
+      </View>
+
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <SettingsGroup items={ACCOUNT_ITEMS} notReady={notReady} />
+        <SettingsGroup items={PREFERENCE_ITEMS} notReady={notReady} />
+        <SettingsGroup items={SUPPORT_ITEMS} notReady={notReady} />
+
+        <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <TouchableOpacity
+            onPress={handleSwitchAccount}
+            className="flex-row items-center justify-center p-3.5 border-b border-slate-100 active:bg-slate-50"
+          >
+            <Text className="text-xs font-ibm-bold text-slate-700">เปลี่ยนบัญชีผู้ใช้</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleLogout}
+            className="flex-row items-center justify-center p-3.5 active:bg-red-50"
+          >
+            <Text className="text-xs font-ibm-bold text-red-500">ออกจากระบบ</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

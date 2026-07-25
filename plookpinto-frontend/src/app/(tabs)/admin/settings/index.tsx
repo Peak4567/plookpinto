@@ -8,9 +8,10 @@ import { ActivityIndicator, Alert, Image, ScrollView, Switch, Text, TextInput, T
 interface Banner {
   id: string;
   url: string;
+  isActive: boolean;
 }
 
-const API_BASE_URL = 'http://10.0.2.2:8000/api'; 
+const API_BASE_URL = 'http://10.0.2.2:8001/api'; 
 
 export default function AdvancedSystemSettingsScreen() {
   const router = useRouter();
@@ -60,6 +61,7 @@ export default function AdvancedSystemSettingsScreen() {
         const formattedBanners = bannersData.map((b: any) => ({
           id: String(b.id),
           url: b.image_url,
+          isActive: b.is_active,
         }));
         setBanners(formattedBanners);
       }
@@ -151,6 +153,15 @@ export default function AdvancedSystemSettingsScreen() {
     ]);
   };
 
+  const toggleBanner = async (id: string) => {
+    try {
+      await fetch(`${API_BASE_URL}/home-banners/${id}/toggle`, { method: 'PATCH' });
+      setBanners((prev) => prev.map((b) => (b.id === id ? { ...b, isActive: !b.isActive } : b)));
+    } catch (error) {
+      Alert.alert('ล้มเหลว', 'ไม่สามารถอัปเดตสถานะแบนเนอร์ได้');
+    }
+  };
+
   const handleSaveSettings = async () => {
     setIsLoading(true);
     try {
@@ -196,18 +207,15 @@ export default function AdvancedSystemSettingsScreen() {
 
   return (
     <View className="flex-1 bg-[#f1f5f9]">
-      <View className="bg-slate-900 px-4 pt-14 pb-5 flex-row items-center justify-between shadow-lg z-10">
-        <TouchableOpacity 
-          onPress={() => router.back()}
-          className="flex-row items-center p-1 bg-slate-800 rounded-lg px-2 py-1.5"
-        >
-          <FontAwesome name="chevron-left" size={14} color="#fbbf24" />
-          <Text className="font-ibm-bold text-xs text-slate-300 ml-1.5">กลับ</Text>
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
+        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-sm text-slate-700 ml-1">กลับ</Text>
         </TouchableOpacity>
-        
+
         <View className="flex-row items-center">
-          <FontAwesome name="sliders" size={18} color="#fbbf24" />
-          <Text className="font-ibm-bold text-lg text-white ml-2 tracking-wider">ตั้งค่าระบบขั้นสูง</Text>
+          <FontAwesome name="sliders" size={18} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-lg text-slate-800 ml-2 tracking-wider">ตั้งค่าระบบขั้นสูง</Text>
         </View>
         <View className="w-14" />
       </View>
@@ -217,8 +225,8 @@ export default function AdvancedSystemSettingsScreen() {
         <View className="px-4 mb-2">
           <Text className="font-ibm-bold text-sm text-slate-800">อัตลักษณ์แอป (App Identity)</Text>
         </View>
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-6 items-center">
-          <TouchableOpacity onPress={pickLogo} className="w-24 h-24 bg-slate-100 rounded-2xl border-2 border-dashed border-slate-300 items-center justify-center overflow-hidden mb-2">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-6 items-center">
+          <TouchableOpacity onPress={pickLogo} className="w-24 h-24 bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 items-center justify-center overflow-hidden mb-2">
             {appLogoUri ? (
               <Image source={{ uri: appLogoUri }} className="w-full h-full" />
             ) : (
@@ -233,7 +241,7 @@ export default function AdvancedSystemSettingsScreen() {
 
         <View className="px-4 mb-2 flex-row justify-between items-center">
           <Text className="font-ibm-bold text-sm text-slate-800">จัดการแบนเนอร์หน้าแรก ({banners.length})</Text>
-          <TouchableOpacity onPress={addBanner} className="flex-row items-center bg-emerald-600 px-3 py-1 rounded-lg">
+          <TouchableOpacity onPress={addBanner} className="flex-row items-center bg-emerald-600 px-3 py-1 rounded-xl">
             <FontAwesome name="plus" size={10} color="white" />
             <Text className="font-ibm-bold text-xs text-white ml-1">เพิ่มแบนเนอร์</Text>
           </TouchableOpacity>
@@ -242,21 +250,26 @@ export default function AdvancedSystemSettingsScreen() {
         <View className="mb-6">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16 }}>
             {banners.length === 0 ? (
-              <View className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm w-[90vw] items-center justify-center">
+              <View className="bg-white rounded-xl border border-slate-200 p-4 w-[90vw] items-center justify-center">
                 <Text className="font-ibm text-xs text-slate-400 py-4">ไม่มีแบนเนอร์โปรโมชันเปิดใช้งานอยู่</Text>
               </View>
             ) : (
               banners.map((banner, index) => (
-                <View key={banner.id} className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm mr-4 w-64">
+                <View key={banner.id} className="bg-white rounded-xl border border-slate-200 p-3 mr-4 w-64" style={{ opacity: banner.isActive ? 1 : 0.5 }}>
                   <Image source={{ uri: banner.url }} className="w-full h-32 bg-slate-100 rounded-xl mb-3" resizeMode="cover" />
                   <View className="flex-row items-center justify-between">
                     <View>
                       <Text className="font-ibm-bold text-sm text-slate-700">แบนเนอร์ {index + 1}</Text>
-                      <Text className="font-ibm text-[10px] text-slate-400" numberOfLines={1}>ID: {banner.id}</Text>
+                      <Text className="font-ibm text-[10px] text-slate-400" numberOfLines={1}>
+                        {banner.isActive ? 'กำลังแสดงผล' : 'ปิดการแสดงผล'}
+                      </Text>
                     </View>
-                    <TouchableOpacity onPress={() => removeBanner(banner.id)} className="p-2 bg-red-50 rounded-full">
-                      <FontAwesome name="trash" size={16} color="#ef4444" />
-                    </TouchableOpacity>
+                    <View className="flex-row items-center" style={{ gap: 4 }}>
+                      <Switch value={banner.isActive} onValueChange={() => toggleBanner(banner.id)} trackColor={{ true: '#5b8c4d' }} />
+                      <TouchableOpacity onPress={() => removeBanner(banner.id)} className="p-2">
+                        <FontAwesome name="trash" size={16} color="#ef4444" />
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 </View>
               ))
@@ -267,7 +280,7 @@ export default function AdvancedSystemSettingsScreen() {
         <View className="px-4 mb-2">
           <Text className="font-ibm-bold text-sm text-slate-800">การควบคุมสิทธิ์และเงื่อนไขร้านค้า</Text>
         </View>
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-6">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-6">
           <View className="flex-row items-center justify-between pb-4 border-b border-slate-100">
             <View className="flex-1 pr-4">
               <Text className="font-ibm-bold text-sm text-slate-800">ต้องยืนยันเอกสารร้านค้า</Text>
@@ -303,7 +316,7 @@ export default function AdvancedSystemSettingsScreen() {
         <View className="px-4 mb-2">
           <Text className="font-ibm-bold text-sm text-slate-800">ค่าธรรมเนียมและระบบการเงิน</Text>
         </View>
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-6">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-6">
           <View className="mb-4">
             <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">หักค่าคอมมิชชันตลาด หรือ GP (%)</Text>
             <TextInput value={marketCommissionRate} keyboardType="numeric" onChangeText={setMarketCommissionRate} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
@@ -317,7 +330,7 @@ export default function AdvancedSystemSettingsScreen() {
         <View className="px-4 mb-2">
           <Text className="font-ibm-bold text-sm text-slate-800">สถานะและโครงข่ายหลัก</Text>
         </View>
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-8">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-8">
           <View className="flex-row items-center justify-between pb-4 border-b border-slate-100">
             <View className="flex-1 pr-4">
               <Text className="font-ibm-bold text-sm text-slate-800">โหมดปิดปรับปรุงระบบ</Text>
@@ -335,7 +348,7 @@ export default function AdvancedSystemSettingsScreen() {
         </View>
 
         <View className="px-4">
-          <TouchableOpacity onPress={handleSaveSettings} disabled={isLoading} className={`p-4 rounded-xl items-center shadow-md ${isLoading ? 'bg-slate-400' : 'bg-slate-900'}`}>
+          <TouchableOpacity onPress={handleSaveSettings} disabled={isLoading} className={`p-4 rounded-xl items-center ${isLoading ? 'bg-slate-400' : 'bg-[#6b9649]'}`}>
             {isLoading ? <ActivityIndicator color="white" /> : <Text className="text-white font-ibm-bold text-base tracking-wider">บันทึกโครงสร้างและข้ออนุญาตระบบ</Text>}
           </TouchableOpacity>
         </View>

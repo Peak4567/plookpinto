@@ -71,7 +71,7 @@ export default function NotificationScreen() {
   return (
     <View className="flex-1 bg-[#f8f9fa]">
       {/* ─── แถบหัว Header ─── */}
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100 shadow-sm">
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
         <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
           <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>

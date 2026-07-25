@@ -12,7 +12,7 @@ export default function Header() {
       {/* Row 1: Logo + Brand + Notification */}
       <View className="flex-row items-center justify-between mb-2">
         <View className="flex-row items-center">
-          <View className="w-8 h-8 rounded-lg overflow-hidden mr-2">
+          <View className="w-8 h-8 rounded-xl overflow-hidden mr-2">
             <Image source={LogoImg} className="w-full h-full" resizeMode="contain" />
           </View>
           <Text className="font-ibm-bold text-[#5b8c4d] text-base">plook pinto</Text>

@@ -33,7 +33,7 @@ export default function PlookPintoShopScreen() {
   const [followed, setFollowed] = useState(false);
 
   useEffect(() => {
-    fetch('http://10.0.2.2:8000/api/popular-products')
+    fetch('http://10.0.2.2:8001/api/popular-products')
       .then((r) => r.json())
       .then((d) => { if (Array.isArray(d)) setProducts(d); })
       .catch(() => {})
@@ -86,7 +86,7 @@ export default function PlookPintoShopScreen() {
 
             <TouchableOpacity
               onPress={() => setFollowed((f) => !f)}
-              className="mt-1 px-4 py-1.5 rounded-lg"
+              className="mt-1 px-4 py-1.5 rounded-xl"
               style={{ backgroundColor: followed ? '#f5f5f5' : '#5b8c4d' }}
             >
               <Text

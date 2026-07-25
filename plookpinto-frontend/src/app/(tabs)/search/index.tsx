@@ -31,7 +31,7 @@ export default function SearchScreen() {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const res = await fetch('http://10.0.2.2:8000/api/popular-products');
+        const res = await fetch('http://10.0.2.2:8001/api/popular-products');
         const data = await res.json();
         if (res.ok && Array.isArray(data)) {
           setProducts(data);
@@ -102,7 +102,7 @@ export default function SearchScreen() {
                     <TouchableOpacity
                       key={index}
                       onPress={() => handleSearch(keyword)}
-                      className="bg-white border border-slate-200 rounded-full px-4 py-2 mr-2 mb-2 shadow-sm"
+                      className="bg-white border border-slate-200 rounded-full px-4 py-2 mr-2 mb-2"
                     >
                       <Text className="text-xs font-ibm text-slate-600">{keyword}</Text>
                     </TouchableOpacity>

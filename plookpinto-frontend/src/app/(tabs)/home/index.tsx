@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
   FlatList,
   Image,
@@ -13,6 +14,7 @@ import {
 } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
 import Header from '../../../components/Header';
+import { useCart } from '../../../context/CartContext';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const BANNER_WIDTH = SCREEN_WIDTH;
@@ -100,6 +102,7 @@ function SectionHeader({ title, onPress }: { title: string; onPress?: () => void
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { addItem } = useCart();
   const [popularProducts, setPopularProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [ads, setAds] = useState<Ad[]>([]);
@@ -111,7 +114,7 @@ export default function HomeScreen() {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const r = await fetch('http://10.0.2.2:8000/api/popular-products');
+        const r = await fetch('http://10.0.2.2:8001/api/popular-products');
         const d = await r.json();
         if (r.ok) setPopularProducts(d);
       } catch {}
@@ -119,7 +122,7 @@ export default function HomeScreen() {
     };
     const fetchAds = async () => {
       try {
-        const r = await fetch('http://10.0.2.2:8000/api/home-banners');
+        const r = await fetch('http://10.0.2.2:8001/api/home-banners?activeOnly=true');
         const d = await r.json();
         if (r.ok && Array.isArray(d) && d.length > 0) setAds(d);
         else setAds(MOCK_ADS);
@@ -140,6 +143,11 @@ export default function HomeScreen() {
     }, 3000);
     return () => { if (autoScrollRef.current) clearInterval(autoScrollRef.current); };
   }, [ads]);
+
+  const handleAddToCart = (item: Product) => {
+    addItem({ product_id: item.id, name: item.name, price: item.price, image_url: item.image_url });
+    Alert.alert('เพิ่มลงตะกร้าแล้ว', item.name);
+  };
 
   return (
     <View className="flex-1 bg-[#f5f5f5]">
@@ -209,7 +217,7 @@ export default function HomeScreen() {
               style={{ width: (SCREEN_WIDTH - 32) / 5 }}
               onPress={() => item.route && router.push(item.route as any)}
             >
-              <View className="w-11 h-11 rounded-full bg-[#f5f5f5] items-center justify-center mb-1">
+              <View className="mb-1">
                 <FontAwesome name={item.icon as any} size={18} color="#5b8c4d" />
               </View>
               <Text className="font-ibm text-slate-500" style={{ fontSize: 10 }}>{item.label}</Text>
@@ -243,7 +251,7 @@ export default function HomeScreen() {
               contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 14, gap: 10 }}
             >
               {popularProducts.slice(0, 6).map((item) => (
-                <TouchableOpacity key={item.id} style={{ width: 90 }}>
+                <TouchableOpacity key={item.id} style={{ width: 90 }} onPress={() => handleAddToCart(item)}>
                   <Image
                     source={{ uri: item.image_url }}
                     style={{ width: 90, height: 90, borderRadius: 8 }}
@@ -274,7 +282,7 @@ export default function HomeScreen() {
                 className="items-center mb-3"
                 style={{ width: (SCREEN_WIDTH - 32) / 5 }}
               >
-                <View className="w-12 h-12 rounded-2xl bg-[#f5f5f5] items-center justify-center mb-1">
+                <View className="w-12 h-12 rounded-xl bg-[#f5f5f5] items-center justify-center mb-1">
                   <Text style={{ fontSize: 22 }}>{cat.icon}</Text>
                 </View>
                 <Text className="font-ibm text-slate-500" style={{ fontSize: 10 }}>{cat.label}</Text>
@@ -361,6 +369,7 @@ export default function HomeScreen() {
                   key={item.id}
                   style={{ width: CARD_WIDTH, marginBottom: 12 }}
                   activeOpacity={0.85}
+                  onPress={() => handleAddToCart(item)}
                 >
                   <Image
                     source={{ uri: item.image_url }}
@@ -379,7 +388,10 @@ export default function HomeScreen() {
                       <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
                         ฿{item.price.toLocaleString()}
                       </Text>
-                      <TouchableOpacity className="bg-[#f5f5f5] rounded-full w-6 h-6 items-center justify-center">
+                      <TouchableOpacity
+                        onPress={() => handleAddToCart(item)}
+                        className="bg-[#f5f5f5] rounded-full w-6 h-6 items-center justify-center"
+                      >
                         <FontAwesome name="plus" size={10} color="#5b8c4d" />
                       </TouchableOpacity>
                     </View>

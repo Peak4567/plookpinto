@@ -119,7 +119,9 @@ export const checkUserLevel = async (req: Request, res: Response): Promise<void>
     const { username } = req.params;
     
     const result = await pool.query(
-      'SELECT id, username, level FROM users WHERE username = $1', 
+      `SELECT id, username, level, first_name, last_name, email, phone, address, avatar_url,
+              house_number, village, soi, road, sub_district, district, province, postal_code
+       FROM users WHERE username = $1`,
       [username]
     );
 
@@ -136,7 +138,147 @@ export const checkUserLevel = async (req: Request, res: Response): Promise<void>
   }
 };
 
-// ─── 5. ดึงข้อมูลผู้ใช้ปัจจุบัน (Get Current User) ───
+// ─── 5. ดึงรายชื่อผู้ใช้ทั้งหมด (Admin: Get All Users) ───
+export const getAllUsers = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const result = await pool.query(
+      `SELECT id, username, level, first_name, last_name, email, phone, address, avatar_url,
+              TO_CHAR(created_at, 'YYYY-MM-DD') AS created_at
+       FROM users
+       ORDER BY created_at DESC`
+    );
+
+    const users = result.rows.map((row) => ({
+      id: String(row.id),
+      name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username,
+      first_name: row.first_name || '',
+      last_name: row.last_name || '',
+      email: row.email || '',
+      phone: row.phone || '',
+      address: row.address || '',
+      avatar_url: row.avatar_url || '',
+      role: row.level === 'admin' ? 'admin' : 'buyer',
+      status: 'active',
+      created_at: row.created_at,
+    }));
+
+    res.status(200).json(users);
+  } catch (error) {
+    if (error instanceof Error) {
+      console.error('Get All Users Database Error:', error.message);
+    }
+    res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้ทั้งหมด' });
+  }
+};
+
+// ─── 5b. แก้ไขข้อมูลผู้ใช้ (Update User: profile fields and/or address fields) ───
+const UPDATABLE_USER_FIELDS = [
+  'first_name', 'last_name', 'email', 'phone', 'address',
+  'house_number', 'village', 'soi', 'road', 'sub_district', 'district', 'province', 'postal_code',
+] as const;
+
+export const updateUser = async (req: Request, res: Response): Promise<void> => {
+  const { id } = req.params;
+
+  const setClauses: string[] = [];
+  const values: unknown[] = [];
+
+  UPDATABLE_USER_FIELDS.forEach((field) => {
+    const value = req.body[field];
+    if (value !== undefined) {
+      values.push(value === '' ? null : value);
+      setClauses.push(`${field} = $${values.length}`);
+    }
+  });
+
+  if (setClauses.length === 0) {
+    res.status(400).json({ success: false, error: 'ไม่มีข้อมูลให้บันทึก' });
+    return;
+  }
+
+  values.push(id);
+
+  try {
+    const result = await pool.query(
+      `UPDATE users
+       SET ${setClauses.join(', ')}
+       WHERE id = $${values.length}
+       RETURNING id, username, first_name, last_name, email, phone, address,
+                 house_number, village, soi, road, sub_district, district, province, postal_code, avatar_url`,
+      values
+    );
+
+    if (result.rows.length === 0) {
+      res.status(404).json({ success: false, error: 'ไม่พบผู้ใช้งานนี้ในระบบ' });
+      return;
+    }
+
+    res.status(200).json({ success: true, message: 'อัปเดตข้อมูลผู้ใช้สำเร็จ', user: result.rows[0] });
+  } catch (error) {
+    if ((error as { code?: string })?.code === '23505') {
+      res.status(400).json({ success: false, error: 'อีเมลนี้ถูกใช้งานโดยผู้ใช้อื่นแล้ว' });
+      return;
+    }
+    if (error instanceof Error) {
+      console.error('Update User Database Error:', error.message);
+    }
+    res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดในการอัปเดตข้อมูลผู้ใช้' });
+  }
+};
+
+// ─── 5c. แก้ไขรูปโปรไฟล์ผู้ใช้ (Admin: Update User Avatar) ───
+export const updateUserAvatar = async (req: Request, res: Response): Promise<void> => {
+  const { id } = req.params;
+
+  if (!req.file) {
+    res.status(400).json({ success: false, error: 'กรุณาอัปโหลดไฟล์รูปภาพ' });
+    return;
+  }
+
+  const avatarUrl = `http://10.0.2.2:8001/uploads/${req.file.filename}`;
+
+  try {
+    const result = await pool.query(
+      'UPDATE users SET avatar_url = $1 WHERE id = $2 RETURNING id, avatar_url',
+      [avatarUrl, id]
+    );
+
+    if (result.rows.length === 0) {
+      res.status(404).json({ success: false, error: 'ไม่พบผู้ใช้งานนี้ในระบบ' });
+      return;
+    }
+
+    res.status(200).json({ success: true, avatar_url: result.rows[0].avatar_url });
+  } catch (error) {
+    if (error instanceof Error) {
+      console.error('Update Avatar Database Error:', error.message);
+    }
+    res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดในการอัปเดตรูปโปรไฟล์' });
+  }
+};
+
+// ─── 5d. ลบผู้ใช้ (Admin: Delete User) ───
+export const deleteUser = async (req: Request, res: Response): Promise<void> => {
+  const { id } = req.params;
+
+  try {
+    const result = await pool.query('DELETE FROM users WHERE id = $1 RETURNING id', [id]);
+
+    if (result.rows.length === 0) {
+      res.status(404).json({ success: false, error: 'ไม่พบผู้ใช้งานนี้ในระบบ' });
+      return;
+    }
+
+    res.status(200).json({ success: true, message: 'ลบผู้ใช้งานสำเร็จ' });
+  } catch (error) {
+    if (error instanceof Error) {
+      console.error('Delete User Database Error:', error.message);
+    }
+    res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดในการลบผู้ใช้งาน' });
+  }
+};
+
+// ─── 6. ดึงข้อมูลผู้ใช้ปัจจุบัน (Get Current User) ───
 export const getCurrentUser = async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await pool.query('SELECT username FROM users LIMIT 1');

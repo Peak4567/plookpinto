@@ -24,7 +24,7 @@ export default function SearchResultsScreen() {
     const fetchSearchResults = async () => {
       setIsLoading(true);
       try {
-        const response = await fetch(`http://10.0.2.2:8000/api/search-products?q=${encodeURIComponent(q as string)}`);
+        const response = await fetch(`http://10.0.2.2:8001/api/search-products?q=${encodeURIComponent(q as string)}`);
         
         if (response.ok) {
           const data = await response.json();
@@ -78,7 +78,7 @@ export default function SearchResultsScreen() {
         ) : products.length > 0 ? (
           <View className="flex-row flex-wrap justify-between">
             {products.map((item) => (
-              <View key={item.id} className="w-[49%] bg-white rounded-lg mb-2 overflow-hidden border border-slate-200 shadow-sm">
+              <View key={item.id} className="w-[49%] bg-white rounded-xl mb-2 overflow-hidden border border-slate-200">
                 <Image 
                   source={{ uri: item.image_url || 'https://via.placeholder.com/150' }} 
                   className="w-full h-40 bg-slate-100" 

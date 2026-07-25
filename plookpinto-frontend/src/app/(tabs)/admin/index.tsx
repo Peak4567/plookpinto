@@ -14,28 +14,29 @@ export default function AdminDashboardScreen() {
   ];
 
   const adminMenus = [
-    { id: 1, title: 'จัดการรายชื่อผู้ใช้งาน', description: 'แบน, ระงับ, หรือเปลี่ยนสิทธิ์ผู้ใช้', icon: 'id-card-o', route: '/admin/users' },
+    { id: 1, title: 'จัดการรายชื่อผู้ใช้งาน', description: 'แบน, ระงับ, เปลี่ยนสิทธิ์, เติม/หักเงินผู้ใช้', icon: 'id-card-o', route: '/admin/users' },
     { id: 2, title: 'ตรวจสอบและอนุมัติร้านค้า', description: 'ดูเอกสารคำขอเปิดร้านใหม่', icon: 'check-square-o', route: '/admin/approve-shops' },
     { id: 3, title: 'จัดการหมวดหมู่สินค้า', description: 'เพิ่ม/ลด หมวดหมู่หลักของระบบ', icon: 'tags', route: '/admin/categories' },
-    { id: 4, title: 'รายงานปัญหา (Tickets)', description: 'ข้อร้องเรียนจากผู้ซื้อและผู้ขาย', icon: 'warning', route: '/admin/tickets' },
-    { id: 5, title: 'ตั้งค่าระบบหลัก', description: 'เปิด/ปิด ปรับปรุงเซิร์ฟเวอร์', icon: 'cogs', route: '/admin/settings' }, 
+    { id: 4, title: 'อนุมัติสินค้า & โปรโมชั่นสินค้า', description: 'ตรวจสอบสินค้าใหม่ เปิด/ปิดสินค้าโปรโมชั่น', icon: 'cube', route: '/admin/products' },
+    { id: 5, title: 'จัดการคำสั่งซื้อ', description: 'ดูออเดอร์และอัปเดตสถานะการจัดส่ง', icon: 'shopping-cart', route: '/admin/orders' },
+    { id: 6, title: 'จัดการโปรโมชั่น', description: 'สร้างและเปิด/ปิดโค้ดส่วนลด', icon: 'gift', route: '/admin/promotions' },
+    { id: 7, title: 'แชทสนับสนุนลูกค้า', description: 'ตอบแชทจากผู้ใช้งานทุกคน', icon: 'comments', route: '/admin/chats' },
+    { id: 8, title: 'รายงานปัญหา (Tickets)', description: 'ข้อร้องเรียนจากผู้ซื้อและผู้ขาย', icon: 'warning', route: '/admin/tickets' },
+    { id: 9, title: 'ตั้งค่าระบบหลัก', description: 'เปิด/ปิด ปรับปรุงเซิร์ฟเวอร์ & แบนเนอร์', icon: 'cogs', route: '/admin/settings' },
   ];
 
   return (
     <View className="flex-1 bg-[#f1f5f9]">
       {/* Header */}
-      <View className="bg-slate-900 px-4 pt-14 pb-5 flex-row items-center justify-between shadow-lg z-10">
-        <TouchableOpacity 
-          onPress={() => router.back()}
-          className="flex-row items-center p-1 bg-slate-800 rounded-lg px-2 py-1.5"
-        >
-          <FontAwesome name="chevron-left" size={14} color="#fbbf24" />
-          <Text className="font-ibm-bold text-xs text-slate-300 ml-1.5">กลับ</Text>
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
+        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-sm text-slate-700 ml-1">กลับ</Text>
         </TouchableOpacity>
-        
+
         <View className="flex-row items-center">
-          <FontAwesome name="shield" size={18} color="#fbbf24" />
-          <Text className="font-ibm-bold text-lg text-white ml-2 tracking-wider">ระบบสั่งการแอดมิน</Text>
+          <FontAwesome name="shield" size={18} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-lg text-slate-800 ml-2 tracking-wider">ระบบสั่งการแอดมิน</Text>
         </View>
         <View className="w-14" />
       </View>
@@ -54,9 +55,7 @@ export default function AdminDashboardScreen() {
           {stats.map((stat) => (
             <View key={stat.id} className="bg-white w-[48%] p-4 rounded-xl mb-4 border border-slate-200">
               <View className="flex-row justify-between items-start mb-2">
-                <View className="w-8 h-8 rounded-full items-center justify-center" style={{ backgroundColor: `${stat.color}15` }}>
-                  <FontAwesome name={stat.icon as any} size={14} color={stat.color} />
-                </View>
+                <FontAwesome name={stat.icon as any} size={16} color={stat.color} />
               </View>
               <Text className="font-ibm-bold text-[10px] text-slate-500 mb-0.5">{stat.title}</Text>
               <Text className="font-ibm-bold text-xl text-slate-800">{stat.value}</Text>
@@ -82,9 +81,7 @@ export default function AdminDashboardScreen() {
               className="bg-white rounded-xl p-4 mb-3 flex-row items-center justify-between border border-slate-200 active:bg-slate-50"
             >
               <View className="flex-row items-center flex-1 pr-4">
-                <View className="w-10 h-10 bg-slate-100 rounded-xl items-center justify-center border border-slate-200">
-                  <FontAwesome name={menu.icon as any} size={18} color="#475569" />
-                </View>
+                <FontAwesome name={menu.icon as any} size={18} color="#475569" />
                 <View className="ml-3 flex-1">
                   <Text className="font-ibm-bold text-sm text-slate-800">{menu.title}</Text>
                   <Text className="font-ibm text-[10px] text-slate-400 mt-0.5" numberOfLines={1}>

@@ -28,7 +28,7 @@ export default function ShopRatingScreen() {
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
-        <View className="mx-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-4 flex-row items-center justify-between">
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-5 mb-4 flex-row items-center justify-between">
           <View className="items-center w-[35%]">
             <Text className="text-4xl font-ibm-bold text-slate-800">4.8</Text>
             <View className="flex-row mt-1.5">

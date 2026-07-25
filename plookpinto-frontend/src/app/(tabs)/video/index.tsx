@@ -143,7 +143,7 @@ export default function VideoIndexScreen() {
           <TouchableOpacity onPress={() => router.push('/(tabs)/home')} className="mr-3">
             <FontAwesome name="arrow-left" size={18} color="#5b8c4d" />
           </TouchableOpacity>
-          <View className="w-7 h-7 rounded-full bg-[#5b8c4d] items-center justify-center mr-2">
+          <View className="mr-2">
             <FontAwesome name="leaf" size={13} color="#fff" />
           </View>
           <Text className="font-ibm-bold text-[#5b8c4d] text-lg flex-1">วิดีโอเกษตร</Text>
@@ -195,7 +195,7 @@ export default function VideoIndexScreen() {
 
               {/* Info row */}
               <View className="flex-row px-3 pt-2 pb-2">
-                <View className="w-7 h-7 rounded-full bg-[#5b8c4d] items-center justify-center mr-2 mt-0.5">
+                <View className="mr-2 mt-0.5">
                   <FontAwesome name="leaf" size={11} color="#fff" />
                 </View>
                 <View className="flex-1">
