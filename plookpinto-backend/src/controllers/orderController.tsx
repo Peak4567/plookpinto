@@ -131,6 +131,27 @@ export const getMyOrders = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
+export const getOrderById = async (req: Request, res: Response): Promise<void> => {
+  const { id } = req.params;
+  try {
+    const orderResult = await pool.query(
+      `SELECT id, order_no, subtotal, discount_amount, promo_code, total_amount, status,
+              TO_CHAR(created_at, 'DD Mon YYYY HH24:MI') AS created_at
+       FROM orders WHERE id = $1`,
+      [id]
+    );
+    if (orderResult.rows.length === 0) {
+      res.status(404).json({ success: false, error: 'ไม่พบคำสั่งซื้อนี้' });
+      return;
+    }
+    const itemsResult = await pool.query('SELECT * FROM order_items WHERE order_id = $1', [id]);
+    res.status(200).json({ success: true, order: { ...orderResult.rows[0], items: itemsResult.rows } });
+  } catch (error) {
+    if (error instanceof Error) console.error('Get Order By Id Error:', error.message);
+    res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดในการดึงข้อมูลคำสั่งซื้อ' });
+  }
+};
+
 export const getAllOrders = async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await pool.query(

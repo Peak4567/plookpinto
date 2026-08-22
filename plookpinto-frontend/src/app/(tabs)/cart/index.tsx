@@ -1,8 +1,8 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
-import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCart } from '../../../context/CartContext';
 
 const API_BASE_URL = 'http://10.0.2.2:8001/api';
@@ -15,6 +15,33 @@ export default function CartScreen() {
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [processingOrder, setProcessingOrder] = useState<{ id: string; order_no: string } | null>(null);
+  const [countdown, setCountdown] = useState(5);
+
+  useEffect(() => {
+    if (!processingOrder) return;
+    if (countdown <= 0) {
+      const finished = processingOrder;
+      (async () => {
+        try {
+          await fetch(`${API_BASE_URL}/admin/orders/${finished.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'shipped' }),
+          });
+        } catch {}
+        setProcessingOrder(null);
+        Alert.alert(
+          'เริ่มจัดส่งแล้ว',
+          `เลขที่คำสั่งซื้อ ${finished.order_no}\nสถานะ: กำลังจัดส่ง — ดูเส้นทางได้ที่ประวัติการสั่งซื้อ`,
+          [{ text: 'ตกลง', onPress: () => router.push('/history') }]
+        );
+      })();
+      return;
+    }
+    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [processingOrder, countdown]);
 
   const discount = appliedPromo?.discount || 0;
   const total = Math.max(subtotal - discount, 0);
@@ -64,9 +91,8 @@ export default function CartScreen() {
       clearCart();
       setAppliedPromo(null);
       setPromoCode('');
-      Alert.alert('สั่งซื้อสำเร็จ', `เลขที่คำสั่งซื้อ ${data.order.order_no}\nชำระเงิน ฿${Number(data.order.total_amount).toLocaleString()} ผ่าน MyWallet เรียบร้อยแล้ว`, [
-        { text: 'ตกลง', onPress: () => router.push('/history') },
-      ]);
+      setCountdown(5);
+      setProcessingOrder({ id: data.order.id, order_no: data.order.order_no });
     } catch (error) {
       Alert.alert('สั่งซื้อไม่สำเร็จ', error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
     } finally {
@@ -190,6 +216,19 @@ export default function CartScreen() {
           </View>
         </>
       )}
+
+      <Modal visible={!!processingOrder} transparent animationType="fade">
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,17,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+          <View className="bg-white rounded-2xl p-6 items-center" style={{ width: 260 }}>
+            <View className="w-16 h-16 rounded-full bg-[#eef4ea] items-center justify-center mb-4">
+              <FontAwesome name="motorcycle" size={28} color="#5b8c4d" />
+            </View>
+            <Text className="font-ibm-bold text-slate-800 text-sm mb-1">กำลังเตรียมจัดส่งสินค้า...</Text>
+            <Text className="font-ibm text-slate-400 text-xs mb-4">คำสั่งซื้อ {processingOrder?.order_no}</Text>
+            <Text className="font-ibm-bold text-[#5b8c4d]" style={{ fontSize: 34 }}>{countdown}</Text>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { checkUserLevel, deleteUser, forgotPassword, getAllUsers, getCurrentUser, login, register, updateUser, updateUserAvatar } from './controllers/authController.js';
 import { getAllConversations, getConversationMessages, getMessages, sendAdminMessage, sendMessage } from './controllers/chatController.js';
-import { createOrder, getAllOrders, getMyOrders, updateOrderStatus } from './controllers/orderController.js';
+import { createOrder, getAllOrders, getMyOrders, getOrderById, updateOrderStatus } from './controllers/orderController.js';
 import { addProduct, deleteProduct, getAllProductsAdmin, getMyProducts, getPopularProducts, getProductDetail, searchProducts, togglePromoted, updateProduct, updateProductStatus } from './controllers/productController.js';
 import { createPromo, deletePromo, getActivePromos, getAllPromos, updatePromo, validatePromo } from './controllers/promoController.js';
 import { addHomeBanner, deleteHomeBanner, getHomeBanners, getSystemSettings, toggleBannerActive, updateSystemSettings, upload } from './controllers/settingsController.js';
 import { applyForShop, getAllShopRequests, getMyShop, updateMyShop, updateShopRequest } from './controllers/shopController.js';
 import { createTicket, getAllTickets, getMyTickets, updateTicket } from './controllers/ticketController.js';
-import { adminAdjustWallet, getWallet } from './controllers/walletController.js';
+import { adminAdjustWallet, getWallet, topUpWallet } from './controllers/walletController.js';
 
 const router = Router();
 
@@ -48,6 +48,7 @@ router.get('/admin/tickets', getAllTickets);
 router.patch('/admin/tickets/:id', updateTicket);
 
 router.get('/wallet/:userId', getWallet);
+router.post('/wallet/:userId/topup', topUpWallet);
 router.post('/admin/wallet/:userId/adjust', adminAdjustWallet);
 
 router.get('/promo-codes/active', getActivePromos);
@@ -59,6 +60,7 @@ router.delete('/admin/promo-codes/:id', deletePromo);
 
 router.post('/orders', createOrder);
 router.get('/orders/mine/:userId', getMyOrders);
+router.get('/orders/:id', getOrderById);
 router.get('/admin/orders', getAllOrders);
 router.patch('/admin/orders/:id', updateOrderStatus);
 

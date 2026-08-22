@@ -48,17 +48,17 @@ const QUICK_ICONS = [
 ];
 
 const CATEGORIES = [
-  { icon: '🥦', label: 'ผัก' },
-  { icon: '🍎', label: 'ผลไม้' },
-  { icon: '🌾', label: 'ธัญพืช' },
-  { icon: '🌿', label: 'สมุนไพร' },
-  { icon: '🥚', label: 'ไข่/นม' },
-  { icon: '🌱', label: 'ต้นกล้า' },
-  { icon: '🪴', label: 'ปุ๋ย' },
-  { icon: '🚜', label: 'เครื่องมือ' },
-  { icon: '🍯', label: 'แปรรูป' },
-  { icon: '📦', label: 'อื่นๆ' },
-];
+  { icon: 'leaf',             label: 'ผัก' },
+  { icon: 'lemon-o',          label: 'ผลไม้' },
+  { icon: 'shopping-basket',  label: 'ธัญพืช' },
+  { icon: 'flask',            label: 'สมุนไพร' },
+  { icon: 'tint',             label: 'ไข่/นม' },
+  { icon: 'pagelines',        label: 'ต้นกล้า' },
+  { icon: 'recycle',          label: 'ปุ๋ย' },
+  { icon: 'wrench',           label: 'เครื่องมือ' },
+  { icon: 'archive',          label: 'แปรรูป' },
+  { icon: 'th-large',         label: 'อื่นๆ' },
+] as const;
 
 const MOCK_SHOPS = [
   { id: 1, name: 'สวนผักอินทรีย์', rating: 4.9, sold: '2.1k', image: 'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=200&q=80' },
@@ -283,7 +283,7 @@ export default function HomeScreen() {
                 style={{ width: (SCREEN_WIDTH - 32) / 5 }}
               >
                 <View className="w-12 h-12 rounded-xl bg-[#f5f5f5] items-center justify-center mb-1">
-                  <Text style={{ fontSize: 22 }}>{cat.icon}</Text>
+                  <FontAwesome name={cat.icon as any} size={20} color="#5b8c4d" />
                 </View>
                 <Text className="font-ibm text-slate-500" style={{ fontSize: 10 }}>{cat.label}</Text>
               </TouchableOpacity>
