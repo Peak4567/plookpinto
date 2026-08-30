@@ -2,8 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../../lib/supabase';
 
 export default function OpenShopRouterScreen() {
   const router = useRouter();
@@ -20,12 +19,15 @@ export default function OpenShopRouterScreen() {
             return;
           }
 
-          const response = await fetch(`${API_BASE_URL}/shops/mine/${storedId}`);
-          const data = await response.json();
+          const { data: shop } = await supabase
+            .from('shops')
+            .select('status')
+            .eq('user_id', storedId)
+            .maybeSingle();
 
           if (cancelled) return;
 
-          if (data.success && data.shop?.status === 'approved') {
+          if (shop?.status === 'approved') {
             router.replace('/account/open-shop/manage');
           } else {
             router.replace('/account/open-shop/apply');

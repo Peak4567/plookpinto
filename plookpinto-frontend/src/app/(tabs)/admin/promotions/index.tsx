@@ -2,8 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../../lib/supabase';
 
 interface Promo {
   id: number;
@@ -31,8 +30,8 @@ export default function AdminPromotionsScreen() {
 
   const fetchPromos = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/promo-codes`);
-      setPromos(res.ok ? await res.json() : []);
+      const { data, error } = await supabase.from('promo_codes').select('*').order('created_at', { ascending: false });
+      setPromos(!error && data ? (data as unknown as Promo[]) : []);
     } catch {
       setPromos([]);
     } finally {
@@ -73,27 +72,18 @@ export default function AdminPromotionsScreen() {
     setIsSaving(true);
     try {
       const body = {
-        code: formCode.trim(),
+        code: formCode.trim().toUpperCase(),
         title: formTitle.trim(),
         discount_type: formType,
         discount_value: Number(formValue),
         min_order_amount: Number(formMinOrder) || 0,
       };
 
-      const res = editTarget
-        ? await fetch(`${API_BASE_URL}/admin/promo-codes/${editTarget.id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          })
-        : await fetch(`${API_BASE_URL}/admin/promo-codes`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          });
+      const { error } = editTarget
+        ? await supabase.from('promo_codes').update(body).eq('id', editTarget.id)
+        : await supabase.from('promo_codes').insert({ ...body, is_active: true });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'บันทึกโปรโมชั่นไม่สำเร็จ');
+      if (error) throw new Error(error.code === '23505' ? 'มีโค้ดนี้ในระบบแล้ว' : 'บันทึกโปรโมชั่นไม่สำเร็จ');
 
       setModalVisible(false);
       await fetchPromos();
@@ -107,11 +97,7 @@ export default function AdminPromotionsScreen() {
 
   const toggleActive = async (promo: Promo) => {
     try {
-      await fetch(`${API_BASE_URL}/admin/promo-codes/${promo.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_active: !promo.is_active }),
-      });
+      await supabase.from('promo_codes').update({ is_active: !promo.is_active }).eq('id', promo.id);
       setPromos((prev) => prev.map((p) => (p.id === promo.id ? { ...p, is_active: !p.is_active } : p)));
     } catch {
       Alert.alert('ผิดพลาด', 'ไม่สามารถอัปเดตสถานะได้');
@@ -126,7 +112,7 @@ export default function AdminPromotionsScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await fetch(`${API_BASE_URL}/admin/promo-codes/${promo.id}`, { method: 'DELETE' });
+            await supabase.from('promo_codes').delete().eq('id', promo.id);
             setPromos((prev) => prev.filter((p) => p.id !== promo.id));
           } catch {
             Alert.alert('ผิดพลาด', 'ไม่สามารถลบได้');

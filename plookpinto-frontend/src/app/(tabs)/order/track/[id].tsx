@@ -2,8 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Dimensions, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../../lib/supabase';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 const TILE_SIZE = 256;
@@ -89,9 +88,12 @@ export default function OrderTrackScreen() {
       let isActive = true;
       const fetchOrder = async () => {
         try {
-          const res = await fetch(`${API_BASE_URL}/orders/${id}`);
-          const data = await res.json();
-          if (isActive && data.success) setOrder(data.order);
+          const { data, error } = await supabase
+            .from('orders')
+            .select('id, order_no, total_amount, status, created_at, order_items(*)')
+            .eq('id', id)
+            .maybeSingle();
+          if (isActive && !error && data) setOrder({ ...(data as any), items: (data as any).order_items || [] });
         } catch (error) {
           console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
         } finally {

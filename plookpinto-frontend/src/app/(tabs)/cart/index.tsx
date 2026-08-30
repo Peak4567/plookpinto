@@ -4,8 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCart } from '../../../context/CartContext';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../lib/supabase';
 
 export default function CartScreen() {
   const router = useRouter();
@@ -24,11 +23,7 @@ export default function CartScreen() {
       const finished = processingOrder;
       (async () => {
         try {
-          await fetch(`${API_BASE_URL}/admin/orders/${finished.id}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'shipped' }),
-          });
+          await supabase.from('orders').update({ status: 'shipped' }).eq('id', finished.id);
         } catch {}
         setProcessingOrder(null);
         Alert.alert(
@@ -50,15 +45,29 @@ export default function CartScreen() {
     if (!promoCode.trim()) return;
     setIsApplyingPromo(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/promo-codes/validate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: promoCode.trim(), subtotal }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'ใช้โค้ดไม่สำเร็จ');
-      setAppliedPromo({ code: data.promo.code, discount: data.discount });
-      Alert.alert('สำเร็จ', `ใช้โค้ด ${data.promo.code} แล้ว ได้ส่วนลด ฿${data.discount.toLocaleString()}`);
+      const { data: promo, error } = await supabase
+        .from('promo_codes')
+        .select('*')
+        .ilike('code', promoCode.trim())
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (error || !promo) throw new Error('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
+      if (promo.expires_at && new Date(promo.expires_at) <= new Date()) {
+        throw new Error('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
+      }
+      if (subtotal < Number(promo.min_order_amount)) {
+        throw new Error(`ยอดสั่งซื้อขั้นต่ำ ฿${Number(promo.min_order_amount).toLocaleString()} จึงจะใช้โค้ดนี้ได้`);
+      }
+
+      let discountValue =
+        promo.discount_type === 'percent'
+          ? Math.round((subtotal * Number(promo.discount_value)) / 100)
+          : Number(promo.discount_value);
+      discountValue = Math.min(discountValue, subtotal);
+
+      setAppliedPromo({ code: promo.code, discount: discountValue });
+      Alert.alert('สำเร็จ', `ใช้โค้ด ${promo.code} แล้ว ได้ส่วนลด ฿${discountValue.toLocaleString()}`);
     } catch (error) {
       setAppliedPromo(null);
       Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถใช้โค้ดได้');
@@ -76,23 +85,19 @@ export default function CartScreen() {
 
     setIsCheckingOut(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: userId,
-          items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })),
-          promo_code: appliedPromo?.code,
-        }),
+      const { data, error } = await supabase.rpc('create_order', {
+        p_user_id: Number(userId),
+        p_items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })),
+        p_promo_code: appliedPromo?.code || null,
+        p_shipping_address: null,
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'สั่งซื้อไม่สำเร็จ');
+      if (error) throw new Error(error.message);
 
       clearCart();
       setAppliedPromo(null);
       setPromoCode('');
       setCountdown(5);
-      setProcessingOrder({ id: data.order.id, order_no: data.order.order_no });
+      setProcessingOrder({ id: String(data.order.id), order_no: data.order.order_no });
     } catch (error) {
       Alert.alert('สั่งซื้อไม่สำเร็จ', error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
     } finally {

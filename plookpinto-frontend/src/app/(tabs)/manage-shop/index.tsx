@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
+import { supabase } from '../../../lib/supabase';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const CARD_WIDTH = (SCREEN_WIDTH - 16 * 2 - 8) / 2;
@@ -33,11 +34,18 @@ export default function PlookPintoShopScreen() {
   const [followed, setFollowed] = useState(false);
 
   useEffect(() => {
-    fetch('http://10.0.2.2:8001/api/popular-products')
-      .then((r) => r.json())
-      .then((d) => { if (Array.isArray(d)) setProducts(d); })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    (async () => {
+      const { data, error } = await supabase
+        .from('v_products_with_shop')
+        .select('id, name, price, image_url, sold, shop_name')
+        .eq('status', 'อนุมัติ')
+        .order('is_promoted', { ascending: false })
+        .order('sold', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (!error && data) setProducts(data as unknown as Product[]);
+      setLoading(false);
+    })();
   }, []);
 
   return (

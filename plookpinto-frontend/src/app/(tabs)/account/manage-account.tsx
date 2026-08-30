@@ -1,12 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase, uploadLocalFile } from '../../../lib/supabase';
 
 export default function ManageAccountScreen() {
   const router = useRouter();
@@ -40,19 +38,21 @@ export default function ManageAccountScreen() {
 
           setUsername(storedName);
 
-          const safeUsername = encodeURIComponent(storedName);
-          const response = await fetch(`${API_BASE_URL}/users/${safeUsername}`);
-          const data = await response.json();
+          const { data: user, error } = await supabase
+            .from('users')
+            .select('id, level, first_name, last_name, email, phone, avatar_url')
+            .eq('username', storedName)
+            .maybeSingle();
 
-          if (data.success) {
-            setUserId(String(data.user.id));
-            setUserLevel(data.user.level || '');
-            setFirstName(data.user.first_name || '');
-            setLastName(data.user.last_name || '');
-            setEmail(data.user.email || '');
-            setPhone(data.user.phone || '');
-            setAvatarUrl(data.user.avatar_url || '');
-            await SecureStore.setItemAsync('userId', String(data.user.id));
+          if (user && !error) {
+            setUserId(String(user.id));
+            setUserLevel(user.level || '');
+            setFirstName(user.first_name || '');
+            setLastName(user.last_name || '');
+            setEmail(user.email || '');
+            setPhone(user.phone || '');
+            setAvatarUrl(user.avatar_url || '');
+            await SecureStore.setItemAsync('userId', String(user.id));
           } else {
             setUserLevel('');
           }
@@ -95,32 +95,22 @@ export default function ManageAccountScreen() {
       let newAvatarUrl = avatarUrl;
 
       if (pickedAvatarUri) {
-        const uploadResult = await uploadAsync(
-          `${API_BASE_URL}/users/${userId}/avatar`,
-          pickedAvatarUri,
-          { fieldName: 'image', httpMethod: 'POST', uploadType: FileSystemUploadType.MULTIPART }
-        );
-        if (uploadResult.status === 200 || uploadResult.status === 201) {
-          newAvatarUrl = JSON.parse(uploadResult.body).avatar_url;
-        } else {
-          throw new Error('อัปโหลดรูปโปรไฟล์ล้มเหลว');
-        }
+        newAvatarUrl = await uploadLocalFile(pickedAvatarUri, 'avatars', 'image/jpeg');
       }
 
-      const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { error } = await supabase
+        .from('users')
+        .update({
           first_name: firstName.trim(),
           last_name: lastName.trim(),
-          email: email.trim(),
-          phone,
-        }),
-      });
+          email: email.trim() || null,
+          phone: phone || null,
+          avatar_url: newAvatarUrl || null,
+        })
+        .eq('id', userId);
 
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || 'บันทึกข้อมูลไม่สำเร็จ');
+      if (error) {
+        throw new Error(error.code === '23505' ? 'อีเมลนี้ถูกใช้งานโดยผู้ใช้อื่นแล้ว' : error.message);
       }
 
       setAvatarUrl(newAvatarUrl);

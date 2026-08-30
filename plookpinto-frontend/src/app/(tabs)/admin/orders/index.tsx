@@ -2,8 +2,8 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { formatDateTime } from '../../../../lib/format';
+import { supabase } from '../../../../lib/supabase';
 
 type OrderStatus = 'paid' | 'shipped' | 'completed' | 'cancelled';
 
@@ -39,8 +39,29 @@ export default function AdminOrdersScreen() {
 
   const fetchOrders = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/orders`);
-      setOrders(res.ok ? await res.json() : []);
+      const { data, error } = await supabase
+        .from('orders')
+        .select('id, order_no, total_amount, status, created_at, users(username, first_name, last_name), order_items(id)')
+        .order('created_at', { ascending: false });
+      if (error || !Array.isArray(data)) {
+        setOrders([]);
+        return;
+      }
+      setOrders(
+        data.map((o: any) => {
+          const buyerName =
+            [o.users?.first_name, o.users?.last_name].filter(Boolean).join(' ').trim() || o.users?.username || '-';
+          return {
+            id: o.id,
+            order_no: o.order_no,
+            total_amount: o.total_amount,
+            status: o.status,
+            created_at: formatDateTime(o.created_at),
+            buyer_name: buyerName,
+            item_count: String(o.order_items?.length || 0),
+          };
+        })
+      );
     } catch {
       setOrders([]);
     } finally {
@@ -57,11 +78,8 @@ export default function AdminOrdersScreen() {
     if (!next) return;
     setUpdatingId(order.id);
     try {
-      await fetch(`${API_BASE_URL}/admin/orders/${order.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: next }),
-      });
+      const { error } = await supabase.from('orders').update({ status: next }).eq('id', order.id);
+      if (error) throw error;
       setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: next } : o)));
     } catch {
       Alert.alert('ผิดพลาด', 'ไม่สามารถอัปเดตสถานะได้');
@@ -79,11 +97,8 @@ export default function AdminOrdersScreen() {
         onPress: async () => {
           setUpdatingId(order.id);
           try {
-            await fetch(`${API_BASE_URL}/admin/orders/${order.id}`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ status: 'cancelled' }),
-            });
+            const { error } = await supabase.from('orders').update({ status: 'cancelled' }).eq('id', order.id);
+            if (error) throw error;
             setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: 'cancelled' } : o)));
           } catch {
             Alert.alert('ผิดพลาด', 'ไม่สามารถยกเลิกคำสั่งซื้อได้');

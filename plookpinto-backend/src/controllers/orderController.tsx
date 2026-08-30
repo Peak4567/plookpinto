@@ -25,11 +25,11 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
     await client.query('BEGIN');
 
     let subtotal = 0;
-    const resolvedItems: { product_id: number; name: string; image_url: string | null; price: number; qty: number; subtotal: number }[] = [];
+    const resolvedItems: { product_id: number; name: string; image_url: string | null; price: number; qty: number; subtotal: number; added_by: string }[] = [];
 
     for (const item of items) {
       const productResult = await client.query(
-        'SELECT id, name, price, stock, image_url FROM products WHERE id = $1 FOR UPDATE',
+        'SELECT id, name, price, stock, image_url, added_by FROM products WHERE id = $1 FOR UPDATE',
         [item.product_id]
       );
       if (productResult.rows.length === 0) {
@@ -48,6 +48,7 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
         price: Number(product.price),
         qty: item.qty,
         subtotal: lineSubtotal,
+        added_by: product.added_by,
       });
     }
 
@@ -94,6 +95,19 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
         [order.id, item.product_id, item.name, item.image_url, item.price, item.qty, item.subtotal]
       );
       await client.query('UPDATE products SET stock = stock - $1, sold = sold + $1 WHERE id = $2', [item.qty, item.product_id]);
+    }
+
+    // จ่ายเงินเข้ากระเป๋าเจ้าของร้านโดยตรงตามสินค้าที่ขายได้ (เต็มราคา ไม่หักส่วนลดโปรโมชั่นซึ่งเป็นต้นทุนของแพลตฟอร์ม)
+    const earningsBySeller = new Map<string, number>();
+    for (const item of resolvedItems) {
+      if (!item.added_by) continue;
+      earningsBySeller.set(item.added_by, (earningsBySeller.get(item.added_by) || 0) + item.subtotal);
+    }
+    for (const [sellerUsername, amount] of earningsBySeller) {
+      const sellerResult = await client.query('SELECT id FROM users WHERE username = $1', [sellerUsername]);
+      if (sellerResult.rows.length === 0) continue;
+      const sellerId = sellerResult.rows[0].id;
+      await adjustWalletBalance(client, sellerId, amount, 'credit', `ขายสินค้า คำสั่งซื้อ ${orderNo}`, 'system');
     }
 
     await client.query('COMMIT');

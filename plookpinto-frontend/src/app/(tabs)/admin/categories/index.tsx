@@ -12,8 +12,6 @@ import {
   View,
 } from 'react-native';
 
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
-
 interface Category {
   id: string;
   name: string;
@@ -53,16 +51,8 @@ export default function AdminCategoriesScreen() {
   const [formIcon, setFormIcon] = useState<FAIcon>('tag');
 
   useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/categories`);
-        setCategories(res.ok ? await res.json() : MOCK_CATEGORIES);
-      } catch {
-        setCategories(MOCK_CATEGORIES);
-      } finally {
-        setIsFetching(false);
-      }
-    })();
+    setCategories(MOCK_CATEGORIES);
+    setIsFetching(false);
   }, []);
 
   const openAdd = () => { setEditTarget(null); setFormName(''); setFormIcon('tag'); setModalVisible(true); };

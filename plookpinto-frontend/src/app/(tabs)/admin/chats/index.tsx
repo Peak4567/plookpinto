@@ -2,8 +2,8 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { supabase } from '../../../../lib/supabase';
 
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
 const POLL_INTERVAL_MS = 5000;
 
 interface Conversation {
@@ -23,8 +23,31 @@ export default function AdminChatsScreen() {
 
   const fetchConversations = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/chats`);
-      if (res.ok) setConversations(await res.json());
+      const { data, error } = await supabase
+        .from('conversations')
+        .select('id, user_id, updated_at, users(username, first_name, last_name, avatar_url), messages(message, sender_type, is_read, created_at)')
+        .order('updated_at', { ascending: false });
+      if (error || !Array.isArray(data)) return;
+      setConversations(
+        data.map((c: any) => {
+          const msgs = [...(c.messages || [])].sort(
+            (a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+          );
+          const last = msgs[msgs.length - 1];
+          const unread = msgs.filter((m: any) => m.sender_type === 'user' && !m.is_read).length;
+          const userName =
+            [c.users?.first_name, c.users?.last_name].filter(Boolean).join(' ').trim() || c.users?.username || '-';
+          return {
+            conversation_id: c.id,
+            user_id: c.user_id,
+            user_name: userName,
+            avatar_url: c.users?.avatar_url || null,
+            last_message: last?.message || null,
+            unread_count: String(unread),
+            updated_at: c.updated_at,
+          };
+        })
+      );
     } catch (error) {
       console.error('ดึงข้อมูลแชทล้มเหลว:', error);
     } finally {

@@ -9,8 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../../lib/supabase';
 
 type ShopStatus = 'pending' | 'approved' | 'rejected';
 
@@ -59,8 +58,28 @@ export default function AdminApproveShopsScreen() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/shop-requests`);
-        setShops(res.ok ? await res.json() : MOCK_SHOPS);
+        const { data, error } = await supabase
+          .from('shops')
+          .select('id, shop_name, category, status, reason, created_at, users(username, first_name, last_name, email)')
+          .order('created_at', { ascending: false });
+
+        if (error || !data) throw error;
+
+        setShops(
+          data.map((row: any) => ({
+            id: String(row.id),
+            shop_name: row.shop_name,
+            owner_name:
+              [row.users?.first_name, row.users?.last_name].filter(Boolean).join(' ') ||
+              row.users?.username ||
+              'ไม่ทราบชื่อ',
+            owner_email: row.users?.email || '',
+            category: row.category || 'ไม่ระบุหมวดหมู่',
+            submitted_at: String(row.created_at).slice(0, 10),
+            status: row.status,
+            reason: row.reason || undefined,
+          }))
+        );
       } catch {
         setShops(MOCK_SHOPS);
       } finally {
@@ -78,11 +97,10 @@ export default function AdminApproveShopsScreen() {
   const applyDecision = async (shop: ShopRequest, decision: 'approved' | 'rejected', reason?: string) => {
     setLoadingId(shop.id);
     try {
-      await fetch(`${API_BASE_URL}/admin/shop-requests/${shop.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: decision, reason }),
-      });
+      await supabase
+        .from('shops')
+        .update({ status: decision, reason: decision === 'rejected' ? reason || null : null })
+        .eq('id', shop.id);
       setShops((prev) => prev.map((s) => (s.id === shop.id ? { ...s, status: decision, reason } : s)));
       Alert.alert('สำเร็จ', decision === 'approved' ? 'อนุมัติร้านค้าเรียบร้อยแล้ว' : 'ส่งการปฏิเสธแล้ว');
     } catch {

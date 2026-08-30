@@ -3,8 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../lib/supabase';
 
 function AddressField({
   label,
@@ -59,19 +58,22 @@ export default function EditAddressScreen() {
             return;
           }
 
-          const response = await fetch(`${API_BASE_URL}/users/${encodeURIComponent(storedName)}`);
-          const data = await response.json();
+          const { data: user, error } = await supabase
+            .from('users')
+            .select('id, house_number, village, soi, road, sub_district, district, province, postal_code')
+            .eq('username', storedName)
+            .maybeSingle();
 
-          if (data.success) {
-            setUserId(String(data.user.id));
-            setHouseNumber(data.user.house_number || '');
-            setVillage(data.user.village || '');
-            setSoi(data.user.soi || '');
-            setRoad(data.user.road || '');
-            setSubDistrict(data.user.sub_district || '');
-            setDistrict(data.user.district || '');
-            setProvince(data.user.province || '');
-            setPostalCode(data.user.postal_code || '');
+          if (user && !error) {
+            setUserId(String(user.id));
+            setHouseNumber(user.house_number || '');
+            setVillage(user.village || '');
+            setSoi(user.soi || '');
+            setRoad(user.road || '');
+            setSubDistrict(user.sub_district || '');
+            setDistrict(user.district || '');
+            setProvince(user.province || '');
+            setPostalCode(user.postal_code || '');
           }
         } catch (error) {
           console.error('ดึงข้อมูลที่อยู่ล้มเหลว:', error);
@@ -97,24 +99,22 @@ export default function EditAddressScreen() {
 
     setIsSaving(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { error } = await supabase
+        .from('users')
+        .update({
           house_number: houseNumber.trim(),
-          village: village.trim(),
-          soi: soi.trim(),
-          road: road.trim(),
+          village: village.trim() || null,
+          soi: soi.trim() || null,
+          road: road.trim() || null,
           sub_district: subDistrict.trim(),
           district: district.trim(),
           province: province.trim(),
-          postal_code: postalCode.trim(),
-        }),
-      });
+          postal_code: postalCode.trim() || null,
+        })
+        .eq('id', userId);
 
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || 'บันทึกที่อยู่ไม่สำเร็จ');
+      if (error) {
+        throw new Error(error.message);
       }
 
       Alert.alert('สำเร็จ', 'บันทึกที่อยู่จัดส่งเรียบร้อยแล้ว!', [

@@ -3,8 +3,8 @@ import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rout
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { formatDateTime } from '../../../lib/format';
+import { supabase } from '../../../lib/supabase';
 
 const TABS = [
   { id: 'all', title: 'ทั้งหมด' },
@@ -65,9 +65,17 @@ export default function OrderHistoryScreen() {
             setIsLoading(false);
             return;
           }
-          const res = await fetch(`${API_BASE_URL}/orders/mine/${userId}`);
-          const data = await res.json();
-          if (Array.isArray(data)) setOrders(data);
+          const { data, error } = await supabase
+            .from('orders')
+            .select('id, order_no, subtotal, discount_amount, promo_code, total_amount, status, created_at, order_items(*)')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false });
+
+          if (!error && Array.isArray(data)) {
+            setOrders(
+              data.map((o: any) => ({ ...o, created_at: formatDateTime(o.created_at), items: o.order_items || [] }))
+            );
+          }
         } catch (error) {
           console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
         } finally {

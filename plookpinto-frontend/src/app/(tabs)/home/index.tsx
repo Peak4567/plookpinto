@@ -15,6 +15,7 @@ import {
 import BottomNavigation from '../../../components/BottomNavigation';
 import Header from '../../../components/Header';
 import { useCart } from '../../../context/CartContext';
+import { supabase } from '../../../lib/supabase';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const BANNER_WIDTH = SCREEN_WIDTH;
@@ -114,17 +115,25 @@ export default function HomeScreen() {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const r = await fetch('http://10.0.2.2:8001/api/popular-products');
-        const d = await r.json();
-        if (r.ok) setPopularProducts(d);
+        const { data, error } = await supabase
+          .from('v_products_with_shop')
+          .select('id, name, price, image_url, sold, shop_name')
+          .eq('status', 'อนุมัติ')
+          .order('is_promoted', { ascending: false })
+          .order('sold', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(20);
+        if (!error && data) setPopularProducts(data as unknown as Product[]);
       } catch {}
       finally { setLoading(false); }
     };
     const fetchAds = async () => {
       try {
-        const r = await fetch('http://10.0.2.2:8001/api/home-banners?activeOnly=true');
-        const d = await r.json();
-        if (r.ok && Array.isArray(d) && d.length > 0) setAds(d);
+        const { data, error } = await supabase
+          .from('home_banners')
+          .select('id, image_url')
+          .eq('is_active', true);
+        if (!error && Array.isArray(data) && data.length > 0) setAds(data as Ad[]);
         else setAds(MOCK_ADS);
       } catch { setAds(MOCK_ADS); }
     };

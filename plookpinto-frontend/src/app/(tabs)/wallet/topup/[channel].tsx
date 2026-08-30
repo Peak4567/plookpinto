@@ -3,8 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../../lib/supabase';
 
 const CHANNEL_LABELS: Record<string, string> = {
   truemoney: 'TrueMoney Wallet',
@@ -47,18 +46,19 @@ export default function TopUpAmountScreen() {
         Alert.alert('ผิดพลาด', 'ไม่พบบัญชีผู้ใช้งาน กรุณาเข้าสู่ระบบใหม่');
         return;
       }
-      const res = await fetch(`${API_BASE_URL}/wallet/${userId}/topup`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: numAmount, channel }),
+      const { data: newBalance, error } = await supabase.rpc('adjust_wallet_balance', {
+        p_user_id: Number(userId),
+        p_amount: numAmount,
+        p_type: 'credit',
+        p_reason: `เติมเงินผ่าน ${channelLabel} (โหมดสาธิต)`,
+        p_created_by: 'user-topup',
       });
-      const data = await res.json();
-      if (data.success) {
-        Alert.alert('เติมเงินสำเร็จ', `ยอดคงเหลือล่าสุด ฿${Number(data.balance).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, [
+      if (!error) {
+        Alert.alert('เติมเงินสำเร็จ', `ยอดคงเหลือล่าสุด ฿${Number(newBalance).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, [
           { text: 'ตกลง', onPress: () => router.replace('/wallet') },
         ]);
       } else {
-        Alert.alert('ผิดพลาด', data.error || 'ไม่สามารถเติมเงินได้');
+        Alert.alert('ผิดพลาด', error.message || 'ไม่สามารถเติมเงินได้');
       }
     } catch {
       Alert.alert('ผิดพลาด', 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ');

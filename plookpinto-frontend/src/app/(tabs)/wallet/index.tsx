@@ -3,8 +3,8 @@ import { Link, useFocusEffect, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { formatDateTime } from '../../../lib/format';
+import { supabase } from '../../../lib/supabase';
 
 interface Transaction {
   id: number;
@@ -29,11 +29,20 @@ export default function WalletScreen() {
             setIsLoading(false);
             return;
           }
-          const response = await fetch(`${API_BASE_URL}/wallet/${userId}`);
-          const data = await response.json();
-          if (data.success) {
-            setBalance(data.balance);
-            setTransactions(data.transactions);
+          const [{ data: user }, { data: txs }] = await Promise.all([
+            supabase.from('users').select('wallet_balance').eq('id', userId).maybeSingle(),
+            supabase
+              .from('wallet_transactions')
+              .select('id, amount, type, reason, created_at')
+              .eq('user_id', userId)
+              .order('created_at', { ascending: false })
+              .limit(50),
+          ]);
+          if (user) {
+            setBalance(Number(user.wallet_balance));
+            setTransactions(
+              (txs || []).map((t) => ({ ...t, created_at: formatDateTime(t.created_at) }))
+            );
           }
         } catch (error) {
           console.error('ดึงข้อมูลกระเป๋าเงินล้มเหลว:', error);

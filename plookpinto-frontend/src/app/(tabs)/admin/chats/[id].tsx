@@ -2,8 +2,8 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { supabase } from '../../../../lib/supabase';
 
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
 const POLL_INTERVAL_MS = 4000;
 
 interface Message {
@@ -27,8 +27,18 @@ export default function AdminChatDetailScreen() {
 
   const fetchMessages = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/chats/${id}/messages`);
-      if (res.ok) setMessages(await res.json());
+      const { data, error } = await supabase
+        .from('messages')
+        .select('id, sender_type, message, created_at')
+        .eq('conversation_id', id)
+        .order('created_at', { ascending: true });
+      if (!error && Array.isArray(data)) setMessages(data as unknown as Message[]);
+      await supabase
+        .from('messages')
+        .update({ is_read: true })
+        .eq('conversation_id', id)
+        .eq('sender_type', 'user')
+        .eq('is_read', false);
     } catch (error) {
       console.error('ดึงข้อความล้มเหลว:', error);
     } finally {
@@ -51,16 +61,15 @@ export default function AdminChatDetailScreen() {
     setInputText('');
     setIsSending(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/chats/${id}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setMessages((prev) => [...prev, data.message]);
-        setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
-      }
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({ conversation_id: id, sender_type: 'admin', message: text })
+        .select('id, sender_type, message, created_at')
+        .single();
+      if (error) throw error;
+      await supabase.from('conversations').update({ updated_at: new Date().toISOString() }).eq('id', id);
+      setMessages((prev) => [...prev, data as unknown as Message]);
+      setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (error) {
       console.error('ส่งข้อความล้มเหลว:', error);
     } finally {

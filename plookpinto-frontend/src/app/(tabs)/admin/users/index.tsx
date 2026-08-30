@@ -1,7 +1,4 @@
 import { FontAwesome } from '@expo/vector-icons';
-import Constants from 'expo-constants';
-import * as Device from 'expo-device';
-import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
@@ -10,29 +7,13 @@ import {
   Alert,
   Image,
   Modal,
-  Platform,
   ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-
-const getApiBaseUrl = () => {
-  // Android emulators can't hairpin back to the host machine's real LAN IP,
-  // so they must always go through the special 10.0.2.2 host-loopback alias.
-  if (Platform.OS === 'android' && !Device.isDevice) {
-    return 'http://10.0.2.2:8001/api';
-  }
-  const hostUri = Constants.expoConfig?.hostUri ?? Constants.expoGoConfig?.hostUri;
-  if (hostUri) {
-    const host = hostUri.split(':')[0];
-    return `http://${host}:8001/api`;
-  }
-  return Platform.OS === 'android' ? 'http://10.0.2.2:8001/api' : 'http://localhost:8001/api';
-};
-
-const API_BASE_URL = getApiBaseUrl();
+import { supabase, uploadLocalFile } from '../../../../lib/supabase';
 
 type Role = 'buyer' | 'seller' | 'admin';
 type Status = 'active' | 'suspended' | 'banned';
@@ -103,8 +84,28 @@ export default function AdminUsersScreen() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/users`);
-        setUsers(res.ok ? await res.json() : MOCK_USERS);
+        const { data, error } = await supabase
+          .from('users')
+          .select('id, username, level, first_name, last_name, email, phone, address, avatar_url, created_at')
+          .order('created_at', { ascending: false });
+
+        if (error || !data) throw error;
+
+        setUsers(
+          data.map((row) => ({
+            id: String(row.id),
+            name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username,
+            first_name: row.first_name || '',
+            last_name: row.last_name || '',
+            email: row.email || '',
+            phone: row.phone || '',
+            address: row.address || '',
+            avatar_url: row.avatar_url || '',
+            role: row.level === 'admin' ? 'admin' : 'buyer',
+            status: 'active',
+            created_at: String(row.created_at).slice(0, 10),
+          }))
+        );
       } catch {
         setUsers(MOCK_USERS);
       } finally {
@@ -157,10 +158,9 @@ export default function AdminUsersScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const res = await fetch(`${API_BASE_URL}/admin/users/${user.id}`, { method: 'DELETE' });
-            if (!res.ok) {
-              const err = await res.json().catch(() => ({}));
-              throw new Error(err.error || 'ลบผู้ใช้งานไม่สำเร็จ');
+            const { error } = await supabase.from('users').delete().eq('id', user.id);
+            if (error) {
+              throw new Error('ลบผู้ใช้งานไม่สำเร็จ');
             }
             setUsers((prev) => prev.filter((u) => u.id !== user.id));
           } catch (error) {
@@ -200,18 +200,19 @@ export default function AdminUsersScreen() {
 
     setIsSavingWallet(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/wallet/${walletTarget.id}/adjust`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount, type: walletType, reason: walletReason.trim() }),
+      const { data: newBalance, error } = await supabase.rpc('adjust_wallet_balance', {
+        p_user_id: Number(walletTarget.id),
+        p_amount: amount,
+        p_type: walletType,
+        p_reason: walletReason.trim() || (walletType === 'credit' ? 'แอดมินเติมเงิน' : 'แอดมินหักเงิน'),
+        p_created_by: 'admin',
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'ปรับยอดเงินไม่สำเร็จ');
+      if (error) {
+        throw new Error(error.message);
       }
 
       setWalletModalVisible(false);
-      Alert.alert('สำเร็จ', `${walletType === 'credit' ? 'เติมเงิน' : 'หักเงิน'}เรียบร้อยแล้ว ยอดคงเหลือ ฿${Number(data.balance).toLocaleString()}`);
+      Alert.alert('สำเร็จ', `${walletType === 'credit' ? 'เติมเงิน' : 'หักเงิน'}เรียบร้อยแล้ว ยอดคงเหลือ ฿${Number(newBalance).toLocaleString()}`);
     } catch (error) {
       Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถปรับยอดเงินได้');
     } finally {
@@ -254,33 +255,23 @@ export default function AdminUsersScreen() {
       let avatarUrl = editTarget.avatar_url;
 
       if (pickedAvatarUri) {
-        const uploadResult = await uploadAsync(
-          `${API_BASE_URL}/admin/users/${editTarget.id}/avatar`,
-          pickedAvatarUri,
-          { fieldName: 'image', httpMethod: 'POST', uploadType: FileSystemUploadType.MULTIPART }
-        );
-        if (uploadResult.status === 200 || uploadResult.status === 201) {
-          avatarUrl = JSON.parse(uploadResult.body).avatar_url;
-        } else {
-          throw new Error('อัปโหลดรูปโปรไฟล์ล้มเหลว');
-        }
+        avatarUrl = await uploadLocalFile(pickedAvatarUri, 'avatars', 'image/jpeg');
       }
 
-      const res = await fetch(`${API_BASE_URL}/admin/users/${editTarget.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { error } = await supabase
+        .from('users')
+        .update({
           first_name: formFirstName.trim(),
           last_name: formLastName.trim(),
-          email: formEmail.trim(),
-          phone: formPhone.trim(),
-          address: formAddress.trim(),
-        }),
-      });
+          email: formEmail.trim() || null,
+          phone: formPhone.trim() || null,
+          address: formAddress.trim() || null,
+          avatar_url: avatarUrl || null,
+        })
+        .eq('id', editTarget.id);
 
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'บันทึกข้อมูลไม่สำเร็จ');
+      if (error) {
+        throw new Error(error.code === '23505' ? 'อีเมลนี้ถูกใช้งานโดยผู้ใช้อื่นแล้ว' : 'บันทึกข้อมูลไม่สำเร็จ');
       }
 
       const newName = [formFirstName.trim(), formLastName.trim()].filter(Boolean).join(' ');

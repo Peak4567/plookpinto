@@ -2,8 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../../lib/supabase';
 
 interface Product {
   id: string;
@@ -35,8 +34,11 @@ export default function AdminProductsScreen() {
 
   const fetchProducts = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/products`);
-      setProducts(res.ok ? await res.json() : []);
+      const { data, error } = await supabase
+        .from('products')
+        .select('id, name, price, stock, status, image_url, sold, added_by, is_promoted, created_at')
+        .order('created_at', { ascending: false });
+      setProducts(!error && data ? (data as unknown as Product[]) : []);
     } catch {
       setProducts([]);
     } finally {
@@ -53,11 +55,8 @@ export default function AdminProductsScreen() {
   const setStatus = async (product: Product, status: string) => {
     setBusyId(product.id);
     try {
-      await fetch(`${API_BASE_URL}/admin/products/${product.id}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status }),
-      });
+      const { error } = await supabase.from('products').update({ status }).eq('id', product.id);
+      if (error) throw error;
       setProducts((prev) => prev.map((p) => (p.id === product.id ? { ...p, status: status as Product['status'] } : p)));
     } catch {
       Alert.alert('ผิดพลาด', 'ไม่สามารถอัปเดตสถานะได้');
@@ -69,7 +68,8 @@ export default function AdminProductsScreen() {
   const togglePromoted = async (product: Product) => {
     setBusyId(product.id);
     try {
-      await fetch(`${API_BASE_URL}/admin/products/${product.id}/promote`, { method: 'PATCH' });
+      const { error } = await supabase.from('products').update({ is_promoted: !product.is_promoted }).eq('id', product.id);
+      if (error) throw error;
       setProducts((prev) => prev.map((p) => (p.id === product.id ? { ...p, is_promoted: !p.is_promoted } : p)));
     } catch {
       Alert.alert('ผิดพลาด', 'ไม่สามารถอัปเดตสินค้าโปรโมชั่นได้');

@@ -11,8 +11,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { formatDateTime } from '../../../../lib/format';
+import { supabase } from '../../../../lib/supabase';
 
 type TicketStatus = 'open' | 'in_progress' | 'resolved';
 type TicketType = 'payment' | 'shipping' | 'product' | 'shop' | 'account' | 'other';
@@ -48,14 +48,6 @@ const STATUS_MAP: Record<TicketStatus, { label: string; color: string; bg: strin
   resolved:    { label: 'แก้ไขแล้ว',        color: '#059669', bg: '#ecfdf5', icon: 'check-circle' },
 };
 
-const MOCK_TICKETS: Ticket[] = [
-  { id: '1', ticket_no: 'TK-0001', type: 'payment', subject: 'โอนเงินแล้วแต่ระบบไม่รับ', message: 'ฉันโอนเงินผ่าน PromptPay เมื่อวาน แต่ระบบยังแสดงว่ายังไม่ชำระ', reporter_name: 'สมใจ รักดี', reporter_email: 'somjai@email.com', status: 'open', created_at: '25 มิ.ย. 14:30' },
-  { id: '2', ticket_no: 'TK-0002', type: 'shipping', subject: 'สินค้าไม่มาถึงนานเกิน 10 วัน', message: 'สั่งสินค้าไปนานมากแล้วแต่ยังไม่ได้รับ ร้านค้าก็ไม่ตอบ', reporter_name: 'วิชัย สุขสบาย', reporter_email: 'wichai@email.com', status: 'in_progress', created_at: '24 มิ.ย. 09:15', admin_note: 'ติดต่อร้านค้าเรียบร้อย กำลังติดตามพัสดุ' },
-  { id: '3', ticket_no: 'TK-0003', type: 'product', subject: 'สินค้าผิดรุ่น ไม่ตรงตามที่สั่ง', message: 'ได้รับสินค้าสีแดง แต่ฉันสั่งสีน้ำเงิน อยากขอเปลี่ยนหรือคืนเงิน', reporter_name: 'นงนุช เก่งมาก', reporter_email: 'nongnuch@email.com', status: 'open', created_at: '23 มิ.ย. 16:45' },
-  { id: '4', ticket_no: 'TK-0004', type: 'shop', subject: 'ร้านค้าส่งสินค้าปลอม', message: 'สินค้าที่ได้รับไม่ใช่ของแท้ตามที่โฆษณา มีหลักฐานภาพถ่าย', reporter_name: 'อรทัย มีปัญหา', reporter_email: 'orathai@email.com', status: 'open', created_at: '22 มิ.ย. 11:20' },
-  { id: '5', ticket_no: 'TK-0005', type: 'account', subject: 'ลืมรหัสผ่านเข้าไม่ได้', message: 'ลองรีเซ็ตผ่านอีเมลแล้วแต่ไม่ได้รับอีเมล', reporter_name: 'ประเสริฐ ดีใจ', reporter_email: 'prasert@email.com', status: 'resolved', created_at: '20 มิ.ย. 08:00', admin_note: 'ส่ง reset link ใหม่ให้แล้ว ปัญหาแก้ไขได้แล้ว' },
-];
-
 type TabKey = 'all' | TicketStatus;
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'all', label: 'ทั้งหมด' },
@@ -77,10 +69,34 @@ export default function AdminTicketsScreen() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/admin/tickets`);
-        setTickets(res.ok ? await res.json() : MOCK_TICKETS);
+        const { data, error } = await supabase
+          .from('tickets')
+          .select('id, ticket_no, type, subject, message, status, admin_note, created_at, users(username, first_name, last_name, email)')
+          .order('created_at', { ascending: false });
+        if (error || !Array.isArray(data)) {
+          setTickets([]);
+          return;
+        }
+        setTickets(
+          data.map((t: any) => {
+            const reporterName =
+              [t.users?.first_name, t.users?.last_name].filter(Boolean).join(' ').trim() || t.users?.username || '-';
+            return {
+              id: t.id,
+              ticket_no: t.ticket_no,
+              type: t.type,
+              subject: t.subject,
+              message: t.message,
+              reporter_name: reporterName,
+              reporter_email: t.users?.email || '-',
+              status: t.status,
+              created_at: formatDateTime(t.created_at),
+              admin_note: t.admin_note || undefined,
+            };
+          })
+        );
       } catch {
-        setTickets(MOCK_TICKETS);
+        setTickets([]);
       } finally {
         setIsFetching(false);
       }
@@ -100,11 +116,11 @@ export default function AdminTicketsScreen() {
     if (!selectedTicket) return;
     setIsLoading(true);
     try {
-      await fetch(`${API_BASE_URL}/admin/tickets/${selectedTicket.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus, admin_note: adminNote }),
-      });
+      const { error } = await supabase
+        .from('tickets')
+        .update({ status: newStatus, admin_note: adminNote })
+        .eq('id', selectedTicket.id);
+      if (error) throw error;
       setTickets((prev) =>
         prev.map((t) => (t.id === selectedTicket.id ? { ...t, status: newStatus, admin_note: adminNote } : t))
       );

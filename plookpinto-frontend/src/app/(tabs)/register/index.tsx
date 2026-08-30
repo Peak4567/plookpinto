@@ -2,6 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { supabase } from '../../../lib/supabase';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -28,37 +29,17 @@ export default function RegisterScreen() {
 
     try {
       setLoading(true);
-      
-      const response = await fetch('http://10.0.2.2:8001/api/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username: username.trim(),
-          password: password,
-        }),
+
+      const { error } = await supabase.rpc('register_user', {
+        p_username: username.trim(),
+        p_password: password,
       });
 
-      // 🌟 อ่านข้อมูลแบบ Safe parsing เพื่อป้องกันปัญหา Unexpected end of input
-      const responseText = await response.text();
-      let data: any = {};
-      
-      if (responseText) {
-        try {
-          data = JSON.parse(responseText);
-        } catch (e) {
-          throw new Error('เซิร์ฟเวอร์ตอบกลับด้วยข้อมูลที่ไม่ได้อยู่ในรูปแบบ JSON');
-        }
+      if (error) {
+        throw new Error(error.message);
       }
 
-      // 🌟 ตรวจสอบความถูกต้องของ HTTP Status Code ก่อนนำข้อมูลไปเล่นต่อ
-      if (!response.ok) {
-        throw new Error(data.error || `เกิดข้อผิดพลาดรหัส ${response.status}`);
-      }
-
-      // บันทึกลง PostgreSQL ในคอมพีคเรียบร้อย
-      Alert.alert('สำเร็จ', data.message || 'ลงทะเบียนเข้าฐานข้อมูลในคอมเรียบร้อยแล้วครับ!', [
+      Alert.alert('สำเร็จ', 'สมัครสมาชิกสำเร็จ!', [
         { text: 'ตกลง', onPress: () => router.push('/account') }
       ]);
       
