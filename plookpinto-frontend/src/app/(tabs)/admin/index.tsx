@@ -1,17 +1,67 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { supabase } from '../../../lib/supabase';
+
+interface Stat {
+  id: number;
+  title: string;
+  value: string;
+  icon: string;
+  color: string;
+}
 
 export default function AdminDashboardScreen() {
   const router = useRouter();
+  const [stats, setStats] = useState<Stat[]>([
+    { id: 1, title: 'ผู้ใช้งานทั้งหมด', value: '-', icon: 'users', color: '#3b82f6' },
+    { id: 2, title: 'ร้านค้าที่รออนุมัติ', value: '-', icon: 'building', color: '#f59e0b' },
+    { id: 3, title: 'คำสั่งซื้อทั้งหมด', value: '-', icon: 'shopping-cart', color: '#10b981' },
+    { id: 4, title: 'รายงานปัญหาที่เปิดอยู่', value: '-', icon: 'bell', color: '#ef4444' },
+  ]);
 
-  const stats = [
-    { id: 1, title: 'ผู้ใช้งานทั้งหมด', value: '1,284', icon: 'users', color: '#3b82f6' },
-    { id: 2, title: 'ร้านค้าที่รออนุมัติ', value: '12', icon: 'building', color: '#f59e0b' },
-    { id: 3, title: 'ยอดขายรวม (เดือนนี้)', value: '฿45K', icon: 'line-chart', color: '#10b981' },
-    { id: 4, title: 'แจ้งเตือนระบบ', value: '3', icon: 'bell', color: '#ef4444' },
-  ];
+  useEffect(() => {
+    (async () => {
+      const [usersRes, shopsRes, ordersRes, ticketsRes] = await Promise.all([
+        supabase.from('users').select('id', { count: 'exact', head: true }),
+        supabase.from('shops').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('orders').select('id', { count: 'exact', head: true }),
+        supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+      ]);
+
+      setStats([
+        {
+          id: 1,
+          title: 'ผู้ใช้งานทั้งหมด',
+          value: usersRes.error ? '-' : String(usersRes.count ?? 0),
+          icon: 'users',
+          color: '#3b82f6',
+        },
+        {
+          id: 2,
+          title: 'ร้านค้าที่รออนุมัติ',
+          value: shopsRes.error ? '-' : String(shopsRes.count ?? 0),
+          icon: 'building',
+          color: '#f59e0b',
+        },
+        {
+          id: 3,
+          title: 'คำสั่งซื้อทั้งหมด',
+          value: ordersRes.error ? '-' : String(ordersRes.count ?? 0),
+          icon: 'shopping-cart',
+          color: '#10b981',
+        },
+        {
+          id: 4,
+          title: 'รายงานปัญหาที่เปิดอยู่',
+          value: ticketsRes.error ? '-' : String(ticketsRes.count ?? 0),
+          icon: 'bell',
+          color: '#ef4444',
+        },
+      ]);
+    })();
+  }, []);
 
   const adminMenus = [
     { id: 1, title: 'จัดการรายชื่อผู้ใช้งาน', description: 'แบน, ระงับ, เปลี่ยนสิทธิ์, เติม/หักเงินผู้ใช้', icon: 'id-card-o', route: '/admin/users' },
@@ -41,7 +91,7 @@ export default function AdminDashboardScreen() {
         <View className="w-14" />
       </View>
 
-      <ScrollView 
+      <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
@@ -70,7 +120,7 @@ export default function AdminDashboardScreen() {
 
         <View className="px-4">
           {adminMenus.map((menu) => (
-            <TouchableOpacity 
+            <TouchableOpacity
               key={menu.id}
               // 💡 สั่งให้กดแล้ว router.push ไปที่หน้าตาม route ทันที
               onPress={() => {

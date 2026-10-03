@@ -1,8 +1,8 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { getSession } from '../../../../lib/session';
 import { supabase } from '../../../../lib/supabase';
 
 interface Follower {
@@ -23,24 +23,40 @@ export default function ShopFollowersScreen() {
     useCallback(() => {
       const fetchAll = async () => {
         try {
-          const userId = await SecureStore.getItemAsync('userId');
-          if (!userId) {
+          const session = await getSession();
+          if (!session) {
             setIsLoading(false);
+            router.replace('/login');
             return;
           }
-          const { data: shop } = await supabase.from('shops').select('id').eq('user_id', userId).maybeSingle();
-          if (!shop) {
+          const { data: shop, error: shopError } = await supabase
+            .from('shops')
+            .select('id, status')
+            .eq('user_id', Number(session.userId))
+            .maybeSingle();
+
+          if (shopError) {
             setIsLoading(false);
+            Alert.alert('ผิดพลาด', 'ไม่สามารถตรวจสอบสถานะร้านค้าได้');
+            router.back();
+            return;
+          }
+          if (!shop || shop.status !== 'approved') {
+            setIsLoading(false);
+            Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
+            router.replace('/account/open-shop');
             return;
           }
           setShopId(shop.id);
-          const { data: rows } = await supabase
+          const { data: rows, error: rowsError } = await supabase
             .from('shop_followers')
             .select('id, user_id, created_at, users(username, first_name, last_name, avatar_url)')
             .eq('shop_id', shop.id)
             .order('created_at', { ascending: false });
 
-          if (Array.isArray(rows)) {
+          if (rowsError) {
+            Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลผู้ติดตามได้');
+          } else if (Array.isArray(rows)) {
             setFollowers(
               rows.map((r: any) => ({
                 id: r.id,
@@ -56,13 +72,14 @@ export default function ShopFollowersScreen() {
           }
         } catch (error) {
           console.error('ดึงข้อมูลผู้ติดตามล้มเหลว:', error);
+          Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลได้');
         } finally {
           setIsLoading(false);
         }
       };
       setIsLoading(true);
       fetchAll();
-    }, [])
+    }, [router])
   );
 
   const handleRemove = (follower: Follower) => {
@@ -74,12 +91,13 @@ export default function ShopFollowersScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const { error } = await supabase
+            const { data, error } = await supabase
               .from('shop_followers')
               .delete()
               .eq('shop_id', shopId)
-              .eq('user_id', follower.user_id);
-            if (error) throw new Error('นำผู้ติดตามออกไม่สำเร็จ');
+              .eq('user_id', follower.user_id)
+              .select('id');
+            if (error || !data || data.length === 0) throw new Error('นำผู้ติดตามออกไม่สำเร็จ');
             setFollowers((prev) => prev.filter((f) => f.id !== follower.id));
           } catch (error) {
             Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถนำผู้ติดตามออกได้');

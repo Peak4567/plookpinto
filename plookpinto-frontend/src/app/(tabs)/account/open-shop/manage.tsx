@@ -1,14 +1,15 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { getSession } from '../../../../lib/session';
 import { supabase } from '../../../../lib/supabase';
 
 interface Shop {
   shop_name: string;
   category: string | null;
   description: string | null;
+  status: string;
 }
 
 interface Product {
@@ -25,6 +26,7 @@ interface Product {
 const STATUS_STYLE: Record<string, { bg: string; text: string }> = {
   'อนุมัติ': { bg: 'bg-green-100', text: 'text-[#5b8c4d]' },
   'รออนุมัติ': { bg: 'bg-amber-100', text: 'text-amber-600' },
+  'ปฏิเสธ': { bg: 'bg-red-100', text: 'text-red-600' },
 };
 
 const QUICK_LINKS: { title: string; icon: any; href: string }[] = [
@@ -49,37 +51,63 @@ export default function ManageShopScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      let isActive = true;
+
       const fetchAll = async () => {
+        setIsLoading(true);
         try {
-          const storedName = await SecureStore.getItemAsync('username');
-          const storedId = await SecureStore.getItemAsync('userId');
-          if (!storedName || !storedId) {
-            setIsLoading(false);
+          const session = await getSession();
+          if (!session) {
+            if (isActive) {
+              setIsLoading(false);
+              router.replace('/login');
+            }
             return;
           }
-          setUsername(storedName);
+          if (!isActive) return;
+          setUsername(session.username);
 
           const [shopRes, productsRes] = await Promise.all([
-            supabase.from('shops').select('shop_name, category, description').eq('user_id', storedId).maybeSingle(),
+            supabase
+              .from('shops')
+              .select('shop_name, category, description, status')
+              .eq('user_id', Number(session.userId))
+              .maybeSingle(),
             supabase
               .from('products')
               .select('id, name, price, sale_price, stock, status, image_url, sold, created_at')
-              .eq('added_by', storedName)
+              .eq('added_by', session.username)
               .order('created_at', { ascending: false }),
           ]);
 
-          if (shopRes.data) setShop(shopRes.data);
-          if (Array.isArray(productsRes.data)) setProducts(productsRes.data as unknown as Product[]);
+          if (!isActive) return;
+
+          if (shopRes.error || !shopRes.data || shopRes.data.status !== 'approved') {
+            setIsLoading(false);
+            Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
+            router.replace('/account/open-shop');
+            return;
+          }
+          setShop(shopRes.data);
+
+          if (productsRes.error) {
+            Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลสินค้าได้');
+          } else if (Array.isArray(productsRes.data)) {
+            setProducts(productsRes.data as unknown as Product[]);
+          }
         } catch (error) {
           console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
+          if (isActive) Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลร้านค้าได้');
         } finally {
-          setIsLoading(false);
+          if (isActive) setIsLoading(false);
         }
       };
 
-      setIsLoading(true);
       fetchAll();
-    }, [])
+      return () => {
+        isActive = false;
+      };
+    }, [router])
   );
 
   const handleDelete = (product: Product) => {
@@ -90,8 +118,13 @@ export default function ManageShopScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const { error } = await supabase.from('products').delete().eq('id', product.id);
-            if (error) throw new Error('ลบสินค้าไม่สำเร็จ');
+            const { data, error } = await supabase
+              .from('products')
+              .delete()
+              .eq('id', product.id)
+              .eq('added_by', username)
+              .select('id');
+            if (error || !data || data.length === 0) throw new Error('ลบสินค้าไม่สำเร็จ');
             setProducts((prev) => prev.filter((p) => p.id !== product.id));
           } catch (error) {
             Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถลบสินค้าได้');

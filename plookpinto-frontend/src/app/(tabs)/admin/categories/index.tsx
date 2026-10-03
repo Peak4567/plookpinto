@@ -68,7 +68,10 @@ export default function AdminCategoriesScreen() {
         const newCat: Category = { id: String(Date.now()), name: formName, icon: formIcon, product_count: 0, is_active: true };
         setCategories((prev) => [...prev, newCat]);
       }
-      Alert.alert('สำเร็จ', editTarget ? 'อัปเดตหมวดหมู่เรียบร้อย' : 'เพิ่มหมวดหมู่ใหม่เรียบร้อย');
+      Alert.alert(
+        'บันทึกเฉพาะหน้าจอนี้',
+        (editTarget ? 'อัปเดตหมวดหมู่' : 'เพิ่มหมวดหมู่ใหม่') + ' เรียบร้อย แต่ยังไม่ถูกบันทึกลงฐานข้อมูล (ข้อมูลตัวอย่าง)'
+      );
       setModalVisible(false);
     } finally {
       setIsLoading(false);
@@ -120,6 +123,13 @@ export default function AdminCategoriesScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       >
+        <View className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-4 flex-row items-center">
+          <FontAwesome name="exclamation-triangle" size={14} color="#d97706" />
+          <Text className="font-ibm-bold text-xs text-amber-700 ml-2 flex-1">
+            ข้อมูลตัวอย่าง — ยังไม่เชื่อมฐานข้อมูล
+          </Text>
+        </View>
+
         {/* Summary cards */}
         <View className="flex-row mb-5" style={{ gap: 10 }}>
           {[

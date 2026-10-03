@@ -1,8 +1,8 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { saveSession } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
 
 export default function LoginScreen() {
@@ -30,24 +30,19 @@ export default function LoginScreen() {
         throw new Error(error.message);
       }
 
-      // บันทึกค่าสถานะล็อกอินลง SecureStore ของเครื่องจำลอง
-      await SecureStore.setItemAsync('userToken', 'isLoggedIn_True');
-      await SecureStore.setItemAsync('username', user.username);
-      await SecureStore.setItemAsync('userId', String(user.id));
+      if (!user?.id) {
+        Alert.alert('ล้มเหลว', 'ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง');
+        return;
+      }
 
-      Alert.alert('สำเร็จ', 'เข้าสู่ระบบเรียบร้อยแล้วครับ!', [
-        { 
-          text: 'ตกลง', 
-          onPress: () => {
-            router.replace('/account'); 
-          } 
-        }
-      ]);
+      await saveSession({ id: user.id, username: user.username, level: user.level ?? null });
 
       setPassword('');
+      router.replace('/account');
+      Alert.alert('สำเร็จ', 'เข้าสู่ระบบเรียบร้อยแล้วครับ!');
 
     } catch (error: any) {
-      Alert.alert('ล้มเหลว', error.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์หลังบ้านได้');
+      Alert.alert('ล้มเหลว', error.message || 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง');
     } finally {
       setLoading(false);
     }
@@ -56,18 +51,22 @@ export default function LoginScreen() {
   return (
     <View className="flex-1 bg-[#f8f9fa]">
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับหน้าเดิม</Text>
-          </TouchableOpacity>
-        </Link>
-        
+        <TouchableOpacity
+          className="flex-row items-center"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/account'))}
+        >
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับหน้าเดิม</Text>
+        </TouchableOpacity>
+
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
           <Text className="text-xl font-ibm-bold text-[#5b8c4d]">plook pinto</Text>
         </View>
 
-        <TouchableOpacity className="p-1">
+        <TouchableOpacity
+          className="p-1"
+          onPress={() => Alert.alert('แจ้งเตือน', 'ยังไม่รองรับ เร็ว ๆ นี้')}
+        >
           <FontAwesome name="bell" size={22} color="#5b8c4d" />
         </TouchableOpacity>
       </View>
@@ -150,12 +149,18 @@ export default function LoginScreen() {
             <View className="flex-1 h-[1px] bg-slate-200" />
           </View>
 
-          <TouchableOpacity className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center mb-3 active:bg-slate-50">
+          <TouchableOpacity
+            className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center mb-3 active:bg-slate-50"
+            onPress={() => Alert.alert('แจ้งเตือน', 'ยังไม่รองรับ เร็ว ๆ นี้')}
+          >
             <FontAwesome name="google" size={18} color="#ea4335" />
             <Text className="text-xs font-ibm-bold text-slate-700 ml-2">เข้าสู่ระบบด้วย Google</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity className="w-full border border-slate-300 rounded-xl py-2.5 flex-1 flex-row items-center justify-center active:bg-slate-50">
+          <TouchableOpacity
+            className="w-full border border-slate-300 rounded-xl py-2.5 flex-1 flex-row items-center justify-center active:bg-slate-50"
+            onPress={() => Alert.alert('แจ้งเตือน', 'ยังไม่รองรับ เร็ว ๆ นี้')}
+          >
             <FontAwesome name="facebook-official" size={18} color="#1877f2" />
             <Text className="text-xs font-ibm-bold text-slate-700 ml-2">เข้าสู่ระบบด้วย Facebook</Text>
           </TouchableOpacity>

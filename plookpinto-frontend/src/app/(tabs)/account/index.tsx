@@ -1,9 +1,9 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
+import { clearSession, getSession, setSessionLevel } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
 
 export default function AccountScreen() {
@@ -12,59 +12,68 @@ export default function AccountScreen() {
   const [displayName, setDisplayName] = useState('-');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [userLevel, setUserLevel] = useState('user');
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const retry = () => setReloadKey((k) => k + 1);
 
   useFocusEffect(
     useCallback(() => {
+      let active = true;
+
       const fetchUserDataFromDB = async () => {
-        try {
-          const token = await SecureStore.getItemAsync('userToken');
-          const storedName = await SecureStore.getItemAsync('username'); // ใช้ username หรือ ID อ้างอิง
+        setLoadError(false);
 
-          if (token === 'isLoggedIn_True' && storedName) {
+        const session = await getSession();
 
-            const { data: user, error } = await supabase
-              .from('users')
-              .select('id, username, level, first_name, last_name, email, phone, address, avatar_url, house_number, village, soi, road, sub_district, district, province, postal_code')
-              .eq('username', storedName)
-              .maybeSingle();
-
-            if (user && !error) {
-              setIsLoggedIn(true);
-              setCurrentUsername(user.username);
-              setUserLevel(user.level);
-              const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
-              setDisplayName(fullName || user.username);
-              setAvatarUrl(user.avatar_url || '');
-
-              await SecureStore.setItemAsync('userLevel', user.level);
-            } else {
-              setIsLoggedIn(false);
-              setCurrentUsername('-');
-              setDisplayName('-');
-              setUserLevel('user');
-            }
-
-          } else {
-            setIsLoggedIn(false);
-            setCurrentUsername('-');
-            setDisplayName('-');
-            setUserLevel('user');
-          }
-        } catch (error) {
-          console.error('Network Error หรือหลังบ้านยังไม่เปิด:', error);
-          const backupName = await SecureStore.getItemAsync('username');
-          const backupLevel = await SecureStore.getItemAsync('userLevel');
-          if (backupName) {
-             setIsLoggedIn(true);
-             setCurrentUsername(backupName);
-             setDisplayName(backupName);
-             setUserLevel(backupLevel || 'user');
-          }
+        if (!session) {
+          if (!active) return;
+          setIsLoggedIn(false);
+          setCurrentUsername('-');
+          setDisplayName('-');
+          setUserLevel('user');
+          return;
         }
+
+        const { data: user, error } = await supabase
+          .from('users')
+          .select('id, username, level, first_name, last_name, avatar_url')
+          .eq('id', Number(session.userId))
+          .maybeSingle();
+
+        if (!active) return;
+
+        if (error) {
+          // เกิดปัญหาเชื่อมต่อ/เซิร์ฟเวอร์ - แสดงสถานะผิดพลาดและคงข้อมูลเดิมไว้ ไม่ถือว่าออกจากระบบ
+          setLoadError(true);
+          return;
+        }
+
+        if (!user) {
+          // บัญชีถูกลบจริง ๆ จากระบบ ให้เคลียร์เซสชัน
+          await clearSession();
+          setIsLoggedIn(false);
+          setCurrentUsername('-');
+          setDisplayName('-');
+          setUserLevel('user');
+          return;
+        }
+
+        setIsLoggedIn(true);
+        setCurrentUsername(user.username);
+        setUserLevel(user.level);
+        const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
+        setDisplayName(fullName || user.username);
+        setAvatarUrl(user.avatar_url || '');
+
+        await setSessionLevel(user.level);
       };
 
       fetchUserDataFromDB();
-    }, [])
+
+      return () => {
+        active = false;
+      };
+    }, [reloadKey])
   );
 
   const menuItems: { id: number; title: string; icon: any; href: string }[] = [
@@ -76,11 +85,10 @@ export default function AccountScreen() {
 
   const purchaseItems: { id: number; title: string; icon: any; status?: string }[] = [
     { id: 1, title: 'ประวัติการซื้อ', icon: 'file-text-o' },
-    { id: 2, title: 'ที่ต้องชำระ', icon: 'hourglass-half', status: 'pending' },
-    { id: 3, title: 'ที่ต้องจัดส่ง', icon: 'archive', status: 'toShip' },
-    { id: 4, title: 'ที่ต้องได้รับ', icon: 'truck', status: 'toReceive' },
-    { id: 5, title: 'ให้คะแนน', icon: 'star-o', status: 'toRate' },
-    { id: 6, title: 'อื่นๆ', icon: 'ellipsis-h', status: 'other' },
+    { id: 2, title: 'ที่ต้องจัดส่ง', icon: 'archive', status: 'toShip' },
+    { id: 3, title: 'ที่ต้องได้รับ', icon: 'truck', status: 'toReceive' },
+    { id: 4, title: 'ให้คะแนน', icon: 'star-o', status: 'toRate' },
+    { id: 5, title: 'อื่นๆ', icon: 'ellipsis-h', status: 'other' },
   ];
 
   return (
@@ -112,6 +120,20 @@ export default function AccountScreen() {
         contentContainerStyle={{ paddingBottom: 20 }}
         showsVerticalScrollIndicator={false}
       >
+
+        {loadError && (
+          <View className="mx-4 mt-4 bg-red-50 border border-red-200 rounded-xl p-3.5 flex-row items-center justify-between">
+            <View className="flex-1 flex-row items-center mr-2">
+              <FontAwesome name="exclamation-circle" size={16} color="#dc2626" />
+              <Text className="text-xs font-ibm-bold text-red-600 ml-2 flex-1">
+                โหลดข้อมูลบัญชีไม่สำเร็จ กรุณาลองใหม่
+              </Text>
+            </View>
+            <TouchableOpacity onPress={retry} className="bg-red-100 rounded-lg px-3 py-1.5">
+              <Text className="text-xs font-ibm-bold text-red-600">ลองใหม่</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {!isLoggedIn ? (
           <View className="flex-row mx-4 mt-4 justify-between">

@@ -1,7 +1,7 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,10 +13,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { getSession } from '../../../../lib/session';
+import { MAX_IMAGE_BYTES, supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { parseMoney } from '../../../../lib/validate';
 
 type Role = 'buyer' | 'seller' | 'admin';
-type Status = 'active' | 'suspended' | 'banned';
 
 interface User {
   id: string;
@@ -27,33 +28,21 @@ interface User {
   phone: string;
   address: string;
   avatar_url: string;
+  level: string | null;
   role: Role;
-  status: Status;
   created_at: string;
 }
 
 const ROLE_LABELS: Record<Role, string> = { buyer: 'ผู้ซื้อ', seller: 'ผู้ขาย', admin: 'แอดมิน' };
 const ROLE_COLORS: Record<Role, string> = { buyer: '#3b82f6', seller: '#8b5cf6', admin: '#f59e0b' };
-const STATUS_LABELS: Record<Status, string> = { active: 'ปกติ', suspended: 'ระงับ', banned: 'แบน' };
-const STATUS_COLORS: Record<Status, string> = { active: '#10b981', suspended: '#f59e0b', banned: '#ef4444' };
 
-const MOCK_USERS: User[] = [
-  { id: '1', name: 'สมชาย ใจดี', first_name: 'สมชาย', last_name: 'ใจดี', email: 'somchai@email.com', phone: '', address: '', avatar_url: '', role: 'buyer', status: 'active', created_at: '2024-01-15' },
-  { id: '2', name: 'นงนุช มีสุข', first_name: 'นงนุช', last_name: 'มีสุข', email: 'nongnuch@email.com', phone: '', address: '', avatar_url: '', role: 'seller', status: 'active', created_at: '2024-02-10' },
-  { id: '3', name: 'อานนท์ วงศ์ไทย', first_name: 'อานนท์', last_name: 'วงศ์ไทย', email: 'arnon@email.com', phone: '', address: '', avatar_url: '', role: 'buyer', status: 'suspended', created_at: '2024-03-01' },
-  { id: '4', name: 'รัตนา พลอยงาม', first_name: 'รัตนา', last_name: 'พลอยงาม', email: 'rattana@email.com', phone: '', address: '', avatar_url: '', role: 'seller', status: 'banned', created_at: '2023-12-20' },
-  { id: '5', name: 'ธนากร สุขสันต์', first_name: 'ธนากร', last_name: 'สุขสันต์', email: 'thanakorn@email.com', phone: '', address: '', avatar_url: '', role: 'buyer', status: 'active', created_at: '2024-05-11' },
-  { id: '6', name: 'วิภา ทองคำ', first_name: 'วิภา', last_name: 'ทองคำ', email: 'wipa@email.com', phone: '', address: '', avatar_url: '', role: 'seller', status: 'active', created_at: '2024-04-22' },
-];
-
-type FilterTab = 'all' | 'buyer' | 'seller' | 'suspended' | 'banned';
+type FilterTab = 'all' | 'buyer' | 'seller' | 'admin';
 
 const TABS: { key: FilterTab; label: string }[] = [
   { key: 'all', label: 'ทั้งหมด' },
   { key: 'buyer', label: 'ผู้ซื้อ' },
   { key: 'seller', label: 'ผู้ขาย' },
-  { key: 'suspended', label: 'ระงับบัญชี' },
-  { key: 'banned', label: 'แบนถาวร' },
+  { key: 'admin', label: 'แอดมิน' },
 ];
 
 export default function AdminUsersScreen() {
@@ -61,8 +50,12 @@ export default function AdminUsersScreen() {
   const [users, setUsers] = useState<User[]>([]);
   const [filtered, setFiltered] = useState<User[]>([]);
   const [isFetching, setIsFetching] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentUsername, setCurrentUsername] = useState<string | null>(null);
+  const [sellerIds, setSellerIds] = useState<Set<string>>(new Set());
 
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [editTarget, setEditTarget] = useState<User | null>(null);
@@ -73,6 +66,7 @@ export default function AdminUsersScreen() {
   const [formPhone, setFormPhone] = useState('');
   const [formAddress, setFormAddress] = useState('');
   const [pickedAvatarUri, setPickedAvatarUri] = useState<string | null>(null);
+  const [pickedAvatarMime, setPickedAvatarMime] = useState<string | null>(null);
 
   const [walletModalVisible, setWalletModalVisible] = useState(false);
   const [walletTarget, setWalletTarget] = useState<User | null>(null);
@@ -81,19 +75,34 @@ export default function AdminUsersScreen() {
   const [walletReason, setWalletReason] = useState('');
   const [isSavingWallet, setIsSavingWallet] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data, error } = await supabase
+  const fetchUsers = useCallback(async () => {
+    setIsFetching(true);
+    setLoadError(false);
+    try {
+      const session = await getSession();
+      setCurrentUserId(session?.userId ?? null);
+      setCurrentUsername(session?.username ?? null);
+
+      const [{ data, error }, { data: shopRows, error: shopError }] = await Promise.all([
+        supabase
           .from('users')
           .select('id, username, level, first_name, last_name, email, phone, address, avatar_url, created_at')
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false }),
+        supabase.from('shops').select('user_id, status').eq('status', 'approved'),
+      ]);
 
-        if (error || !data) throw error;
+      if (error) throw error;
+      if (shopError) throw shopError;
 
-        setUsers(
-          data.map((row) => ({
-            id: String(row.id),
+      const sellerIdSet = new Set<string>((shopRows ?? []).map((r: any) => String(r.user_id)));
+      setSellerIds(sellerIdSet);
+
+      setUsers(
+        (data ?? []).map((row) => {
+          const id = String(row.id);
+          const role: Role = row.level === 'admin' ? 'admin' : sellerIdSet.has(id) ? 'seller' : 'buyer';
+          return {
+            id,
             name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username,
             first_name: row.first_name || '',
             last_name: row.last_name || '',
@@ -101,27 +110,28 @@ export default function AdminUsersScreen() {
             phone: row.phone || '',
             address: row.address || '',
             avatar_url: row.avatar_url || '',
-            role: row.level === 'admin' ? 'admin' : 'buyer',
-            status: 'active',
+            level: row.level,
+            role,
             created_at: String(row.created_at).slice(0, 10),
-          }))
-        );
-      } catch {
-        setUsers(MOCK_USERS);
-      } finally {
-        setIsFetching(false);
-      }
-    })();
+          };
+        })
+      );
+    } catch {
+      setUsers([]);
+      setLoadError(true);
+    } finally {
+      setIsFetching(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
 
   useEffect(() => {
     let result = users;
     if (activeTab !== 'all') {
-      if (activeTab === 'suspended' || activeTab === 'banned') {
-        result = result.filter((u) => u.status === activeTab);
-      } else {
-        result = result.filter((u) => u.role === activeTab);
-      }
+      result = result.filter((u) => u.role === activeTab);
     }
     if (searchText.trim()) {
       const q = searchText.toLowerCase();
@@ -130,19 +140,37 @@ export default function AdminUsersScreen() {
     setFiltered(result);
   }, [users, activeTab, searchText]);
 
-  const handleAction = (user: User, action: 'ban' | 'suspend' | 'restore' | 'make_admin') => {
-    const labels = { ban: 'แบนผู้ใช้นี้', suspend: 'ระงับผู้ใช้นี้', restore: 'คืนสถานะปกติ', make_admin: 'เปลี่ยนเป็น Admin' };
-    Alert.alert(labels[action], `คุณต้องการดำเนินการนี้กับ "${user.name}" ใช่หรือไม่?`, [
+  const handleToggleAdmin = (user: User) => {
+    const makeAdmin = user.role !== 'admin';
+
+    if (!makeAdmin && currentUserId && String(user.id) === String(currentUserId)) {
+      Alert.alert('ไม่สามารถดำเนินการได้', 'คุณไม่สามารถถอดสิทธิ์ Admin ของตัวเองได้');
+      return;
+    }
+
+    const label = makeAdmin ? 'เปลี่ยนเป็น Admin' : 'ถอดสิทธิ์ Admin';
+    Alert.alert(label, `คุณต้องการดำเนินการนี้กับ "${user.name}" ใช่หรือไม่?`, [
       { text: 'ยกเลิก', style: 'cancel' },
       {
         text: 'ยืนยัน',
-        style: action === 'ban' ? 'destructive' : 'default',
-        onPress: () => {
-          const newStatus: Status = action === 'ban' ? 'banned' : action === 'suspend' ? 'suspended' : 'active';
-          const newRole: Role | undefined = action === 'make_admin' ? 'admin' : undefined;
+        onPress: async () => {
+          const newLevel = makeAdmin ? 'admin' : 'user';
+          const { data, error } = await supabase
+            .from('users')
+            .update({ level: newLevel })
+            .eq('id', user.id)
+            .select('id');
+
+          if (error || !data || data.length === 0) {
+            Alert.alert('ผิดพลาด', 'ไม่สำเร็จ — อาจไม่มีสิทธิ์หรือข้อมูลถูกลบไปแล้ว');
+            return;
+          }
+
           setUsers((prev) =>
             prev.map((u) =>
-              u.id === user.id ? { ...u, ...(newRole ? { role: newRole } : { status: newStatus }) } : u
+              u.id === user.id
+                ? { ...u, level: newLevel, role: newLevel === 'admin' ? 'admin' : sellerIds.has(u.id) ? 'seller' : 'buyer' }
+                : u
             )
           );
         },
@@ -150,33 +178,49 @@ export default function AdminUsersScreen() {
     ]);
   };
 
+  const handleUnavailableAction = (action: 'ban' | 'suspend' | 'restore') => {
+    Alert.alert('ฟีเจอร์ยังไม่พร้อม', 'ฟีเจอร์ระงับ/แบนบัญชียังไม่พร้อม (ต้องเพิ่มคอลัมน์ในฐานข้อมูลก่อน)');
+  };
+
   const handleDeleteUser = (user: User) => {
-    Alert.alert('ลบผู้ใช้งาน', `คุณต้องการลบ "${user.name}" ออกจากระบบถาวรหรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`, [
-      { text: 'ยกเลิก', style: 'cancel' },
-      {
-        text: 'ลบ',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            const { error } = await supabase.from('users').delete().eq('id', user.id);
-            if (error) {
-              throw new Error('ลบผู้ใช้งานไม่สำเร็จ');
+    if (currentUserId && String(user.id) === String(currentUserId)) {
+      Alert.alert('ไม่สามารถดำเนินการได้', 'คุณไม่สามารถลบบัญชีของตัวเองได้');
+      return;
+    }
+    if (user.role === 'admin') {
+      Alert.alert('ไม่สามารถดำเนินการได้', 'ไม่สามารถลบบัญชีแอดมินคนอื่นได้');
+      return;
+    }
+
+    Alert.alert(
+      'ลบผู้ใช้งาน',
+      `คุณต้องการลบ "${user.name}" ออกจากระบบถาวรหรือไม่?\n\nคำเตือน: คำสั่งซื้อ ร้านค้า และประวัติการใช้งานที่เกี่ยวข้องกับบัญชีนี้อาจถูกลบไปด้วย การกระทำนี้ไม่สามารถย้อนกลับได้`,
+      [
+        { text: 'ยกเลิก', style: 'cancel' },
+        {
+          text: 'ลบ',
+          style: 'destructive',
+          onPress: async () => {
+            const { data, error } = await supabase.from('users').delete().eq('id', user.id).select('id');
+            if (error || !data || data.length === 0) {
+              Alert.alert('ผิดพลาด', 'ไม่สำเร็จ — อาจไม่มีสิทธิ์หรือข้อมูลถูกลบไปแล้ว');
+              return;
             }
             setUsers((prev) => prev.filter((u) => u.id !== user.id));
-          } catch (error) {
-            Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถลบผู้ใช้งานได้');
-          }
+          },
         },
-      },
-    ]);
+      ]
+    );
   };
 
   const showActionSheet = (user: User) => {
     const opts: { text: string; onPress: () => void; style?: 'destructive' | 'cancel' }[] = [];
-    if (user.status !== 'active') opts.push({ text: '✅ คืนสถานะให้ใช้งานได้ปกติ', onPress: () => handleAction(user, 'restore') });
-    if (user.status === 'active') opts.push({ text: '⏸ ระงับบัญชีชั่วคราว', onPress: () => handleAction(user, 'suspend') });
-    if (user.status !== 'banned') opts.push({ text: '🚫 แบนบัญชีถาวร', onPress: () => handleAction(user, 'ban'), style: 'destructive' });
-    if (user.role !== 'admin') opts.push({ text: '🛡 ปรับสิทธิ์เป็น Admin', onPress: () => handleAction(user, 'make_admin') });
+    opts.push({ text: '⏸ ระงับบัญชีชั่วคราว', onPress: () => handleUnavailableAction('suspend') });
+    opts.push({ text: '🚫 แบนบัญชีถาวร', onPress: () => handleUnavailableAction('ban'), style: 'destructive' });
+    opts.push({
+      text: user.role === 'admin' ? '🛡 ถอดสิทธิ์ Admin' : '🛡 ปรับสิทธิ์เป็น Admin',
+      onPress: () => handleToggleAdmin(user),
+    });
     opts.push({ text: '🗑 ลบผู้ใช้งานถาวร', onPress: () => handleDeleteUser(user), style: 'destructive' });
     opts.push({ text: 'ยกเลิก', onPress: () => {}, style: 'cancel' });
     Alert.alert(`การจัดการสิทธิ์: ${user.name}`, user.email, opts);
@@ -191,10 +235,10 @@ export default function AdminUsersScreen() {
   };
 
   const handleWalletAdjust = async () => {
-    if (!walletTarget) return;
-    const amount = Number(walletAmount);
-    if (!amount || amount <= 0) {
-      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกจำนวนเงินให้ถูกต้อง');
+    if (!walletTarget || isSavingWallet) return;
+    const amount = parseMoney(walletAmount, { max: 1_000_000 });
+    if (amount === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกจำนวนเงินให้ถูกต้อง (ไม่เกิน 1,000,000 บาท)');
       return;
     }
 
@@ -205,7 +249,7 @@ export default function AdminUsersScreen() {
         p_amount: amount,
         p_type: walletType,
         p_reason: walletReason.trim() || (walletType === 'credit' ? 'แอดมินเติมเงิน' : 'แอดมินหักเงิน'),
-        p_created_by: 'admin',
+        p_created_by: `admin:${currentUsername ?? 'unknown'}`,
       });
       if (error) {
         throw new Error(error.message);
@@ -228,6 +272,7 @@ export default function AdminUsersScreen() {
     setFormPhone(user.phone);
     setFormAddress(user.address);
     setPickedAvatarUri(null);
+    setPickedAvatarMime(null);
     setEditModalVisible(true);
   };
 
@@ -240,11 +285,12 @@ export default function AdminUsersScreen() {
     });
     if (!result.canceled) {
       setPickedAvatarUri(result.assets[0].uri);
+      setPickedAvatarMime(result.assets[0].mimeType ?? null);
     }
   };
 
   const handleSaveEdit = async () => {
-    if (!editTarget) return;
+    if (!editTarget || isSaving) return;
     if (!formFirstName.trim() || !formLastName.trim()) {
       Alert.alert('ข้อผิดพลาด', 'กรุณากรอกชื่อและนามสกุล');
       return;
@@ -255,10 +301,12 @@ export default function AdminUsersScreen() {
       let avatarUrl = editTarget.avatar_url;
 
       if (pickedAvatarUri) {
-        avatarUrl = await uploadLocalFile(pickedAvatarUri, 'avatars', 'image/jpeg');
+        avatarUrl = await uploadLocalFile(pickedAvatarUri, 'avatars', pickedAvatarMime || 'image/jpeg', {
+          maxBytes: MAX_IMAGE_BYTES,
+        });
       }
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('users')
         .update({
           first_name: formFirstName.trim(),
@@ -268,10 +316,14 @@ export default function AdminUsersScreen() {
           address: formAddress.trim() || null,
           avatar_url: avatarUrl || null,
         })
-        .eq('id', editTarget.id);
+        .eq('id', editTarget.id)
+        .select('id');
 
       if (error) {
         throw new Error(error.code === '23505' ? 'อีเมลนี้ถูกใช้งานโดยผู้ใช้อื่นแล้ว' : 'บันทึกข้อมูลไม่สำเร็จ');
+      }
+      if (!data || data.length === 0) {
+        throw new Error('ไม่สำเร็จ — อาจไม่มีสิทธิ์หรือข้อมูลถูกลบไปแล้ว');
       }
 
       const newName = [formFirstName.trim(), formLastName.trim()].filter(Boolean).join(' ');
@@ -307,6 +359,19 @@ export default function AdminUsersScreen() {
       <View className="flex-1 bg-[#f8fafc] items-center justify-center">
         <ActivityIndicator size="large" color="#fbbf24" />
         <Text className="font-ibm text-xs text-slate-400 mt-4 tracking-wide">กำลังเชื่อมต่อฐานข้อมูล...</Text>
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View className="flex-1 bg-[#f8fafc] items-center justify-center px-8">
+        <FontAwesome name="exclamation-triangle" size={28} color="#ef4444" />
+        <Text className="font-ibm-bold text-base text-slate-700 mt-4">โหลดข้อมูลผู้ใช้งานไม่สำเร็จ</Text>
+        <Text className="font-ibm text-xs text-slate-400 mt-1 text-center">กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่</Text>
+        <TouchableOpacity onPress={fetchUsers} className="bg-[#6b9649] rounded-xl px-6 py-3 mt-5">
+          <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -436,18 +501,6 @@ export default function AdminUsersScreen() {
                         {ROLE_LABELS[user.role]}
                       </Text>
                     </View>
-                    <View
-                      style={{
-                        backgroundColor: `${STATUS_COLORS[user.status]}15`,
-                        borderRadius: 8,
-                        paddingHorizontal: 8,
-                        paddingVertical: 3,
-                      }}
-                    >
-                      <Text className="font-ibm-bold" style={{ color: STATUS_COLORS[user.status], fontSize: 10 }}>
-                        {STATUS_LABELS[user.status]}
-                      </Text>
-                    </View>
                   </View>
                 </View>
 
@@ -490,7 +543,7 @@ export default function AdminUsersScreen() {
                 <TouchableOpacity onPress={pickAvatar}>
                   {pickedAvatarUri || editTarget?.avatar_url ? (
                     <Image
-                      source={{ uri: pickedAvatarUri || editTarget?.avatar_url }}
+                      source={{ uri: pickedAvatarUri || editTarget?.avatar_url || undefined }}
                       className="w-20 h-20 rounded-full"
                     />
                   ) : (
@@ -507,7 +560,7 @@ export default function AdminUsersScreen() {
               <TextInput
                 value={formFirstName}
                 onChangeText={setFormFirstName}
-                placeholder="กรอกชื่อก"
+                placeholder="กรอกชื่อ"
                 placeholderTextColor="#94a3b8"
                 className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-4"
               />

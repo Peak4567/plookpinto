@@ -1,9 +1,9 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { formatDateTime } from '../../../lib/format';
+import { getSession } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
 
 interface Transaction {
@@ -19,41 +19,56 @@ export default function WalletScreen() {
   const [balance, setBalance] = useState(0);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
+      let isActive = true;
       const fetchWallet = async () => {
+        setIsLoading(true);
+        setHasError(false);
         try {
-          const userId = await SecureStore.getItemAsync('userId');
-          if (!userId) {
+          const session = await getSession();
+          if (!isActive) return;
+          if (!session) {
+            setIsLoggedIn(false);
             setIsLoading(false);
             return;
           }
-          const [{ data: user }, { data: txs }] = await Promise.all([
-            supabase.from('users').select('wallet_balance').eq('id', userId).maybeSingle(),
+          setIsLoggedIn(true);
+          const [{ data: user, error: userError }, { data: txs, error: txError }] = await Promise.all([
+            supabase.from('users').select('wallet_balance').eq('id', session.userId).maybeSingle(),
             supabase
               .from('wallet_transactions')
               .select('id, amount, type, reason, created_at')
-              .eq('user_id', userId)
+              .eq('user_id', session.userId)
               .order('created_at', { ascending: false })
               .limit(50),
           ]);
-          if (user) {
-            setBalance(Number(user.wallet_balance));
-            setTransactions(
-              (txs || []).map((t) => ({ ...t, created_at: formatDateTime(t.created_at) }))
-            );
+          if (!isActive) return;
+          if (userError || txError || !user) {
+            setHasError(true);
+            return;
           }
+          setBalance(Number(user.wallet_balance));
+          setTransactions(
+            (txs || []).map((t) => ({ ...t, created_at: formatDateTime(t.created_at) }))
+          );
         } catch (error) {
           console.error('ดึงข้อมูลกระเป๋าเงินล้มเหลว:', error);
+          if (isActive) setHasError(true);
         } finally {
-          setIsLoading(false);
+          if (isActive) setIsLoading(false);
         }
       };
 
-      setIsLoading(true);
       fetchWallet();
-    }, [])
+      return () => {
+        isActive = false;
+      };
+    }, [reloadKey])
   );
 
   const notReady = () =>
@@ -77,6 +92,32 @@ export default function WalletScreen() {
       {isLoading ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color="#5b8c4d" />
+        </View>
+      ) : !isLoggedIn ? (
+        <View className="flex-1 items-center justify-center px-8">
+          <FontAwesome name="user-circle-o" size={40} color="#cbd5e1" />
+          <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">
+            กรุณาเข้าสู่ระบบเพื่อดูยอดเงินและประวัติการทำรายการ
+          </Text>
+          <TouchableOpacity
+            onPress={() => router.push('/login' as any)}
+            className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+          >
+            <Text className="font-ibm-bold text-white text-sm">เข้าสู่ระบบ</Text>
+          </TouchableOpacity>
+        </View>
+      ) : hasError ? (
+        <View className="flex-1 items-center justify-center px-8">
+          <FontAwesome name="exclamation-circle" size={40} color="#cbd5e1" />
+          <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">
+            ดึงข้อมูลกระเป๋าเงินไม่สำเร็จ กรุณาลองใหม่
+          </Text>
+          <TouchableOpacity
+            onPress={() => setReloadKey((k) => k + 1)}
+            className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+          >
+            <Text className="font-ibm-bold text-white text-sm">ลองใหม่</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}>

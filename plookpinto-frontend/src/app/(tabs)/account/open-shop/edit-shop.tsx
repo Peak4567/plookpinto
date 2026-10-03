@@ -1,9 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { getSession } from '../../../../lib/session';
 import { supabase } from '../../../../lib/supabase';
+import { parseIntStrict } from '../../../../lib/validate';
 
 const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'สมุนไพร', 'ไข่/นม', 'ต้นกล้า', 'ปุ๋ย', 'เครื่องมือ', 'แปรรูป', 'อื่นๆ'];
 
@@ -25,28 +26,41 @@ export default function EditShopScreen() {
     useCallback(() => {
       const fetchShop = async () => {
         try {
-          const storedId = await SecureStore.getItemAsync('userId');
-          if (!storedId) {
-            setIsLoading(false);
+          const session = await getSession();
+          if (!session) {
+            router.replace('/login');
             return;
           }
-          setUserId(storedId);
+          setUserId(session.userId);
 
-          const { data: shop } = await supabase
+          const { data: shop, error } = await supabase
             .from('shops')
-            .select('shop_name, category, description, address, age, member_count')
-            .eq('user_id', storedId)
+            .select('shop_name, category, description, address, age, member_count, status')
+            .eq('user_id', Number(session.userId))
             .maybeSingle();
-          if (shop) {
-            setShopName(shop.shop_name || '');
-            setCategory(shop.category || '');
-            setDescription(shop.description || '');
-            setAddress(shop.address || '');
-            setAge(shop.age ? String(shop.age) : '');
-            setMemberCount(shop.member_count ? String(shop.member_count) : '');
+
+          if (error) {
+            Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลร้านค้าได้');
+            router.back();
+            return;
           }
+
+          if (!shop || shop.status !== 'approved') {
+            Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
+            router.replace('/account/open-shop');
+            return;
+          }
+
+          setShopName(shop.shop_name || '');
+          setCategory(shop.category || '');
+          setDescription(shop.description || '');
+          setAddress(shop.address || '');
+          setAge(shop.age ? String(shop.age) : '');
+          setMemberCount(shop.member_count ? String(shop.member_count) : '');
         } catch (error) {
           console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
+          Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลร้านค้าได้');
+          router.back();
         } finally {
           setIsLoading(false);
         }
@@ -54,7 +68,7 @@ export default function EditShopScreen() {
 
       setIsLoading(true);
       fetchShop();
-    }, [])
+    }, [router])
   );
 
   const handleSave = async () => {
@@ -66,22 +80,37 @@ export default function EditShopScreen() {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อร้านค้า');
       return;
     }
+    if (!address.trim()) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกที่อยู่ร้านค้า');
+      return;
+    }
+    const ageValue = parseIntStrict(age, { min: 18, max: 120 });
+    if (ageValue === null) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุให้ถูกต้อง (18-120 ปี)');
+      return;
+    }
+    const memberCountValue = parseIntStrict(memberCount, { min: 1, max: 10000 });
+    if (memberCountValue === null) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนสมาชิกให้ถูกต้อง (1-10000)');
+      return;
+    }
 
     setIsSaving(true);
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('shops')
         .update({
           shop_name: shopName.trim(),
           category: category || null,
           description: description.trim() || null,
-          address: address.trim() || null,
-          age: age.trim() ? Number(age) : null,
-          member_count: memberCount.trim() ? Number(memberCount) : null,
+          address: address.trim(),
+          age: ageValue,
+          member_count: memberCountValue,
         })
-        .eq('user_id', userId);
+        .eq('user_id', Number(userId))
+        .select('id');
 
-      if (error) {
+      if (error || !data || data.length === 0) {
         throw new Error('บันทึกข้อมูลไม่สำเร็จ');
       }
 
@@ -158,7 +187,7 @@ export default function EditShopScreen() {
             </View>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ที่อยู่ร้านค้า</Text>
+              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ที่อยู่ร้านค้า <Text className="text-red-500">*</Text></Text>
               <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
                 <TextInput
                   className="text-slate-800 font-ibm-bold text-sm p-0"
@@ -174,7 +203,7 @@ export default function EditShopScreen() {
 
             <View className="flex-row">
               <View className="flex-1 mr-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อายุ</Text>
+                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อายุ <Text className="text-red-500">*</Text></Text>
                 <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
                   <TextInput
                     className="text-slate-800 font-ibm-bold text-sm h-11"
@@ -186,7 +215,7 @@ export default function EditShopScreen() {
                 </View>
               </View>
               <View className="flex-1 ml-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนสมาชิกร่วมทำ</Text>
+                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนสมาชิกร่วมทำ <Text className="text-red-500">*</Text></Text>
                 <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
                   <TextInput
                     className="text-slate-800 font-ibm-bold text-sm h-11"

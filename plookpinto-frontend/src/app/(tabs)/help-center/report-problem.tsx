@@ -1,8 +1,8 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { getSession } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
 
 const TYPES: { key: string; label: string; icon: any }[] = [
@@ -20,35 +20,44 @@ export default function ReportProblemScreen() {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
 
   const handleSubmit = async () => {
-    if (!subject.trim() || !message.trim()) {
+    if (isSubmittingRef.current) return;
+
+    const trimmedSubject = subject.trim();
+    const trimmedMessage = message.trim();
+
+    if (!trimmedSubject || !trimmedMessage) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกหัวข้อและรายละเอียดปัญหาให้ครบถ้วน');
       return;
     }
 
-    const userId = await SecureStore.getItemAsync('userId');
-    if (!userId) {
-      Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนแจ้งปัญหาครับ');
-      return;
-    }
-
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
+      const session = await getSession();
+      if (!session) {
+        Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนแจ้งปัญหาครับ');
+        return;
+      }
+
       const { data, error } = await supabase.rpc('create_ticket', {
-        p_user_id: Number(userId),
+        p_user_id: Number(session.userId),
         p_type: type,
-        p_subject: subject.trim(),
-        p_message: message.trim(),
+        p_subject: trimmedSubject,
+        p_message: trimmedMessage,
       });
       if (error) throw new Error(error.message || 'ส่งรายงานปัญหาไม่สำเร็จ');
 
-      Alert.alert('สำเร็จ', `ส่งรายงานปัญหาเรียบร้อยแล้ว (เลขที่ ${data.ticket.ticket_no})\nทีมงานจะดำเนินการโดยเร็วที่สุด`, [
+      const ticketNo = data?.ticket?.ticket_no ?? '';
+      Alert.alert('สำเร็จ', `ส่งรายงานปัญหาเรียบร้อยแล้ว${ticketNo ? ` (เลขที่ ${ticketNo})` : ''}\nทีมงานจะดำเนินการโดยเร็วที่สุด`, [
         { text: 'ตกลง', onPress: () => router.back() },
       ]);
     } catch (error) {
       Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถส่งรายงานปัญหาได้');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -107,6 +116,7 @@ export default function ReportProblemScreen() {
               onChangeText={setMessage}
               multiline
               numberOfLines={5}
+              maxLength={1000}
               textAlignVertical="top"
             />
           </View>

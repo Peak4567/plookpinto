@@ -65,43 +65,50 @@ export default function AdminTicketsScreen() {
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const [adminNote, setAdminNote] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+
+  const fetchTickets = React.useCallback(async () => {
+    setIsFetching(true);
+    setLoadError(false);
+    try {
+      const { data, error } = await supabase
+        .from('tickets')
+        .select('id, ticket_no, type, subject, message, status, admin_note, created_at, users(username, first_name, last_name, email)')
+        .order('created_at', { ascending: false });
+      if (error || !Array.isArray(data)) {
+        setTickets([]);
+        setLoadError(true);
+        return;
+      }
+      setTickets(
+        data.map((t: any) => {
+          const reporterName =
+            [t.users?.first_name, t.users?.last_name].filter(Boolean).join(' ').trim() || t.users?.username || '-';
+          return {
+            id: t.id,
+            ticket_no: t.ticket_no,
+            type: t.type,
+            subject: t.subject,
+            message: t.message,
+            reporter_name: reporterName,
+            reporter_email: t.users?.email || '-',
+            status: t.status,
+            created_at: formatDateTime(t.created_at),
+            admin_note: t.admin_note || undefined,
+          };
+        })
+      );
+    } catch {
+      setTickets([]);
+      setLoadError(true);
+    } finally {
+      setIsFetching(false);
+    }
+  }, []);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const { data, error } = await supabase
-          .from('tickets')
-          .select('id, ticket_no, type, subject, message, status, admin_note, created_at, users(username, first_name, last_name, email)')
-          .order('created_at', { ascending: false });
-        if (error || !Array.isArray(data)) {
-          setTickets([]);
-          return;
-        }
-        setTickets(
-          data.map((t: any) => {
-            const reporterName =
-              [t.users?.first_name, t.users?.last_name].filter(Boolean).join(' ').trim() || t.users?.username || '-';
-            return {
-              id: t.id,
-              ticket_no: t.ticket_no,
-              type: t.type,
-              subject: t.subject,
-              message: t.message,
-              reporter_name: reporterName,
-              reporter_email: t.users?.email || '-',
-              status: t.status,
-              created_at: formatDateTime(t.created_at),
-              admin_note: t.admin_note || undefined,
-            };
-          })
-        );
-      } catch {
-        setTickets([]);
-      } finally {
-        setIsFetching(false);
-      }
-    })();
-  }, []);
+    fetchTickets();
+  }, [fetchTickets]);
 
   useEffect(() => {
     setFiltered(activeTab === 'all' ? tickets : tickets.filter((t) => t.status === activeTab));
@@ -116,15 +123,21 @@ export default function AdminTicketsScreen() {
     if (!selectedTicket) return;
     setIsLoading(true);
     try {
-      const { error } = await supabase
+      const noteToSave = adminNote.trim() || null;
+      const { data, error } = await supabase
         .from('tickets')
-        .update({ status: newStatus, admin_note: adminNote })
-        .eq('id', selectedTicket.id);
-      if (error) throw error;
+        .update({ status: newStatus, admin_note: noteToSave })
+        .eq('id', selectedTicket.id)
+        .select('id');
+      if (error || !data || data.length === 0) {
+        Alert.alert('ข้อผิดพลาด', 'ไม่สำเร็จ — อาจไม่มีสิทธิ์หรือข้อมูลถูกลบไปแล้ว');
+        return;
+      }
       setTickets((prev) =>
-        prev.map((t) => (t.id === selectedTicket.id ? { ...t, status: newStatus, admin_note: adminNote } : t))
+        prev.map((t) => (t.id === selectedTicket.id ? { ...t, status: newStatus, admin_note: noteToSave ?? undefined } : t))
       );
-      setSelectedTicket((prev) => (prev ? { ...prev, status: newStatus, admin_note: adminNote } : null));
+      setSelectedTicket((prev) => (prev ? { ...prev, status: newStatus, admin_note: noteToSave ?? undefined } : null));
+      setAdminNote(noteToSave ?? '');
       Alert.alert('สำเร็จ', 'อัปเดตสถานะและการบันทึกเรียบร้อยแล้ว');
     } catch {
       Alert.alert('ข้อผิดพลาด', 'ไม่สามารถอัปเดตข้อมูลได้ในขณะนี้');
@@ -140,6 +153,18 @@ export default function AdminTicketsScreen() {
       <View className="flex-1 bg-[#f8fafc] items-center justify-center">
         <ActivityIndicator size="large" color="#fbbf24" />
         <Text className="font-ibm text-xs text-slate-400 mt-4 tracking-wide">กำลังดึงข้อมูลรายงานปัญหา...</Text>
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View className="flex-1 bg-[#f8fafc] items-center justify-center px-8">
+        <FontAwesome name="exclamation-triangle" size={28} color="#ef4444" />
+        <Text className="font-ibm-bold text-base text-slate-700 mt-4">โหลดรายงานปัญหาไม่สำเร็จ</Text>
+        <TouchableOpacity onPress={fetchTickets} className="bg-[#6b9649] rounded-xl px-6 py-3 mt-5">
+          <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+        </TouchableOpacity>
       </View>
     );
   }

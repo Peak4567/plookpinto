@@ -1,8 +1,9 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../../../../lib/supabase';
+import { parseMoney } from '../../../../lib/validate';
 
 interface Promo {
   id: number;
@@ -12,12 +13,39 @@ interface Promo {
   discount_value: string;
   min_order_amount: string;
   is_active: boolean;
+  expires_at: string | null;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Formats an ISO timestamp as "YYYY-MM-DD" using local date parts (avoids UTC day-shift). */
+function formatLocalDate(iso: string): string {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/** Parses a "YYYY-MM-DD" string into an ISO timestamp for the end of that day (local time). */
+function parseExpiryDate(input: string): { ok: true; iso: string | null } | { ok: false } {
+  const s = input.trim();
+  if (s === '') return { ok: true, iso: null };
+  if (!DATE_RE.test(s)) return { ok: false };
+
+  const [y, m, d] = s.split('-').map(Number);
+  const date = new Date(y, m - 1, d, 23, 59, 59, 999);
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) {
+    return { ok: false };
+  }
+  return { ok: true, iso: date.toISOString() };
 }
 
 export default function AdminPromotionsScreen() {
   const router = useRouter();
   const [promos, setPromos] = useState<Promo[]>([]);
   const [isFetching, setIsFetching] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editTarget, setEditTarget] = useState<Promo | null>(null);
@@ -27,21 +55,26 @@ export default function AdminPromotionsScreen() {
   const [formType, setFormType] = useState<'percent' | 'fixed'>('percent');
   const [formValue, setFormValue] = useState('');
   const [formMinOrder, setFormMinOrder] = useState('');
+  const [formExpiry, setFormExpiry] = useState('');
 
-  const fetchPromos = async () => {
+  const fetchPromos = useCallback(async () => {
+    setIsFetching(true);
+    setLoadError(false);
     try {
       const { data, error } = await supabase.from('promo_codes').select('*').order('created_at', { ascending: false });
-      setPromos(!error && data ? (data as unknown as Promo[]) : []);
+      if (error) throw error;
+      setPromos((data as unknown as Promo[]) ?? []);
     } catch {
       setPromos([]);
+      setLoadError(true);
     } finally {
       setIsFetching(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchPromos();
-  }, []);
+  }, [fetchPromos]);
 
   const openAdd = () => {
     setEditTarget(null);
@@ -50,6 +83,7 @@ export default function AdminPromotionsScreen() {
     setFormType('percent');
     setFormValue('');
     setFormMinOrder('');
+    setFormExpiry('');
     setModalVisible(true);
   };
 
@@ -60,30 +94,75 @@ export default function AdminPromotionsScreen() {
     setFormType(promo.discount_type);
     setFormValue(String(Number(promo.discount_value)));
     setFormMinOrder(String(Number(promo.min_order_amount)));
+    setFormExpiry(promo.expires_at ? formatLocalDate(promo.expires_at) : '');
     setModalVisible(true);
   };
 
   const handleSave = async () => {
-    if (!formTitle.trim() || !formValue.trim() || (!editTarget && !formCode.trim())) {
-      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกข้อมูลให้ครบถ้วน');
+    if (isSaving) return;
+
+    const code = formCode.trim().toUpperCase();
+    if (!editTarget && !code) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกโค้ดโปรโมชั่น');
+      return;
+    }
+    if (!editTarget && /\s/.test(code)) {
+      Alert.alert('ข้อผิดพลาด', 'โค้ดโปรโมชั่นต้องไม่มีช่องว่าง');
+      return;
+    }
+    if (!formTitle.trim()) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกชื่อโปรโมชั่น');
+      return;
+    }
+
+    const value = parseMoney(formValue, { max: formType === 'percent' ? 100 : undefined });
+    if (value === null) {
+      Alert.alert('ข้อผิดพลาด', formType === 'percent' ? 'มูลค่าส่วนลดต้องมากกว่า 0 และไม่เกิน 100%' : 'กรุณากรอกมูลค่าส่วนลดให้ถูกต้อง');
+      return;
+    }
+
+    const minOrder = parseMoney(formMinOrder, { allowZero: true });
+    if (minOrder === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกยอดสั่งซื้อขั้นต่ำให้ถูกต้อง');
+      return;
+    }
+
+    if (formType === 'fixed' && minOrder > 0 && value > minOrder) {
+      Alert.alert('ข้อผิดพลาด', 'ส่วนลดแบบจำนวนเงินต้องไม่มากกว่ายอดสั่งซื้อขั้นต่ำ');
+      return;
+    }
+
+    const expiryResult = parseExpiryDate(formExpiry);
+    if (!expiryResult.ok) {
+      Alert.alert('ข้อผิดพลาด', 'รูปแบบวันหมดอายุไม่ถูกต้อง กรุณากรอกเป็น YYYY-MM-DD');
       return;
     }
 
     setIsSaving(true);
     try {
       const body = {
-        code: formCode.trim().toUpperCase(),
+        code,
         title: formTitle.trim(),
         discount_type: formType,
-        discount_value: Number(formValue),
-        min_order_amount: Number(formMinOrder) || 0,
+        discount_value: value,
+        min_order_amount: minOrder,
+        expires_at: expiryResult.iso,
       };
 
-      const { error } = editTarget
-        ? await supabase.from('promo_codes').update(body).eq('id', editTarget.id)
-        : await supabase.from('promo_codes').insert({ ...body, is_active: true });
-
-      if (error) throw new Error(error.code === '23505' ? 'มีโค้ดนี้ในระบบแล้ว' : 'บันทึกโปรโมชั่นไม่สำเร็จ');
+      if (editTarget) {
+        // The code is not editable; leave the stored value untouched (it may predate uppercasing).
+        const { code: _code, ...updateBody } = body;
+        const { data, error } = await supabase
+          .from('promo_codes')
+          .update(updateBody)
+          .eq('id', editTarget.id)
+          .select('id');
+        if (error) throw new Error(error.code === '23505' ? 'มีโค้ดนี้ในระบบแล้ว' : 'บันทึกโปรโมชั่นไม่สำเร็จ');
+        if (!data || data.length === 0) throw new Error('บันทึกไม่สำเร็จ — อาจไม่มีสิทธิ์หรือข้อมูลถูกลบไปแล้ว');
+      } else {
+        const { error } = await supabase.from('promo_codes').insert({ ...body, is_active: true });
+        if (error) throw new Error(error.code === '23505' ? 'มีโค้ดนี้ในระบบแล้ว' : 'บันทึกโปรโมชั่นไม่สำเร็จ');
+      }
 
       setModalVisible(false);
       await fetchPromos();
@@ -96,12 +175,16 @@ export default function AdminPromotionsScreen() {
   };
 
   const toggleActive = async (promo: Promo) => {
-    try {
-      await supabase.from('promo_codes').update({ is_active: !promo.is_active }).eq('id', promo.id);
-      setPromos((prev) => prev.map((p) => (p.id === promo.id ? { ...p, is_active: !p.is_active } : p)));
-    } catch {
+    const { data, error } = await supabase
+      .from('promo_codes')
+      .update({ is_active: !promo.is_active })
+      .eq('id', promo.id)
+      .select('id');
+    if (error || !data || data.length === 0) {
       Alert.alert('ผิดพลาด', 'ไม่สามารถอัปเดตสถานะได้');
+      return;
     }
+    setPromos((prev) => prev.map((p) => (p.id === promo.id ? { ...p, is_active: !p.is_active } : p)));
   };
 
   const handleDelete = (promo: Promo) => {
@@ -111,12 +194,12 @@ export default function AdminPromotionsScreen() {
         text: 'ลบ',
         style: 'destructive',
         onPress: async () => {
-          try {
-            await supabase.from('promo_codes').delete().eq('id', promo.id);
-            setPromos((prev) => prev.filter((p) => p.id !== promo.id));
-          } catch {
+          const { data, error } = await supabase.from('promo_codes').delete().eq('id', promo.id).select('id');
+          if (error || !data || data.length === 0) {
             Alert.alert('ผิดพลาด', 'ไม่สามารถลบได้');
+            return;
           }
+          setPromos((prev) => prev.filter((p) => p.id !== promo.id));
         },
       },
     ]);
@@ -126,6 +209,18 @@ export default function AdminPromotionsScreen() {
     return (
       <View className="flex-1 bg-[#f8fafc] items-center justify-center">
         <ActivityIndicator size="large" color="#5b8c4d" />
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View className="flex-1 bg-[#f8fafc] items-center justify-center px-8">
+        <FontAwesome name="exclamation-triangle" size={28} color="#ef4444" />
+        <Text className="font-ibm-bold text-base text-slate-700 mt-4">โหลดโปรโมชั่นไม่สำเร็จ</Text>
+        <TouchableOpacity onPress={fetchPromos} className="bg-[#6b9649] rounded-xl px-6 py-3 mt-5">
+          <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -165,6 +260,7 @@ export default function AdminPromotionsScreen() {
                   <Text className="font-ibm-bold text-sm text-slate-800" numberOfLines={1}>{promo.title}</Text>
                   <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">
                     {promo.code} · {promo.discount_type === 'percent' ? `${Number(promo.discount_value)}%` : `฿${Number(promo.discount_value)}`}
+                    {promo.expires_at ? ` · หมดอายุ ${formatLocalDate(promo.expires_at)}` : ''}
                   </Text>
                 </View>
                 <Switch value={promo.is_active} onValueChange={() => toggleActive(promo)} trackColor={{ true: '#5b8c4d' }} />
@@ -249,6 +345,15 @@ export default function AdminPromotionsScreen() {
                 placeholder="0"
                 placeholderTextColor="#94a3b8"
                 keyboardType="decimal-pad"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-4"
+              />
+
+              <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">วันหมดอายุ (YYYY-MM-DD, เว้นว่างได้)</Text>
+              <TextInput
+                value={formExpiry}
+                onChangeText={setFormExpiry}
+                placeholder="เช่น 2026-12-31"
+                placeholderTextColor="#94a3b8"
                 className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-6"
               />
 

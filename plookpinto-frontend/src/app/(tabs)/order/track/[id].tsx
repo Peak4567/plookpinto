@@ -3,6 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Dimensions, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../../../../lib/supabase';
+import { firstParam } from '../../../../lib/validate';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 const TILE_SIZE = 256;
@@ -75,9 +76,12 @@ interface OrderDetail {
 
 export default function OrderTrackScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string | string[] }>();
+  const id = firstParam(params.id);
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const progress = useRef(new Animated.Value(0.08)).current;
   const [progressPct, setProgressPct] = useState(8);
 
@@ -87,15 +91,31 @@ export default function OrderTrackScreen() {
     useCallback(() => {
       let isActive = true;
       const fetchOrder = async () => {
+        setIsLoading(true);
+        setHasError(false);
+        if (!id) {
+          if (isActive) {
+            setHasError(true);
+            setIsLoading(false);
+          }
+          return;
+        }
         try {
           const { data, error } = await supabase
             .from('orders')
             .select('id, order_no, total_amount, status, created_at, order_items(*)')
             .eq('id', id)
             .maybeSingle();
-          if (isActive && !error && data) setOrder({ ...(data as any), items: (data as any).order_items || [] });
+          if (!isActive) return;
+          if (error || !data) {
+            setHasError(true);
+            setOrder(null);
+          } else {
+            setOrder({ ...(data as any), items: (data as any).order_items || [] });
+          }
         } catch (error) {
           console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
+          if (isActive) setHasError(true);
         } finally {
           if (isActive) setIsLoading(false);
         }
@@ -104,7 +124,7 @@ export default function OrderTrackScreen() {
       return () => {
         isActive = false;
       };
-    }, [id])
+    }, [id, reloadKey])
   );
 
   React.useEffect(() => {
@@ -144,9 +164,22 @@ export default function OrderTrackScreen() {
         <Text className="text-base font-ibm-bold text-slate-800">ติดตามการจัดส่ง</Text>
       </View>
 
-      {isLoading || !order ? (
+      {isLoading ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="small" color="#5b8c4d" />
+        </View>
+      ) : hasError || !order ? (
+        <View className="flex-1 items-center justify-center px-8">
+          <FontAwesome name="exclamation-circle" size={40} color="#cbd5e1" />
+          <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">
+            ไม่พบข้อมูลคำสั่งซื้อ หรือเกิดข้อผิดพลาดในการโหลดข้อมูล
+          </Text>
+          <TouchableOpacity
+            onPress={() => setReloadKey((k) => k + 1)}
+            className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+          >
+            <Text className="font-ibm-bold text-white text-sm">ลองใหม่</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>

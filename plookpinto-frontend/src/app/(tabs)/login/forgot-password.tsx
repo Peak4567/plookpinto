@@ -11,7 +11,7 @@ export default function ForgotPasswordScreen() {
 
   const handleResetPassword = async () => {
     if (!username.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อบัญชีผู้ใช้ที่ต้องการกู้คืนด้วยครับ พีค');
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อบัญชีผู้ใช้ที่ต้องการกู้คืนด้วยครับ');
       return;
     }
 
@@ -27,7 +27,13 @@ export default function ForgotPasswordScreen() {
       }
 
       // ในแอปจริงปกติระบบจะส่งลิงก์กู้คืนไปที่อีเมล แต่นี่เราทำระบบจำลองให้ขึ้น Alert บอกรหัสผ่านใหม่เพื่อความง่ายในการทดสอบครับ
-      Alert.alert('กู้คืนสำเร็จ', `ระบบได้ตั้งรหัสผ่านชั่วคราวให้คุณแล้ว:\n🔑 รหัสผ่านใหม่: ${data.temporaryPassword}`, [
+      const temporaryPassword = data?.temporaryPassword;
+      if (!temporaryPassword) {
+        Alert.alert('ล้มเหลว', 'ไม่สามารถกู้คืนรหัสผ่านได้ กรุณาลองใหม่อีกครั้ง');
+        return;
+      }
+
+      Alert.alert('กู้คืนสำเร็จ', `ระบบได้ตั้งรหัสผ่านชั่วคราวให้คุณแล้ว:\n🔑 รหัสผ่านใหม่: ${temporaryPassword}`, [
         { text: 'ตกลง', onPress: () => router.replace('/login') }
       ]);
 

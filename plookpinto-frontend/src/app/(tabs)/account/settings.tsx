@@ -1,8 +1,9 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React from 'react';
 import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useCart } from '../../../context/CartContext';
+import { clearSession } from '../../../lib/session';
 
 type SettingsItem = { id: string; title: string; icon: any; href?: string };
 
@@ -63,15 +64,9 @@ function SettingsGroup({ items, notReady }: { items: SettingsItem[]; notReady: (
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { clearCart } = useCart();
 
   const notReady = (title: string) => Alert.alert(title, 'ฟีเจอร์นี้กำลังอยู่ระหว่างการพัฒนาครับ');
-
-  const clearSession = async () => {
-    await SecureStore.deleteItemAsync('userToken');
-    await SecureStore.deleteItemAsync('username');
-    await SecureStore.deleteItemAsync('userLevel');
-    await SecureStore.deleteItemAsync('userId');
-  };
 
   const handleSwitchAccount = () => {
     Alert.alert('เปลี่ยนบัญชีผู้ใช้', 'ต้องการออกจากบัญชีปัจจุบันเพื่อเข้าสู่ระบบด้วยบัญชีอื่นหรือไม่?', [
@@ -79,6 +74,7 @@ export default function SettingsScreen() {
       {
         text: 'เปลี่ยนบัญชี',
         onPress: async () => {
+          clearCart();
           await clearSession();
           router.replace('/login');
         },
@@ -87,12 +83,13 @@ export default function SettingsScreen() {
   };
 
   const handleLogout = () => {
-    Alert.alert('ยืนยันออกจากระบบ', 'คุณต้องการออกจากระบบใช่หรือไม่ครับพีค? ระบบจะทำการเคลียร์ข้อมูลชั่วคราวออกทั้งหมด', [
+    Alert.alert('ยืนยันออกจากระบบ', 'คุณต้องการออกจากระบบใช่หรือไม่? ระบบจะทำการเคลียร์ข้อมูลชั่วคราวออกทั้งหมด', [
       { text: 'ยกเลิก', style: 'cancel' },
       {
         text: 'ออกจากระบบ',
         style: 'destructive',
         onPress: async () => {
+          clearCart();
           await clearSession();
           router.replace('/home');
         },

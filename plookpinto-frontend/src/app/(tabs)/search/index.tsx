@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { supabase } from '../../../lib/supabase';
+import { firstParam } from '../../../lib/validate';
 
 const CARD_WIDTH = (Dimensions.get('window').width - 16 * 2 - 10) / 2;
 
@@ -63,8 +64,9 @@ export default function SearchScreen() {
       );
 
   const handleSearch = (text: string) => {
-    if (text.trim()) {
-      router.push({ pathname: '/search/results', params: { q: text } });
+    const trimmed = firstParam(text).trim();
+    if (trimmed) {
+      router.push({ pathname: '/search/results', params: { q: trimmed } });
     }
   };
 
@@ -142,12 +144,21 @@ export default function SearchScreen() {
                       style={{ width: CARD_WIDTH, marginBottom: 10 }}
                       className="bg-white rounded-xl border border-slate-200 overflow-hidden"
                     >
-                      <Image
-                        source={{ uri: item.image_url }}
-                        style={{ width: CARD_WIDTH, height: CARD_WIDTH }}
-                        resizeMode="cover"
-                        className="bg-slate-100"
-                      />
+                      {item.image_url ? (
+                        <Image
+                          source={{ uri: item.image_url }}
+                          style={{ width: CARD_WIDTH, height: CARD_WIDTH }}
+                          resizeMode="cover"
+                          className="bg-slate-100"
+                        />
+                      ) : (
+                        <View
+                          style={{ width: CARD_WIDTH, height: CARD_WIDTH }}
+                          className="bg-slate-100 items-center justify-center"
+                        >
+                          <FontAwesome name="image" size={20} color="#b1c2a3" />
+                        </View>
+                      )}
                       <View className="p-2">
                         <Text className="text-xs font-ibm-bold text-slate-800 leading-4" numberOfLines={2}>
                           {item.name}

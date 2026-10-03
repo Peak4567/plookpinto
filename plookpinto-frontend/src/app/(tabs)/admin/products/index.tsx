@@ -31,16 +31,21 @@ export default function AdminProductsScreen() {
   const [isFetching, setIsFetching] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('รออนุมัติ');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const fetchProducts = async () => {
+    setIsFetching(true);
+    setLoadError(false);
     try {
       const { data, error } = await supabase
         .from('products')
         .select('id, name, price, stock, status, image_url, sold, added_by, is_promoted, created_at')
         .order('created_at', { ascending: false });
-      setProducts(!error && data ? (data as unknown as Product[]) : []);
+      if (error) throw error;
+      setProducts((data as unknown as Product[]) ?? []);
     } catch {
       setProducts([]);
+      setLoadError(true);
     } finally {
       setIsFetching(false);
     }
@@ -66,10 +71,19 @@ export default function AdminProductsScreen() {
   };
 
   const togglePromoted = async (product: Product) => {
+    if (!product.is_promoted && product.status !== 'อนุมัติ') {
+      Alert.alert('ไม่สามารถดำเนินการได้', 'โปรโมทได้เฉพาะสินค้าที่อนุมัติแล้วเท่านั้น');
+      return;
+    }
     setBusyId(product.id);
     try {
-      const { error } = await supabase.from('products').update({ is_promoted: !product.is_promoted }).eq('id', product.id);
+      const { data, error } = await supabase
+        .from('products')
+        .update({ is_promoted: !product.is_promoted })
+        .eq('id', product.id)
+        .select('id');
       if (error) throw error;
+      if (!data || data.length === 0) throw new Error('บันทึกไม่สำเร็จ — อาจไม่มีสิทธิ์หรือข้อมูลถูกลบไปแล้ว');
       setProducts((prev) => prev.map((p) => (p.id === product.id ? { ...p, is_promoted: !p.is_promoted } : p)));
     } catch {
       Alert.alert('ผิดพลาด', 'ไม่สามารถอัปเดตสินค้าโปรโมชั่นได้');
@@ -82,6 +96,18 @@ export default function AdminProductsScreen() {
     return (
       <View className="flex-1 bg-[#f8fafc] items-center justify-center">
         <ActivityIndicator size="large" color="#5b8c4d" />
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View className="flex-1 bg-[#f8fafc] items-center justify-center px-8">
+        <FontAwesome name="exclamation-triangle" size={28} color="#ef4444" />
+        <Text className="font-ibm-bold text-base text-slate-700 mt-4">โหลดสินค้าไม่สำเร็จ</Text>
+        <TouchableOpacity onPress={fetchProducts} className="bg-[#6b9649] rounded-xl px-6 py-3 mt-5">
+          <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+        </TouchableOpacity>
       </View>
     );
   }

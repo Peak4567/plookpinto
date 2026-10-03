@@ -1,10 +1,22 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { supabase, uploadLocalFile } from '../../../lib/supabase';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { getSession, saveSession } from '../../../lib/session';
+import { MAX_IMAGE_BYTES, supabase, uploadLocalFile } from '../../../lib/supabase';
+import { isValidEmail, isValidThaiPhone } from '../../../lib/validate';
 
 export default function ManageAccountScreen() {
   const router = useRouter();
@@ -19,54 +31,63 @@ export default function ManageAccountScreen() {
   const [phone, setPhone] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [pickedAvatarUri, setPickedAvatarUri] = useState<string | null>(null);
+  const [pickedAvatarMime, setPickedAvatarMime] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
       const fetchUserData = async () => {
         try {
-          const storedName = await SecureStore.getItemAsync('username');
+          const session = await getSession();
 
-          if (!storedName) {
+          if (!session) {
             setUsername('ผู้ใช้งาน');
             setUserLevel('');
             setIsLoading(false);
             return;
           }
 
-          setUsername(storedName);
+          setUsername(session.username);
 
           const { data: user, error } = await supabase
             .from('users')
-            .select('id, level, first_name, last_name, email, phone, avatar_url')
-            .eq('username', storedName)
+            .select('id, username, level, first_name, last_name, email, phone, avatar_url')
+            .eq('id', Number(session.userId))
             .maybeSingle();
 
           if (user && !error) {
             setUserId(String(user.id));
+            setUsername(user.username);
             setUserLevel(user.level || '');
             setFirstName(user.first_name || '');
             setLastName(user.last_name || '');
             setEmail(user.email || '');
             setPhone(user.phone || '');
             setAvatarUrl(user.avatar_url || '');
-            await SecureStore.setItemAsync('userId', String(user.id));
+          } else if (error) {
+            setLoadFailed(true);
           } else {
             setUserLevel('');
           }
         } catch (error) {
           console.error('ดึงข้อมูลล้มเหลว:', error);
+          setLoadFailed(true);
         } finally {
           setIsLoading(false);
         }
       };
 
       setIsLoading(true);
+      setLoadFailed(false);
       fetchUserData();
-    }, [])
+    }, [reloadKey])
   );
+
+  const retryLoad = () => setReloadKey((k) => k + 1);
 
   const pickAvatar = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -77,6 +98,7 @@ export default function ManageAccountScreen() {
     });
     if (!result.canceled) {
       setPickedAvatarUri(result.assets[0].uri);
+      setPickedAvatarMime(result.assets[0].mimeType ?? null);
     }
   };
 
@@ -90,31 +112,54 @@ export default function ManageAccountScreen() {
       return;
     }
 
+    const trimmedEmail = email.trim();
+    if (trimmedEmail && !isValidEmail(trimmedEmail)) {
+      Alert.alert('แจ้งเตือน', 'รูปแบบอีเมลไม่ถูกต้อง');
+      return;
+    }
+
+    const trimmedPhone = phone.trim();
+    if (trimmedPhone && !isValidThaiPhone(trimmedPhone)) {
+      Alert.alert('แจ้งเตือน', 'รูปแบบเบอร์โทรศัพท์ไม่ถูกต้อง');
+      return;
+    }
+
     setIsSaving(true);
     try {
       let newAvatarUrl = avatarUrl;
 
       if (pickedAvatarUri) {
-        newAvatarUrl = await uploadLocalFile(pickedAvatarUri, 'avatars', 'image/jpeg');
+        newAvatarUrl = await uploadLocalFile(pickedAvatarUri, 'avatars', pickedAvatarMime, {
+          maxBytes: MAX_IMAGE_BYTES,
+        });
       }
 
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from('users')
         .update({
           first_name: firstName.trim(),
           last_name: lastName.trim(),
-          email: email.trim() || null,
-          phone: phone || null,
+          email: trimmedEmail || null,
+          phone: trimmedPhone || null,
           avatar_url: newAvatarUrl || null,
         })
-        .eq('id', userId);
+        .eq('id', userId)
+        .select('id, username')
+        .maybeSingle();
 
       if (error) {
         throw new Error(error.code === '23505' ? 'อีเมลนี้ถูกใช้งานโดยผู้ใช้อื่นแล้ว' : error.message);
       }
 
+      if (!updated) {
+        throw new Error('บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+      }
+
+      await saveSession({ id: updated.id, username: updated.username, level: userLevel || null });
+
       setAvatarUrl(newAvatarUrl);
       setPickedAvatarUri(null);
+      setPickedAvatarMime(null);
       Alert.alert('สำเร็จ', 'อัปเดตข้อมูลบัญชีเรียบร้อยแล้วครับ');
     } catch (error) {
       Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถบันทึกข้อมูลได้');
@@ -167,6 +212,10 @@ export default function ManageAccountScreen() {
         </View>
       </View>
 
+      <KeyboardAvoidingView
+        className="flex-1"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 60 }}>
         {/* ส่วนแสดง Avatar และสถานะ */}
         <View className="items-center mt-6">
@@ -202,6 +251,19 @@ export default function ManageAccountScreen() {
           </View>
         ) : (
           <View className="mx-4 mt-6 bg-white rounded-xl border border-slate-200 p-4">
+            {loadFailed && (
+              <View className="bg-red-50 border border-red-200 rounded-xl p-3.5 flex-row items-center justify-between mb-4">
+                <View className="flex-1 flex-row items-center mr-2">
+                  <FontAwesome name="exclamation-circle" size={16} color="#dc2626" />
+                  <Text className="text-xs font-ibm-bold text-red-600 ml-2 flex-1">
+                    ไม่พบข้อมูลบัญชี กรุณาลองใหม่
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={retryLoad} className="bg-red-100 rounded-lg px-3 py-1.5">
+                  <Text className="text-xs font-ibm-bold text-red-600">ลองใหม่</Text>
+                </TouchableOpacity>
+              </View>
+            )}
             <Text className="text-sm font-ibm-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">
               ข้อมูลส่วนตัว
             </Text>
@@ -267,10 +329,27 @@ export default function ManageAccountScreen() {
               </View>
             </View>
 
+            <View className="mb-4">
+              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">เบอร์โทรศัพท์</Text>
+              <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-1">
+                <FontAwesome name="phone" size={15} color="#5b8c4d" />
+                <TextInput
+                  className="flex-1 text-slate-800 font-ibm-bold text-sm h-9 ml-2.5 p-0"
+                  placeholder="กรอกเบอร์โทรศัพท์ของคุณ"
+                  placeholderTextColor="#a0aec0"
+                  value={phone}
+                  onChangeText={setPhone}
+                  keyboardType="phone-pad"
+                />
+              </View>
+            </View>
+
             <TouchableOpacity
               onPress={handleUpdateProfile}
-              disabled={isSaving}
-              className="bg-[#6b9649] rounded-xl py-3 items-center justify-center active:bg-[#587d3c]"
+              disabled={isSaving || loadFailed}
+              className={`rounded-xl py-3 items-center justify-center ${
+                loadFailed ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+              }`}
             >
               {isSaving ? (
                 <ActivityIndicator size="small" color="#ffffff" />
@@ -281,6 +360,7 @@ export default function ManageAccountScreen() {
           </View>
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }

@@ -1,10 +1,12 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, DimensionValue, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 export default function IncomeScreen() {
-  const monthlyData = [
+  const router = useRouter();
+
+  const monthlyData: { month: string; amount: number; height: DimensionValue }[] = [
     { month: 'ม.ค.', amount: 12500, height: '40%' },
     { month: 'ก.พ.', amount: 15000, height: '50%' },
     { month: 'มี.ค.', amount: 18500, height: '65%' },
@@ -22,12 +24,13 @@ export default function IncomeScreen() {
   return (
     <View className="flex-1 bg-[#f8f9fa]">
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-          </TouchableOpacity>
-        </Link>
+        <TouchableOpacity
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/account/open-shop/manage'))}
+          className="flex-row items-center"
+        >
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
+        </TouchableOpacity>
 
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
           <Text className="text-xl font-ibm-bold text-[#5b8c4d]">รายได้ของร้าน</Text>
@@ -40,6 +43,10 @@ export default function IncomeScreen() {
         contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }}
         showsVerticalScrollIndicator={false}
       >
+        <View className="mx-4 mb-2 self-start bg-amber-50 border border-amber-200 rounded-full px-3 py-1">
+          <Text className="text-[10px] font-ibm-bold text-amber-600">ข้อมูลตัวอย่าง</Text>
+        </View>
+
         <View className="mx-4 bg-[#5b8c4d] rounded-xl p-5">
           <Text className="text-xs font-ibm-bold text-emerald-100 uppercase tracking-wider">
             รายได้สุทธิประจำเดือนนี้
@@ -50,7 +57,10 @@ export default function IncomeScreen() {
               <Text className="text-[10px] font-ibm-bold text-emerald-100">ยอดถอนได้ปัจจุบัน</Text>
               <Text className="text-sm font-ibm-bold text-white mt-0.5">฿8,940.00</Text>
             </View>
-            <TouchableOpacity className="bg-white rounded-xl px-4 py-2 active:bg-slate-50">
+            <TouchableOpacity
+              onPress={() => Alert.alert('แจ้งเตือน', 'ยังไม่รองรับ')}
+              className="bg-white rounded-xl px-4 py-2 active:bg-slate-50"
+            >
               <Text className="text-xs font-ibm-bold text-[#5b8c4d]">ถอนเงิน</Text>
             </TouchableOpacity>
           </View>

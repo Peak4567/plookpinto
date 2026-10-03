@@ -1,5 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { roundMoney } from '../lib/validate';
 
 export interface CartItem {
   product_id: number;
@@ -11,16 +13,47 @@ export interface CartItem {
 
 interface CartContextValue {
   items: CartItem[];
-  addItem: (item: Omit<CartItem, 'qty'>) => void;
+  loaded: boolean;
+  addItem: (item: Omit<CartItem, 'qty'> & { maxQty?: number }) => boolean;
   removeItem: (productId: number) => void;
   setQty: (productId: number, qty: number) => void;
   clearCart: () => void;
+  replaceItems: (items: CartItem[]) => void;
   subtotal: number;
   totalQty: number;
 }
 
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 const STORAGE_KEY = 'plookpinto_cart';
+
+function isValidCartItem(x: any): x is CartItem {
+  return (
+    x &&
+    typeof x === 'object' &&
+    Number.isFinite(x.product_id) &&
+    Number.isFinite(x.price) &&
+    Number.isInteger(x.qty) &&
+    x.qty >= 1
+  );
+}
+
+function sanitizeItems(parsed: unknown): CartItem[] {
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(isValidCartItem);
+}
+
+export async function clearPersistedCart(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+  try {
+    await SecureStore.deleteItemAsync(STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -29,8 +62,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const stored = await SecureStore.getItemAsync(STORAGE_KEY);
-        if (stored) setItems(JSON.parse(stored));
+        const stored = await AsyncStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          setItems(sanitizeItems(JSON.parse(stored)));
+        } else {
+          // one-time migration from legacy SecureStore cart
+          const legacy = await SecureStore.getItemAsync(STORAGE_KEY);
+          if (legacy) {
+            const migrated = sanitizeItems(JSON.parse(legacy));
+            setItems(migrated);
+            await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+            try {
+              await SecureStore.deleteItemAsync(STORAGE_KEY);
+            } catch {
+              // ignore
+            }
+          }
+        }
       } catch {
         // ignore corrupt cart data
       } finally {
@@ -41,41 +89,69 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loaded) return;
-    SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(items)).catch(() => {});
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(items)).catch(() => {});
   }, [items, loaded]);
 
-  const addItem: CartContextValue['addItem'] = (item) => {
-    setItems((prev) => {
-      const existing = prev.find((i) => i.product_id === item.product_id);
-      if (existing) {
-        return prev.map((i) => (i.product_id === item.product_id ? { ...i, qty: i.qty + 1 } : i));
-      }
-      return [...prev, { ...item, qty: 1 }];
-    });
+  // State updaters may run lazily, so the stock check reads the latest committed items from a ref.
+  const itemsRef = useRef<CartItem[]>(items);
+  itemsRef.current = items;
+
+  const addItem: CartContextValue['addItem'] = useCallback((item) => {
+    const { maxQty, ...rest } = item;
+    const price = Number(rest.price);
+    const prev = itemsRef.current;
+    const existing = prev.find((i) => i.product_id === rest.product_id);
+
+    if (typeof maxQty === 'number' && (existing?.qty ?? 0) >= maxQty) {
+      return false;
+    }
+
+    const next = existing
+      ? prev.map((i) => (i.product_id === rest.product_id ? { ...i, qty: i.qty + 1 } : i))
+      : [...prev, { ...rest, price, qty: 1 }];
+
+    commit(next);
+    return true;
+  }, []);
+
+  // Every mutator commits through the ref synchronously so consecutive calls within the same tick
+  // see each other and none of them overwrites another with stale data.
+  const commit = (next: CartItem[]) => {
+    itemsRef.current = next;
+    setItems(next);
   };
 
-  const removeItem: CartContextValue['removeItem'] = (productId) => {
-    setItems((prev) => prev.filter((i) => i.product_id !== productId));
-  };
+  const removeItem: CartContextValue['removeItem'] = useCallback((productId) => {
+    commit(itemsRef.current.filter((i) => i.product_id !== productId));
+  }, []);
 
-  const setQty: CartContextValue['setQty'] = (productId, qty) => {
-    if (qty <= 0) {
-      removeItem(productId);
+  const setQty: CartContextValue['setQty'] = useCallback((productId, qty) => {
+    if (!Number.isFinite(qty)) return;
+    const flooredQty = Math.floor(qty);
+    if (flooredQty <= 0) {
+      commit(itemsRef.current.filter((i) => i.product_id !== productId));
       return;
     }
-    setItems((prev) => prev.map((i) => (i.product_id === productId ? { ...i, qty } : i)));
-  };
+    const cappedQty = Math.min(flooredQty, 999);
+    commit(itemsRef.current.map((i) => (i.product_id === productId ? { ...i, qty: cappedQty } : i)));
+  }, []);
 
-  const clearCart = () => setItems([]);
+  const clearCart = useCallback(() => commit([]), []);
 
-  const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
-  const totalQty = items.reduce((sum, i) => sum + i.qty, 0);
+  const replaceItems = useCallback((newItems: CartItem[]) => commit(newItems), []);
 
-  return (
-    <CartContext.Provider value={{ items, addItem, removeItem, setQty, clearCart, subtotal, totalQty }}>
-      {children}
-    </CartContext.Provider>
+  const subtotal = useMemo(
+    () => roundMoney(items.reduce((sum, i) => sum + i.price * i.qty, 0)),
+    [items]
   );
+  const totalQty = useMemo(() => items.reduce((sum, i) => sum + i.qty, 0), [items]);
+
+  const value = useMemo<CartContextValue>(
+    () => ({ items, loaded, addItem, removeItem, setQty, clearCart, replaceItems, subtotal, totalQty }),
+    [items, loaded, addItem, removeItem, setQty, clearCart, replaceItems, subtotal, totalQty]
+  );
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
 export function useCart(): CartContextValue {

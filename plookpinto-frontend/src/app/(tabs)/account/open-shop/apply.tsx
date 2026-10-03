@@ -1,14 +1,17 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { getSession } from '../../../../lib/session';
+import { supabase, uploadLocalFile, MAX_IMAGE_BYTES } from '../../../../lib/supabase';
+import { parseIntStrict } from '../../../../lib/validate';
 
 const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'สมุนไพร', 'ไข่/นม', 'ต้นกล้า', 'ปุ๋ย', 'เครื่องมือ', 'แปรรูป', 'อื่นๆ'];
 
 type ShopStatus = 'pending' | 'approved' | 'rejected';
+
+type PickedAsset = { uri: string; mimeType?: string | null };
 
 function DocumentPicker({
   label,
@@ -56,67 +59,93 @@ export default function ApplyShopScreen() {
   const [address, setAddress] = useState('');
   const [age, setAge] = useState('');
   const [memberCount, setMemberCount] = useState('');
-  const [idCardUri, setIdCardUri] = useState<string | null>(null);
-  const [farmerRegUri, setFarmerRegUri] = useState<string | null>(null);
-  const [selfieUri, setSelfieUri] = useState<string | null>(null);
+
+  const [idCardAsset, setIdCardAsset] = useState<PickedAsset | null>(null);
+  const [farmerRegAsset, setFarmerRegAsset] = useState<PickedAsset | null>(null);
+  const [selfieAsset, setSelfieAsset] = useState<PickedAsset | null>(null);
+
+  const [existingIdCardUrl, setExistingIdCardUrl] = useState<string | null>(null);
+  const [existingSelfieUrl, setExistingSelfieUrl] = useState<string | null>(null);
+  const [existingFarmerRegUrl, setExistingFarmerRegUrl] = useState<string | null>(null);
 
   const [status, setStatus] = useState<ShopStatus | null>(null);
   const [rejectReason, setRejectReason] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadError, setHasLoadError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const fetchShop = useCallback(async () => {
+    setIsLoading(true);
+    setHasLoadError(false);
+    try {
+      const session = await getSession();
+      if (!session) {
+        router.replace('/login');
+        return;
+      }
+      setUserId(session.userId);
+
+      const { data: shop, error } = await supabase
+        .from('shops')
+        .select(
+          'shop_name, category, description, address, age, member_count, status, reason, id_card_url, selfie_url, farmer_registration_url'
+        )
+        .eq('user_id', Number(session.userId))
+        .maybeSingle();
+
+      if (error) {
+        setHasLoadError(true);
+        return;
+      }
+
+      if (shop) {
+        if (shop.status === 'approved') {
+          router.replace('/account/open-shop/manage');
+          return;
+        }
+        setShopName(shop.shop_name || '');
+        setCategory(shop.category || '');
+        setDescription(shop.description || '');
+        setAddress(shop.address || '');
+        setAge(shop.age ? String(shop.age) : '');
+        setMemberCount(shop.member_count ? String(shop.member_count) : '');
+        setStatus(shop.status);
+        setRejectReason(shop.reason || undefined);
+        setExistingIdCardUrl(shop.id_card_url || null);
+        setExistingSelfieUrl(shop.selfie_url || null);
+        setExistingFarmerRegUrl(shop.farmer_registration_url || null);
+      } else {
+        setStatus(null);
+      }
+    } catch (error) {
+      console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
+      setHasLoadError(true);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [router]);
 
   useFocusEffect(
     useCallback(() => {
-      const fetchShop = async () => {
-        try {
-          const storedId = await SecureStore.getItemAsync('userId');
-          if (!storedId) {
-            setIsLoading(false);
-            return;
-          }
-          setUserId(storedId);
-
-          const { data: shop } = await supabase
-            .from('shops')
-            .select('shop_name, category, description, address, age, member_count, status, reason')
-            .eq('user_id', storedId)
-            .maybeSingle();
-
-          if (shop) {
-            setShopName(shop.shop_name || '');
-            setCategory(shop.category || '');
-            setDescription(shop.description || '');
-            setAddress(shop.address || '');
-            setAge(shop.age ? String(shop.age) : '');
-            setMemberCount(shop.member_count ? String(shop.member_count) : '');
-            setStatus(shop.status);
-            setRejectReason(shop.reason || undefined);
-          } else {
-            setStatus(null);
-          }
-        } catch (error) {
-          console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
-        } finally {
-          setIsLoading(false);
-        }
-      };
-
-      setIsLoading(true);
       fetchShop();
-    }, [])
+    }, [fetchShop])
   );
 
-  const pickDocument = async (setter: (uri: string) => void) => {
+  const pickDocument = async (setter: (asset: PickedAsset) => void) => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 0.6,
     });
     if (!result.canceled) {
-      setter(result.assets[0].uri);
+      const asset = result.assets[0];
+      setter({ uri: asset.uri, mimeType: asset.mimeType });
     }
   };
 
   const handleSubmit = async () => {
+    if (status === 'pending') {
+      return;
+    }
     if (!userId) {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
       return;
@@ -125,11 +154,11 @@ export default function ApplyShopScreen() {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อร้านค้า');
       return;
     }
-    if (!idCardUri) {
+    if (!idCardAsset && !existingIdCardUrl) {
       Alert.alert('แจ้งเตือน', 'กรุณาแนบสำเนาบัตรประชาชน (จำเป็นสำหรับการยืนยันตัวตน)');
       return;
     }
-    if (!selfieUri) {
+    if (!selfieAsset && !existingSelfieUrl) {
       Alert.alert('แจ้งเตือน', 'กรุณาแนบภาพถ่ายหน้าตัวเอง (จำเป็นสำหรับการยืนยันตัวตน)');
       return;
     }
@@ -137,17 +166,33 @@ export default function ApplyShopScreen() {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกที่อยู่ร้านค้า');
       return;
     }
-    if (!age.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุ');
+    const ageValue = parseIntStrict(age, { min: 18, max: 120 });
+    if (ageValue === null) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุให้ถูกต้อง (18-120 ปี)');
       return;
+    }
+    let memberCountValue = 1;
+    if (memberCount.trim()) {
+      const parsed = parseIntStrict(memberCount, { min: 1, max: 10000 });
+      if (parsed === null) {
+        Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนสมาชิกให้ถูกต้อง (1-10000)');
+        return;
+      }
+      memberCountValue = parsed;
     }
 
     setIsSubmitting(true);
     try {
       const [idCardUrl, selfieUrl, farmerRegUrl] = await Promise.all([
-        uploadLocalFile(idCardUri, 'shops', 'image/jpeg'),
-        uploadLocalFile(selfieUri, 'shops', 'image/jpeg'),
-        farmerRegUri ? uploadLocalFile(farmerRegUri, 'shops', 'image/jpeg') : Promise.resolve(null),
+        idCardAsset
+          ? uploadLocalFile(idCardAsset.uri, 'shops', idCardAsset.mimeType, { maxBytes: MAX_IMAGE_BYTES })
+          : Promise.resolve(existingIdCardUrl),
+        selfieAsset
+          ? uploadLocalFile(selfieAsset.uri, 'shops', selfieAsset.mimeType, { maxBytes: MAX_IMAGE_BYTES })
+          : Promise.resolve(existingSelfieUrl),
+        farmerRegAsset
+          ? uploadLocalFile(farmerRegAsset.uri, 'shops', farmerRegAsset.mimeType, { maxBytes: MAX_IMAGE_BYTES })
+          : Promise.resolve(existingFarmerRegUrl),
       ]);
 
       const { error } = await supabase.from('shops').upsert(
@@ -157,8 +202,8 @@ export default function ApplyShopScreen() {
           category: category || null,
           description: description.trim() || null,
           address: address.trim(),
-          age: Number(age),
-          member_count: memberCount.trim() ? Number(memberCount) : 1,
+          age: ageValue,
+          member_count: memberCountValue,
           id_card_url: idCardUrl,
           selfie_url: selfieUrl,
           farmer_registration_url: farmerRegUrl,
@@ -175,7 +220,7 @@ export default function ApplyShopScreen() {
       setStatus('pending');
       setRejectReason(undefined);
       Alert.alert('ส่งใบสมัครสำเร็จ', 'ทีมงานจะตรวจสอบเอกสารและแจ้งผลกลับไปครับ', [
-        { text: 'ตกลง', onPress: () => router.back() },
+        { text: 'ตกลง', onPress: () => (router.canGoBack() ? router.back() : router.replace('/account')) },
       ]);
     } catch (error) {
       Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถส่งใบสมัครได้');
@@ -183,6 +228,8 @@ export default function ApplyShopScreen() {
       setIsSubmitting(false);
     }
   };
+
+  const showForm = status === null || status === 'rejected';
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
@@ -201,6 +248,15 @@ export default function ApplyShopScreen() {
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color="#5b8c4d" />
         </View>
+      ) : hasLoadError ? (
+        <View className="items-center mt-10 px-8">
+          <Text className="text-sm font-ibm-bold text-slate-600 text-center mb-4">
+            ไม่สามารถดึงข้อมูลร้านค้าได้ กรุณาลองใหม่อีกครั้ง
+          </Text>
+          <TouchableOpacity onPress={fetchShop} className="bg-[#5b8c4d] rounded-xl px-6 py-3 active:bg-[#4a733e]">
+            <Text className="text-sm font-ibm-bold text-white">ลองใหม่</Text>
+          </TouchableOpacity>
+        </View>
       ) : (
         <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
 
@@ -209,14 +265,6 @@ export default function ApplyShopScreen() {
               <FontAwesome name="clock-o" size={18} color="#d97706" />
               <Text className="text-xs font-ibm-bold text-amber-700 ml-2.5 flex-1">
                 ใบสมัครของคุณอยู่ระหว่างรอการตรวจสอบจากแอดมิน
-              </Text>
-            </View>
-          )}
-          {status === 'approved' && (
-            <View className="bg-green-50 border border-green-200 rounded-xl p-4 mb-4 flex-row items-center">
-              <FontAwesome name="check-circle" size={18} color="#059669" />
-              <Text className="text-xs font-ibm-bold text-green-700 ml-2.5 flex-1">
-                ร้านค้าของคุณได้รับการอนุมัติแล้ว! ไปที่ "เข้าสู่ระบบร้านค้า" เพื่อเริ่มลงขายสินค้าได้เลย
               </Text>
             </View>
           )}
@@ -247,6 +295,7 @@ export default function ApplyShopScreen() {
                   placeholderTextColor="#a0aec0"
                   value={shopName}
                   onChangeText={setShopName}
+                  editable={showForm}
                 />
               </View>
             </View>
@@ -257,7 +306,7 @@ export default function ApplyShopScreen() {
                 {CATEGORIES.map((c) => (
                   <TouchableOpacity
                     key={c}
-                    onPress={() => setCategory(c)}
+                    onPress={() => showForm && setCategory(c)}
                     className={`px-3.5 py-2 rounded-full border mr-2 ${
                       category === c ? 'bg-[#5b8c4d] border-[#5b8c4d]' : 'bg-white border-slate-200'
                     }`}
@@ -282,6 +331,7 @@ export default function ApplyShopScreen() {
                   multiline
                   numberOfLines={3}
                   textAlignVertical="top"
+                  editable={showForm}
                 />
               </View>
             </View>
@@ -298,6 +348,7 @@ export default function ApplyShopScreen() {
                   multiline
                   numberOfLines={2}
                   textAlignVertical="top"
+                  editable={showForm}
                 />
               </View>
             </View>
@@ -313,6 +364,7 @@ export default function ApplyShopScreen() {
                     value={age}
                     onChangeText={setAge}
                     keyboardType="number-pad"
+                    editable={showForm}
                   />
                 </View>
               </View>
@@ -326,6 +378,7 @@ export default function ApplyShopScreen() {
                     value={memberCount}
                     onChangeText={setMemberCount}
                     keyboardType="number-pad"
+                    editable={showForm}
                   />
                 </View>
               </View>
@@ -344,35 +397,41 @@ export default function ApplyShopScreen() {
               label="ภาพถ่ายหน้าตัวเอง"
               hint="ถ่ายรูปหน้าตรงให้เห็นใบหน้าชัดเจนเพื่อยืนยันตัวตน"
               required
-              uri={selfieUri}
-              onPick={() => pickDocument(setSelfieUri)}
+              uri={selfieAsset?.uri || existingSelfieUrl}
+              onPick={() => showForm && pickDocument(setSelfieAsset)}
             />
             <DocumentPicker
               label="สำเนาบัตรประชาชน"
               hint="ถ่ายรูปหรือแนบไฟล์บัตรประชาชนให้เห็นข้อมูลชัดเจน"
               required
-              uri={idCardUri}
-              onPick={() => pickDocument(setIdCardUri)}
+              uri={idCardAsset?.uri || existingIdCardUrl}
+              onPick={() => showForm && pickDocument(setIdCardAsset)}
             />
             <DocumentPicker
               label="ทะเบียนเกษตรกร / เอกสารรับรองแหล่งผลิต"
               hint="แนบได้ถ้ามี ช่วยให้ร้านค้าของคุณน่าเชื่อถือมากขึ้น"
               required={false}
-              uri={farmerRegUri}
-              onPick={() => pickDocument(setFarmerRegUri)}
+              uri={farmerRegAsset?.uri || existingFarmerRegUrl}
+              onPick={() => showForm && pickDocument(setFarmerRegAsset)}
             />
           </View>
 
           <TouchableOpacity
             onPress={handleSubmit}
-            disabled={isSubmitting}
-            className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c]"
+            disabled={isSubmitting || status === 'pending'}
+            className={`rounded-xl py-3.5 items-center justify-center ${
+              status === 'pending' ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+            }`}
           >
             {isSubmitting ? (
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
               <Text className="text-base font-ibm-bold text-white">
-                {status === 'rejected' ? 'ส่งใบสมัครใหม่' : 'ส่งใบสมัครเปิดร้านค้า'}
+                {status === 'pending'
+                  ? 'รอการตรวจสอบ'
+                  : status === 'rejected'
+                  ? 'ส่งใบสมัครใหม่'
+                  : 'ส่งใบสมัครเปิดร้านค้า'}
               </Text>
             )}
           </TouchableOpacity>

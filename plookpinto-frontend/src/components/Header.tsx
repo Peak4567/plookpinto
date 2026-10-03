@@ -22,11 +22,6 @@ export default function Header() {
           <Link href="/notification" asChild>
             <TouchableOpacity style={{ position: 'relative' }}>
               <FontAwesome name="bell-o" size={22} color="#475569" />
-              <View style={{
-                position: 'absolute', top: -2, right: -2,
-                width: 8, height: 8, borderRadius: 4,
-                backgroundColor: '#5b8c4d',
-              }} />
             </TouchableOpacity>
           </Link>
           <Link href="/cart" asChild>

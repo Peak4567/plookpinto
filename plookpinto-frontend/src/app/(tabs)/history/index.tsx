@@ -1,26 +1,33 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { formatDateTime } from '../../../lib/format';
+import { getSession } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
+import { firstParam } from '../../../lib/validate';
 
 const TABS = [
   { id: 'all', title: 'ทั้งหมด' },
-  { id: 'pending', title: 'ที่ต้องชำระ' },
   { id: 'toShip', title: 'ที่ต้องจัดส่ง' },
   { id: 'toReceive', title: 'ที่ต้องได้รับ' },
-  { id: 'toRate', title: 'ให้คะแนน' },
-  { id: 'other', title: 'อื่นๆ' },
+  { id: 'completed', title: 'สำเร็จ' },
+  { id: 'cancelled', title: 'ยกเลิก' },
 ];
+
+// status param ค่าเก่าจากหน้าบัญชี (pending/toRate/other) แมปไปยังแท็บจริงที่ยังมีอยู่
+const LEGACY_STATUS_PARAM: Record<string, string> = {
+  pending: 'all',
+  toRate: 'completed',
+  other: 'cancelled',
+};
 
 // สถานะจริงจากระบบ (paid/shipped/completed/cancelled) แมปเข้ากับแท็บฝั่งผู้ซื้อ
 const STATUS_TO_TAB: Record<string, string> = {
   paid: 'toShip',
   shipped: 'toReceive',
-  completed: 'toRate',
-  cancelled: 'other',
+  completed: 'completed',
+  cancelled: 'cancelled',
 };
 const STATUS_LABEL: Record<string, string> = {
   paid: 'รอจัดส่ง',
@@ -28,6 +35,12 @@ const STATUS_LABEL: Record<string, string> = {
   completed: 'สำเร็จแล้ว',
   cancelled: 'ยกเลิกแล้ว',
 };
+
+function normalizeTab(status?: string): string {
+  if (!status) return 'all';
+  if (TABS.some((tab) => tab.id === status)) return status;
+  return LEGACY_STATUS_PARAM[status] ?? 'all';
+}
 
 interface OrderItem {
   id: number;
@@ -50,41 +63,67 @@ interface Order {
 
 export default function OrderHistoryScreen() {
   const router = useRouter();
-  const { status } = useLocalSearchParams<{ status?: string }>();
-  const initialTab = TABS.some((tab) => tab.id === status) ? (status as string) : 'all';
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const params = useLocalSearchParams<{ status?: string | string[] }>();
+  const statusParam = firstParam(params.status);
+  const [activeTab, setActiveTab] = useState(() => normalizeTab(statusParam));
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    setActiveTab(normalizeTab(statusParam));
+  }, [statusParam]);
 
   useFocusEffect(
     useCallback(() => {
+      let isActive = true;
       const fetchOrders = async () => {
+        setIsLoading(true);
+        setHasError(false);
         try {
-          const userId = await SecureStore.getItemAsync('userId');
-          if (!userId) {
+          const session = await getSession();
+          const currentUserId = session?.userId ?? null;
+          if (!isActive) return;
+
+          if (currentUserId !== userId) {
+            setOrders([]);
+            setUserId(currentUserId);
+          }
+
+          if (!currentUserId) {
             setIsLoading(false);
             return;
           }
+
           const { data, error } = await supabase
             .from('orders')
             .select('id, order_no, subtotal, discount_amount, promo_code, total_amount, status, created_at, order_items(*)')
-            .eq('user_id', userId)
+            .eq('user_id', currentUserId)
             .order('created_at', { ascending: false });
 
-          if (!error && Array.isArray(data)) {
+          if (!isActive) return;
+          if (error || !Array.isArray(data)) {
+            setHasError(true);
+          } else {
             setOrders(
               data.map((o: any) => ({ ...o, created_at: formatDateTime(o.created_at), items: o.order_items || [] }))
             );
           }
         } catch (error) {
           console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
+          if (isActive) setHasError(true);
         } finally {
-          setIsLoading(false);
+          if (isActive) setIsLoading(false);
         }
       };
-      setIsLoading(true);
       fetchOrders();
-    }, [])
+      return () => {
+        isActive = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [reloadKey])
   );
 
   const filtered = orders.filter((order) => activeTab === 'all' || STATUS_TO_TAB[order.status] === activeTab);
@@ -128,6 +167,26 @@ export default function OrderHistoryScreen() {
       {isLoading ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color="#5b8c4d" />
+        </View>
+      ) : !userId ? (
+        <View className="flex-1 items-center justify-center px-8">
+          <FontAwesome name="user-circle-o" size={40} color="#cbd5e1" />
+          <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">
+            กรุณาเข้าสู่ระบบเพื่อดูประวัติการสั่งซื้อ
+          </Text>
+        </View>
+      ) : hasError ? (
+        <View className="flex-1 items-center justify-center px-8">
+          <FontAwesome name="exclamation-circle" size={40} color="#cbd5e1" />
+          <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">
+            ดึงข้อมูลคำสั่งซื้อไม่สำเร็จ กรุณาลองใหม่
+          </Text>
+          <TouchableOpacity
+            onPress={() => setReloadKey((k) => k + 1)}
+            className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+          >
+            <Text className="font-ibm-bold text-white text-sm">ลองใหม่</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 12 }} showsVerticalScrollIndicator={false}>

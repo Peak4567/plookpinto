@@ -1,9 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 export default function HelpCenterScreen() {
+  const router = useRouter();
   const faqs = [
     { id: 1, question: 'วิธีลงทะเบียนเปิดร้านค้าสำหรับผู้ขายใหม่' },
     { id: 2, question: 'ช่องทางการชำระเงินและเงื่อนไขการถอนเงิน' },
@@ -14,12 +15,13 @@ export default function HelpCenterScreen() {
   return (
     <View className="flex-1 bg-[#f8f9fa]">
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-          </TouchableOpacity>
-        </Link>
+        <TouchableOpacity
+          className="flex-row items-center"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/account'))}
+        >
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
+        </TouchableOpacity>
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
           <Text className="text-xl font-ibm-bold text-[#5b8c4d]">ศูนย์ช่วยเหลือ</Text>
         </View>

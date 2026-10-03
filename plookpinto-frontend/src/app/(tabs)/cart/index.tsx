@@ -1,54 +1,127 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCart } from '../../../context/CartContext';
 import { supabase } from '../../../lib/supabase';
+import { getSession } from '../../../lib/session';
+
+interface PromoRow {
+  code: string;
+  discount_type: 'percent' | 'fixed';
+  discount_value: number;
+  min_order_amount: number;
+}
 
 export default function CartScreen() {
   const router = useRouter();
-  const { items, setQty, removeItem, subtotal, clearCart } = useCart();
+  const { items, loaded, setQty, removeItem, subtotal, clearCart, replaceItems } = useCart();
 
   const [promoCode, setPromoCode] = useState('');
-  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<PromoRow | null>(null);
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
-  const [processingOrder, setProcessingOrder] = useState<{ id: string; order_no: string } | null>(null);
-  const [countdown, setCountdown] = useState(5);
+  const isCheckingOutRef = useRef(false);
 
-  useEffect(() => {
-    if (!processingOrder) return;
-    if (countdown <= 0) {
-      const finished = processingOrder;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
+  const appliedPromoRef = useRef(appliedPromo);
+  appliedPromoRef.current = appliedPromo;
+
+  // ตรวจสอบตะกร้าใหม่ทุกครั้งที่กลับมาหน้านี้ (ราคา/สต็อก/สินค้าถูกถอดออก)
+  // รอให้ตะกร้าโหลดจาก storage เสร็จก่อน (loaded) เพื่อไม่ให้ทำงานด้วยข้อมูลเปล่า/ซ้ำ
+  useFocusEffect(
+    useCallback(() => {
+      if (!loaded) return;
+      let active = true;
       (async () => {
-        try {
-          await supabase.from('orders').update({ status: 'shipped' }).eq('id', finished.id);
-        } catch {}
-        setProcessingOrder(null);
-        Alert.alert(
-          'เริ่มจัดส่งแล้ว',
-          `เลขที่คำสั่งซื้อ ${finished.order_no}\nสถานะ: กำลังจัดส่ง — ดูเส้นทางได้ที่ประวัติการสั่งซื้อ`,
-          [{ text: 'ตกลง', onPress: () => router.push('/history') }]
-        );
-      })();
-      return;
-    }
-    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [processingOrder, countdown]);
+        const currentItems = itemsRef.current;
+        if (currentItems.length === 0) return;
+        const ids = currentItems.map((i) => i.product_id);
+        const { data, error } = await supabase
+          .from('v_products_with_shop')
+          .select('id, name, price, image_url, stock, status')
+          .in('id', ids);
+        if (!active || error || !Array.isArray(data)) return;
 
-  const discount = appliedPromo?.discount || 0;
+        const map = new Map(data.map((p: any) => [p.id, p]));
+        let changed = false;
+        const next: typeof currentItems = [];
+        for (const item of currentItems) {
+          const p = map.get(item.product_id);
+          if (!p || (p.status && p.status !== 'อนุมัติ')) {
+            changed = true;
+            continue;
+          }
+          let qty = item.qty;
+          if (typeof p.stock === 'number' && p.stock < qty) {
+            qty = Math.max(0, Math.floor(p.stock));
+            changed = true;
+          }
+          if (qty <= 0) {
+            changed = true;
+            continue;
+          }
+          const price = Number(p.price);
+          if (price !== item.price || p.name !== item.name || p.image_url !== item.image_url) {
+            changed = true;
+          }
+          next.push({ product_id: item.product_id, name: p.name, price, image_url: p.image_url, qty });
+        }
+
+        if (changed) {
+          const newSubtotal = next.reduce((sum, i) => sum + i.price * i.qty, 0);
+          const currentPromo = appliedPromoRef.current;
+          replaceItems(next);
+          if (currentPromo && newSubtotal < currentPromo.min_order_amount) {
+            setAppliedPromo(null);
+            Alert.alert(
+              'แจ้งเตือน',
+              'ตะกร้าสินค้าของคุณมีการอัปเดต (ราคา/สต็อก หรือสินค้าบางรายการไม่พร้อมขายแล้ว) และยอดสั่งซื้อต่ำกว่าขั้นต่ำที่กำหนด จึงยกเลิกส่วนลดให้แล้ว กรุณาตรวจสอบอีกครั้งก่อนสั่งซื้อ'
+            );
+          } else {
+            Alert.alert('แจ้งเตือน', 'ตะกร้าสินค้าของคุณมีการอัปเดต (ราคา/สต็อก หรือสินค้าบางรายการไม่พร้อมขายแล้ว) กรุณาตรวจสอบอีกครั้งก่อนสั่งซื้อ');
+          }
+        }
+      })();
+      return () => {
+        active = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loaded])
+  );
+
+  const discount = useMemo(() => {
+    if (!appliedPromo) return 0;
+    if (subtotal < appliedPromo.min_order_amount) return 0;
+    const raw =
+      appliedPromo.discount_type === 'percent'
+        ? Math.round((subtotal * Number(appliedPromo.discount_value)) / 100)
+        : Number(appliedPromo.discount_value);
+    return Math.min(raw, subtotal);
+  }, [appliedPromo, subtotal]);
+
+  // ถ้ายอดรวมลดต่ำกว่าขั้นต่ำของโค้ด ให้ยกเลิกโค้ดอัตโนมัติ
+  useEffect(() => {
+    if (appliedPromo && subtotal < appliedPromo.min_order_amount) {
+      setAppliedPromo(null);
+      Alert.alert('แจ้งเตือน', 'ยอดสั่งซื้อต่ำกว่าขั้นต่ำที่กำหนด จึงยกเลิกส่วนลดให้แล้ว');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal]);
+
   const total = Math.max(subtotal - discount, 0);
 
   const handleApplyPromo = async () => {
-    if (!promoCode.trim()) return;
+    const code = promoCode.trim().toUpperCase();
+    if (!code) return;
     setIsApplyingPromo(true);
     try {
       const { data: promo, error } = await supabase
         .from('promo_codes')
-        .select('*')
-        .ilike('code', promoCode.trim())
+        .select('code, discount_type, discount_value, min_order_amount, is_active, expires_at')
+        .eq('code', code)
         .eq('is_active', true)
         .maybeSingle();
 
@@ -60,14 +133,13 @@ export default function CartScreen() {
         throw new Error(`ยอดสั่งซื้อขั้นต่ำ ฿${Number(promo.min_order_amount).toLocaleString()} จึงจะใช้โค้ดนี้ได้`);
       }
 
-      let discountValue =
-        promo.discount_type === 'percent'
-          ? Math.round((subtotal * Number(promo.discount_value)) / 100)
-          : Number(promo.discount_value);
-      discountValue = Math.min(discountValue, subtotal);
-
-      setAppliedPromo({ code: promo.code, discount: discountValue });
-      Alert.alert('สำเร็จ', `ใช้โค้ด ${promo.code} แล้ว ได้ส่วนลด ฿${discountValue.toLocaleString()}`);
+      setAppliedPromo({
+        code: promo.code,
+        discount_type: promo.discount_type,
+        discount_value: Number(promo.discount_value),
+        min_order_amount: Number(promo.min_order_amount),
+      });
+      Alert.alert('สำเร็จ', `ใช้โค้ด ${promo.code} แล้ว`);
     } catch (error) {
       setAppliedPromo(null);
       Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถใช้โค้ดได้');
@@ -76,31 +148,69 @@ export default function CartScreen() {
     }
   };
 
-  const handleCheckout = async () => {
-    const userId = await SecureStore.getItemAsync('userId');
-    if (!userId) {
-      Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนสั่งซื้อสินค้าครับ');
-      return;
-    }
+  const buildShippingAddress = async (userId: string): Promise<string | null> => {
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('house_number, village, soi, road, sub_district, district, province, postal_code')
+      .eq('id', Number(userId))
+      .maybeSingle();
 
+    if (error || !user) return null;
+    if (!user.house_number || !user.sub_district || !user.district || !user.province) return null;
+
+    const parts = [
+      `บ้านเลขที่ ${user.house_number}`,
+      user.village ? `หมู่บ้าน ${user.village}` : null,
+      user.soi ? `ซอย ${user.soi}` : null,
+      user.road ? `ถนน ${user.road}` : null,
+      `ตำบล${user.sub_district}`,
+      `อำเภอ${user.district}`,
+      `จังหวัด${user.province}`,
+      user.postal_code || null,
+    ].filter(Boolean);
+
+    return parts.join(' ');
+  };
+
+  const handleCheckout = async () => {
+    if (isCheckingOutRef.current) return;
+    isCheckingOutRef.current = true;
     setIsCheckingOut(true);
+
     try {
+      const session = await getSession();
+      if (!session) {
+        Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนสั่งซื้อสินค้าครับ');
+        return;
+      }
+
+      const shippingAddress = await buildShippingAddress(session.userId);
+      if (!shippingAddress) {
+        Alert.alert('ยังไม่มีที่อยู่จัดส่ง', 'กรุณาเพิ่มที่อยู่จัดส่งก่อนทำการสั่งซื้อ', [
+          { text: 'ยกเลิก', style: 'cancel' },
+          { text: 'ไปเพิ่มที่อยู่', onPress: () => router.push('/account/edit-address') },
+        ]);
+        return;
+      }
+
       const { data, error } = await supabase.rpc('create_order', {
-        p_user_id: Number(userId),
-        p_items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })),
+        p_user_id: Number(session.userId),
+        p_items: itemsRef.current.map((i) => ({ product_id: i.product_id, qty: i.qty })),
         p_promo_code: appliedPromo?.code || null,
-        p_shipping_address: null,
+        p_shipping_address: shippingAddress,
       });
       if (error) throw new Error(error.message);
 
+      const orderNo = data?.order?.order_no;
       clearCart();
       setAppliedPromo(null);
       setPromoCode('');
-      setCountdown(5);
-      setProcessingOrder({ id: String(data.order.id), order_no: data.order.order_no });
+      router.replace('/history');
+      Alert.alert('สั่งซื้อสำเร็จ', orderNo ? `เลขที่ ${orderNo}` : 'คำสั่งซื้อของคุณถูกบันทึกแล้ว');
     } catch (error) {
       Alert.alert('สั่งซื้อไม่สำเร็จ', error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
     } finally {
+      isCheckingOutRef.current = false;
       setIsCheckingOut(false);
     }
   };
@@ -196,7 +306,7 @@ export default function CartScreen() {
               <Text className="font-ibm text-slate-500 text-xs">ยอดรวมสินค้า</Text>
               <Text className="font-ibm-bold text-slate-700 text-xs">฿{subtotal.toLocaleString()}</Text>
             </View>
-            {appliedPromo && (
+            {appliedPromo && discount > 0 && (
               <View className="flex-row justify-between mb-1">
                 <Text className="font-ibm text-slate-500 text-xs">ส่วนลด ({appliedPromo.code})</Text>
                 <Text className="font-ibm-bold text-red-500 text-xs">-฿{discount.toLocaleString()}</Text>
@@ -221,19 +331,6 @@ export default function CartScreen() {
           </View>
         </>
       )}
-
-      <Modal visible={!!processingOrder} transparent animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,17,0.55)', alignItems: 'center', justifyContent: 'center' }}>
-          <View className="bg-white rounded-2xl p-6 items-center" style={{ width: 260 }}>
-            <View className="w-16 h-16 rounded-full bg-[#eef4ea] items-center justify-center mb-4">
-              <FontAwesome name="motorcycle" size={28} color="#5b8c4d" />
-            </View>
-            <Text className="font-ibm-bold text-slate-800 text-sm mb-1">กำลังเตรียมจัดส่งสินค้า...</Text>
-            <Text className="font-ibm text-slate-400 text-xs mb-4">คำสั่งซื้อ {processingOrder?.order_no}</Text>
-            <Text className="font-ibm-bold text-[#5b8c4d]" style={{ fontSize: 34 }}>{countdown}</Text>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }

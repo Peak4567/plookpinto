@@ -1,8 +1,9 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../../../../lib/supabase';
+import { firstParam } from '../../../../lib/validate';
 
 const POLL_INTERVAL_MS = 4000;
 
@@ -18,7 +19,9 @@ const formatTime = (iso: string) =>
 
 export default function AdminChatDetailScreen() {
   const router = useRouter();
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const params = useLocalSearchParams<{ id: string; name?: string }>();
+  const id = firstParam(params.id);
+  const name = firstParam(params.name);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -29,16 +32,30 @@ export default function AdminChatDetailScreen() {
     try {
       const { data, error } = await supabase
         .from('messages')
-        .select('id, sender_type, message, created_at')
+        .select('id, sender_type, message, created_at, is_read')
         .eq('conversation_id', id)
         .order('created_at', { ascending: true });
-      if (!error && Array.isArray(data)) setMessages(data as unknown as Message[]);
-      await supabase
-        .from('messages')
-        .update({ is_read: true })
-        .eq('conversation_id', id)
-        .eq('sender_type', 'user')
-        .eq('is_read', false);
+      if (!error && Array.isArray(data)) {
+        setMessages((prev) => {
+          const byId = new Map(prev.map((m) => [m.id, m]));
+          for (const m of data as unknown as Message[]) {
+            byId.set(m.id, m);
+          }
+          return Array.from(byId.values()).sort(
+            (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+          );
+        });
+      }
+
+      const hasUnread = Array.isArray(data) && data.some((m: any) => m.sender_type === 'user' && m.is_read === false);
+      if (hasUnread) {
+        await supabase
+          .from('messages')
+          .update({ is_read: true })
+          .eq('conversation_id', id)
+          .eq('sender_type', 'user')
+          .eq('is_read', false);
+      }
     } catch (error) {
       console.error('ดึงข้อความล้มเหลว:', error);
     } finally {
@@ -56,9 +73,9 @@ export default function AdminChatDetailScreen() {
   );
 
   const handleSend = async () => {
+    if (isSending) return;
     const text = inputText.trim();
     if (!text) return;
-    setInputText('');
     setIsSending(true);
     try {
       const { data, error } = await supabase
@@ -66,12 +83,14 @@ export default function AdminChatDetailScreen() {
         .insert({ conversation_id: id, sender_type: 'admin', message: text })
         .select('id, sender_type, message, created_at')
         .single();
-      if (error) throw error;
+      if (error || !data) throw error ?? new Error('ส่งข้อความไม่สำเร็จ');
       await supabase.from('conversations').update({ updated_at: new Date().toISOString() }).eq('id', id);
+      setInputText('');
       setMessages((prev) => [...prev, data as unknown as Message]);
       setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (error) {
       console.error('ส่งข้อความล้มเหลว:', error);
+      Alert.alert('ผิดพลาด', 'ไม่สามารถส่งข้อความได้ กรุณาลองใหม่');
     } finally {
       setIsSending(false);
     }

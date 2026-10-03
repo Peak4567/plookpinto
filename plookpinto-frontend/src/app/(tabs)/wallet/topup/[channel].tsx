@@ -1,9 +1,13 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { getSession } from '../../../../lib/session';
 import { supabase } from '../../../../lib/supabase';
+import { firstParam, parseMoney } from '../../../../lib/validate';
+
+const MIN_TOPUP = 20;
+const MAX_TOPUP = 50000;
 
 const CHANNEL_LABELS: Record<string, string> = {
   truemoney: 'TrueMoney Wallet',
@@ -18,56 +22,70 @@ const QUICK_AMOUNTS = [100, 300, 500, 1000, 2000];
 
 export default function TopUpAmountScreen() {
   const router = useRouter();
-  const { channel } = useLocalSearchParams<{ channel: string }>();
-  const channelLabel = CHANNEL_LABELS[String(channel)] || 'ช่องทางเติมเงิน';
+  const params = useLocalSearchParams<{ channel: string | string[] }>();
+  const channel = firstParam(params.channel);
+  const channelLabel = CHANNEL_LABELS[channel] || 'ช่องทางเติมเงิน';
 
   const [step, setStep] = useState<'amount' | 'qr'>('amount');
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmedAmount, setConfirmedAmount] = useState(0);
+  const isSubmittingRef = useRef(false);
 
   const numAmount = Number(amount) || 0;
 
   const handleGenerateQr = () => {
-    if (numAmount <= 0) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนเงินก่อนสร้าง QR');
+    const parsed = parseMoney(amount, { min: MIN_TOPUP, max: MAX_TOPUP });
+    if (parsed === null) {
+      Alert.alert(
+        'แจ้งเตือน',
+        `กรุณากรอกจำนวนเงินให้ถูกต้อง (ขั้นต่ำ ฿${MIN_TOPUP.toLocaleString()} สูงสุด ฿${MAX_TOPUP.toLocaleString()})`
+      );
       return;
     }
+    setConfirmedAmount(parsed);
     const ref = `PP${Date.now().toString().slice(-8)}`;
     setReference(ref);
     setStep('qr');
   };
 
   const handleConfirmPaid = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      if (!userId) {
+      const session = await getSession();
+      if (!session) {
         Alert.alert('ผิดพลาด', 'ไม่พบบัญชีผู้ใช้งาน กรุณาเข้าสู่ระบบใหม่');
         return;
       }
       const { data: newBalance, error } = await supabase.rpc('adjust_wallet_balance', {
-        p_user_id: Number(userId),
-        p_amount: numAmount,
+        p_user_id: Number(session.userId),
+        p_amount: confirmedAmount,
         p_type: 'credit',
         p_reason: `เติมเงินผ่าน ${channelLabel} (โหมดสาธิต)`,
         p_created_by: 'user-topup',
       });
       if (!error) {
-        Alert.alert('เติมเงินสำเร็จ', `ยอดคงเหลือล่าสุด ฿${Number(newBalance).toLocaleString(undefined, { minimumFractionDigits: 2 })}`, [
-          { text: 'ตกลง', onPress: () => router.replace('/wallet') },
-        ]);
+        const balanceText =
+          typeof newBalance === 'number'
+            ? `ยอดคงเหลือล่าสุด ฿${newBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}`
+            : 'เติมเงินเข้ากระเป๋าเรียบร้อยแล้ว';
+        router.replace('/wallet');
+        Alert.alert('เติมเงินสำเร็จ', balanceText);
       } else {
         Alert.alert('ผิดพลาด', error.message || 'ไม่สามารถเติมเงินได้');
       }
     } catch {
       Alert.alert('ผิดพลาด', 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
-  const qrPayload = encodeURIComponent(`PLOOKPINTO-TOPUP|${channelLabel}|${numAmount.toFixed(2)}|${reference}`);
+  const qrPayload = encodeURIComponent(`PLOOKPINTO-TOPUP|${channelLabel}|${confirmedAmount.toFixed(2)}|${reference}`);
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${qrPayload}`;
 
   return (
@@ -119,7 +137,7 @@ export default function TopUpAmountScreen() {
           <View className="items-center">
             <Text className="font-ibm-bold text-xs text-slate-400 mb-1">ยอดเงินที่ต้องชำระ</Text>
             <Text className="font-ibm-bold text-3xl text-slate-800 mb-5">
-              ฿{numAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              ฿{confirmedAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </Text>
 
             <View className="bg-white rounded-xl border border-slate-200 p-4 items-center">

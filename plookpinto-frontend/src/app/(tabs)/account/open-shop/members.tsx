@@ -1,9 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { getSession } from '../../../../lib/session';
 import { supabase } from '../../../../lib/supabase';
+import { isValidThaiPhone } from '../../../../lib/validate';
 
 interface Member {
   id: number;
@@ -28,37 +29,65 @@ export default function ShopMembersScreen() {
     useCallback(() => {
       const fetchAll = async () => {
         try {
-          const userId = await SecureStore.getItemAsync('userId');
-          if (!userId) {
+          const session = await getSession();
+          if (!session) {
             setIsLoading(false);
+            router.replace('/login');
             return;
           }
-          const { data: shop } = await supabase.from('shops').select('id').eq('user_id', userId).maybeSingle();
-          if (!shop) {
+          const { data: shop, error: shopError } = await supabase
+            .from('shops')
+            .select('id, status')
+            .eq('user_id', Number(session.userId))
+            .maybeSingle();
+
+          if (shopError) {
             setIsLoading(false);
+            Alert.alert('ผิดพลาด', 'ไม่สามารถตรวจสอบสถานะร้านค้าได้');
+            router.back();
+            return;
+          }
+          if (!shop || shop.status !== 'approved') {
+            setIsLoading(false);
+            Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
+            router.replace('/account/open-shop');
             return;
           }
           setShopId(shop.id);
-          const { data: membersData } = await supabase
+          const { data: membersData, error: membersError } = await supabase
             .from('shop_members')
             .select('id, name, role, phone, created_at')
             .eq('shop_id', shop.id)
             .order('created_at', { ascending: false });
-          if (Array.isArray(membersData)) setMembers(membersData as Member[]);
+          if (membersError) {
+            Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลสมาชิกร้านได้');
+          } else if (Array.isArray(membersData)) {
+            setMembers(membersData as Member[]);
+          }
         } catch (error) {
           console.error('ดึงข้อมูลสมาชิกร้านล้มเหลว:', error);
+          Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลได้');
         } finally {
           setIsLoading(false);
         }
       };
       setIsLoading(true);
       fetchAll();
-    }, [])
+    }, [router])
   );
+
+  const handleCloseModal = () => {
+    if (isSaving) return;
+    setModalVisible(false);
+  };
 
   const handleAdd = async () => {
     if (!shopId || !name.trim()) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อสมาชิก');
+      return;
+    }
+    if (phone.trim() && !isValidThaiPhone(phone.trim())) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกเบอร์โทรให้ถูกต้อง');
       return;
     }
     setIsSaving(true);
@@ -90,8 +119,13 @@ export default function ShopMembersScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const { error } = await supabase.from('shop_members').delete().eq('id', member.id).eq('shop_id', shopId);
-            if (error) throw new Error('ลบสมาชิกไม่สำเร็จ');
+            const { data, error } = await supabase
+              .from('shop_members')
+              .delete()
+              .eq('id', member.id)
+              .eq('shop_id', shopId)
+              .select('id');
+            if (error || !data || data.length === 0) throw new Error('ลบสมาชิกไม่สำเร็จ');
             setMembers((prev) => prev.filter((m) => m.id !== member.id));
           } catch (error) {
             Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถลบสมาชิกได้');
@@ -157,7 +191,7 @@ export default function ShopMembersScreen() {
         </ScrollView>
       )}
 
-      <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
+      <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={handleCloseModal}>
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,17,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
           <View className="bg-white rounded-2xl p-5 w-full">
             <Text className="text-base font-ibm-bold text-slate-800 mb-4">เพิ่มสมาชิกในร้าน</Text>
@@ -178,7 +212,7 @@ export default function ShopMembersScreen() {
             </View>
 
             <View className="flex-row" style={{ gap: 10 }}>
-              <TouchableOpacity onPress={() => setModalVisible(false)} className="flex-1 bg-slate-100 rounded-xl py-3 items-center">
+              <TouchableOpacity onPress={handleCloseModal} disabled={isSaving} className="flex-1 bg-slate-100 rounded-xl py-3 items-center">
                 <Text className="text-sm font-ibm-bold text-slate-600">ยกเลิก</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={handleAdd} disabled={isSaving} className="flex-1 bg-[#5b8c4d] rounded-xl py-3 items-center">

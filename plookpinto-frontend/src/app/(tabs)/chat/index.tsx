@@ -1,9 +1,9 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { getSession } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
 
 const POLL_INTERVAL_MS = 4000;
@@ -26,58 +27,94 @@ interface Message {
 const formatTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 
+function mergeMessages(prev: Message[], incoming: Message[]): Message[] {
+  const byId = new Map<number, Message>();
+  for (const m of prev) byId.set(m.id, m);
+  for (const m of incoming) byId.set(m.id, m);
+  return Array.from(byId.values()).sort((a, b) => a.id - b.id);
+}
+
 export default function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(true);
   const scrollViewRef = useRef<ScrollView>(null);
   const userIdRef = useRef<string | null>(null);
   const conversationIdRef = useRef<number | null>(null);
+  const conversationPromiseRef = useRef<Promise<number | null> | null>(null);
 
-  const getOrCreateConversationId = async (userId: string) => {
-    if (conversationIdRef.current) return conversationIdRef.current;
-    const { data: existing } = await supabase
-      .from('conversations')
-      .select('id')
-      .eq('user_id', Number(userId))
-      .maybeSingle();
-    if (existing) {
-      conversationIdRef.current = existing.id;
-      return existing.id;
-    }
-    const { data: created, error } = await supabase
-      .from('conversations')
-      .insert({ user_id: Number(userId) })
-      .select('id')
-      .single();
-    if (error || !created) return null;
-    conversationIdRef.current = created.id;
-    return created.id;
-  };
+  const getOrCreateConversationId = useCallback((userId: string): Promise<number | null> => {
+    if (conversationIdRef.current) return Promise.resolve(conversationIdRef.current);
+    if (conversationPromiseRef.current) return conversationPromiseRef.current;
+
+    const promise = (async () => {
+      try {
+        const { data: existing } = await supabase
+          .from('conversations')
+          .select('id')
+          .eq('user_id', Number(userId))
+          .order('id', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+        if (existing) {
+          conversationIdRef.current = existing.id;
+          return existing.id;
+        }
+        const { data: created, error } = await supabase
+          .from('conversations')
+          .insert({ user_id: Number(userId) })
+          .select('id')
+          .single();
+        if (error || !created) return null;
+        conversationIdRef.current = created.id;
+        return created.id;
+      } finally {
+        conversationPromiseRef.current = null;
+      }
+    })();
+
+    conversationPromiseRef.current = promise;
+    return promise;
+  }, []);
 
   const fetchMessages = useCallback(async () => {
-    const userId = userIdRef.current || (await SecureStore.getItemAsync('userId'));
-    if (!userId) {
+    const session = await getSession();
+    const currentUserId = session?.userId ?? null;
+
+    if (currentUserId !== userIdRef.current) {
+      // ผู้ใช้เปลี่ยน (ออกจากระบบ/เข้าใหม่) — ล้าง state เดิมทั้งหมด
+      userIdRef.current = currentUserId;
+      conversationIdRef.current = null;
+      conversationPromiseRef.current = null;
+      setMessages([]);
+    }
+
+    if (!currentUserId) {
+      setIsLoggedIn(false);
       setIsLoading(false);
       return;
     }
-    userIdRef.current = userId;
+    setIsLoggedIn(true);
+
     try {
-      const conversationId = await getOrCreateConversationId(userId);
+      const conversationId = await getOrCreateConversationId(currentUserId);
       if (!conversationId) return;
       const { data, error } = await supabase
         .from('messages')
         .select('id, sender_type, message, created_at')
         .eq('conversation_id', conversationId)
         .order('created_at', { ascending: true });
-      if (!error && Array.isArray(data)) setMessages(data as unknown as Message[]);
+      if (!error && Array.isArray(data)) {
+        setMessages((prev) => mergeMessages(prev, data as unknown as Message[]));
+      }
     } catch (error) {
       console.error('ดึงข้อความล้มเหลว:', error);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [getOrCreateConversationId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -90,7 +127,7 @@ export default function ChatScreen() {
 
   const handleSend = async () => {
     const text = inputText.trim();
-    if (!text || !userIdRef.current) return;
+    if (!text || !userIdRef.current || isSending) return;
 
     setInputText('');
     setIsSending(true);
@@ -104,10 +141,12 @@ export default function ChatScreen() {
         .single();
       if (error) throw error;
       await supabase.from('conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId);
-      setMessages((prev) => [...prev, data as unknown as Message]);
+      setMessages((prev) => mergeMessages(prev, [data as unknown as Message]));
       setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (error) {
       console.error('ส่งข้อความล้มเหลว:', error);
+      setInputText(text);
+      Alert.alert('ส่งข้อความไม่สำเร็จ', 'กรุณาลองส่งข้อความอีกครั้ง');
     } finally {
       setIsSending(false);
     }
@@ -136,7 +175,7 @@ export default function ChatScreen() {
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="small" color="#5b8c4d" />
         </View>
-      ) : !userIdRef.current ? (
+      ) : !isLoggedIn ? (
         <View className="flex-1 items-center justify-center px-8">
           <Text className="text-xs font-ibm-bold text-slate-400 text-center">กรุณาเข้าสู่ระบบก่อนเริ่มแชทครับ</Text>
         </View>
@@ -174,28 +213,30 @@ export default function ChatScreen() {
         </ScrollView>
       )}
 
-      <View className="bg-white p-4 border-t border-slate-100 flex-row items-center pb-8">
-        <View className="flex-1 bg-[#f5f6f4] rounded-xl px-4 py-2 border border-slate-200 flex-row items-center">
-          <TextInput
-            className="flex-1 text-slate-800 font-ibm-bold text-sm max-h-20 p-0 m-0"
-            placeholder="พิมพ์ข้อความของคุณ..."
-            placeholderTextColor="#a0aec0"
-            multiline
-            value={inputText}
-            onChangeText={setInputText}
-          />
-        </View>
+      {isLoggedIn && (
+        <View className="bg-white p-4 border-t border-slate-100 flex-row items-center pb-8">
+          <View className="flex-1 bg-[#f5f6f4] rounded-xl px-4 py-2 border border-slate-200 flex-row items-center">
+            <TextInput
+              className="flex-1 text-slate-800 font-ibm-bold text-sm max-h-20 p-0 m-0"
+              placeholder="พิมพ์ข้อความของคุณ..."
+              placeholderTextColor="#a0aec0"
+              multiline
+              value={inputText}
+              onChangeText={setInputText}
+            />
+          </View>
 
-        <TouchableOpacity
-          className={`w-10 h-10 items-center justify-center rounded-full ml-2 ${
-            inputText.trim() ? 'bg-[#6b9649]' : 'bg-slate-200'
-          }`}
-          onPress={handleSend}
-          disabled={!inputText.trim() || isSending}
-        >
-          <FontAwesome name="paper-plane" size={16} color={inputText.trim() ? '#ffffff' : '#a0aec0'} />
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            className={`w-10 h-10 items-center justify-center rounded-full ml-2 ${
+              inputText.trim() ? 'bg-[#6b9649]' : 'bg-slate-200'
+            }`}
+            onPress={handleSend}
+            disabled={!inputText.trim() || isSending}
+          >
+            <FontAwesome name="paper-plane" size={16} color={inputText.trim() ? '#ffffff' : '#a0aec0'} />
+          </TouchableOpacity>
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }

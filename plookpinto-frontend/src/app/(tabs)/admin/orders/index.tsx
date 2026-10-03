@@ -37,7 +37,10 @@ export default function AdminOrdersScreen() {
   const [isFetching, setIsFetching] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
+  const [loadError, setLoadError] = useState(false);
+
   const fetchOrders = async () => {
+    setLoadError(false);
     try {
       const { data, error } = await supabase
         .from('orders')
@@ -45,6 +48,7 @@ export default function AdminOrdersScreen() {
         .order('created_at', { ascending: false });
       if (error || !Array.isArray(data)) {
         setOrders([]);
+        setLoadError(true);
         return;
       }
       setOrders(
@@ -64,6 +68,7 @@ export default function AdminOrdersScreen() {
       );
     } catch {
       setOrders([]);
+      setLoadError(true);
     } finally {
       setIsFetching(false);
     }
@@ -78,8 +83,18 @@ export default function AdminOrdersScreen() {
     if (!next) return;
     setUpdatingId(order.id);
     try {
-      const { error } = await supabase.from('orders').update({ status: next }).eq('id', order.id);
+      const { data, error } = await supabase
+        .from('orders')
+        .update({ status: next })
+        .eq('id', order.id)
+        .eq('status', order.status)
+        .select('id');
       if (error) throw error;
+      if (!data || data.length === 0) {
+        Alert.alert('แจ้งเตือน', 'สถานะถูกเปลี่ยนไปแล้ว กรุณารีเฟรช');
+        await fetchOrders();
+        return;
+      }
       setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: next } : o)));
     } catch {
       Alert.alert('ผิดพลาด', 'ไม่สามารถอัปเดตสถานะได้');
@@ -89,31 +104,63 @@ export default function AdminOrdersScreen() {
   };
 
   const cancelOrder = (order: Order) => {
-    Alert.alert('ยกเลิกคำสั่งซื้อ', `ต้องการยกเลิกคำสั่งซื้อ ${order.order_no} ใช่หรือไม่?`, [
-      { text: 'ไม่', style: 'cancel' },
-      {
-        text: 'ยกเลิกคำสั่งซื้อ',
-        style: 'destructive',
-        onPress: async () => {
-          setUpdatingId(order.id);
-          try {
-            const { error } = await supabase.from('orders').update({ status: 'cancelled' }).eq('id', order.id);
-            if (error) throw error;
-            setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: 'cancelled' } : o)));
-          } catch {
-            Alert.alert('ผิดพลาด', 'ไม่สามารถยกเลิกคำสั่งซื้อได้');
-          } finally {
-            setUpdatingId(null);
-          }
+    Alert.alert(
+      'ยกเลิกคำสั่งซื้อ',
+      `ต้องการยกเลิกคำสั่งซื้อ ${order.order_no} ใช่หรือไม่?\n\nคำเตือน: การยกเลิกจะไม่คืนเงินเข้ากระเป๋าผู้ซื้ออัตโนมัติ`,
+      [
+        { text: 'ไม่', style: 'cancel' },
+        {
+          text: 'ยกเลิกคำสั่งซื้อ',
+          style: 'destructive',
+          onPress: async () => {
+            setUpdatingId(order.id);
+            try {
+              const { data, error } = await supabase
+                .from('orders')
+                .update({ status: 'cancelled' })
+                .eq('id', order.id)
+                .eq('status', order.status)
+                .select('id');
+              if (error) throw error;
+              if (!data || data.length === 0) {
+                Alert.alert('แจ้งเตือน', 'สถานะถูกเปลี่ยนไปแล้ว กรุณารีเฟรช');
+                await fetchOrders();
+                return;
+              }
+              setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: 'cancelled' } : o)));
+            } catch {
+              Alert.alert('ผิดพลาด', 'ไม่สามารถยกเลิกคำสั่งซื้อได้');
+            } finally {
+              setUpdatingId(null);
+            }
+          },
         },
-      },
-    ]);
+      ]
+    );
   };
 
   if (isFetching) {
     return (
       <View className="flex-1 bg-[#f8fafc] items-center justify-center">
         <ActivityIndicator size="large" color="#5b8c4d" />
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View className="flex-1 bg-[#f8fafc] items-center justify-center px-8">
+        <FontAwesome name="exclamation-triangle" size={28} color="#ef4444" />
+        <Text className="font-ibm-bold text-base text-slate-700 mt-4">โหลดคำสั่งซื้อไม่สำเร็จ</Text>
+        <TouchableOpacity
+          onPress={() => {
+            setIsFetching(true);
+            fetchOrders();
+          }}
+          className="bg-[#6b9649] rounded-xl px-6 py-3 mt-5"
+        >
+          <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+        </TouchableOpacity>
       </View>
     );
   }

@@ -1,10 +1,12 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { DimensionValue, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 export default function ShopRatingScreen() {
-  const ratings = [
+  const router = useRouter();
+
+  const ratings: { stars: string; count: number; percentage: DimensionValue }[] = [
     { stars: '5 ดาว', count: 85, percentage: '85%' },
     { stars: '4 ดาว', count: 12, percentage: '12%' },
     { stars: '3 ดาว', count: 3, percentage: '3%' },
@@ -15,19 +17,23 @@ export default function ShopRatingScreen() {
   return (
     <View className="flex-1 bg-[#f8f9fa]">
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-          </TouchableOpacity>
-        </Link>
+        <TouchableOpacity
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/account/open-shop/manage'))}
+          className="flex-row items-center"
+        >
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
+        </TouchableOpacity>
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">ค่าแนบเฉลี่ยร้าน</Text>
+          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">คะแนนเฉลี่ยร้าน</Text>
         </View>
         <View className="w-10" />
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
+        <View className="mx-4 mb-2 self-start bg-amber-50 border border-amber-200 rounded-full px-3 py-1">
+          <Text className="text-[10px] font-ibm-bold text-amber-600">ข้อมูลตัวอย่าง</Text>
+        </View>
         <View className="mx-4 bg-white rounded-xl border border-slate-200 p-5 mb-4 flex-row items-center justify-between">
           <View className="items-center w-[35%]">
             <Text className="text-4xl font-ibm-bold text-slate-800">4.8</Text>

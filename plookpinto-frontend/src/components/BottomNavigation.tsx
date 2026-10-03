@@ -3,25 +3,18 @@ import { Link, usePathname } from 'expo-router';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 
-const TABS = [
-  { label: 'หน้าแรก',      icon: 'home',          href: '/(tabs)/home'        },
-  { label: 'ร้านปลูกปิ่นโต', icon: 'shopping-bag',  href: '/(tabs)/manage-shop' },
-  { label: 'แชท',           icon: 'comment-o',     href: '/(tabs)/chat'        },
-  { label: 'วิดีโอ',        icon: 'play-circle-o', href: '/(tabs)/video'       },
-  { label: 'บัญชี',         icon: 'user-o',        href: '/(tabs)/account'     },
-] as const;
+const TABS: { label: string; icon: React.ComponentProps<typeof FontAwesome>['name']; href: Parameters<typeof Link>[0]['href']; base: string }[] = [
+  { label: 'หน้าแรก',      icon: 'home',          href: '/(tabs)/home',        base: '/home' },
+  { label: 'ร้านปลูกปิ่นโต', icon: 'shopping-bag',  href: '/(tabs)/manage-shop', base: '/manage-shop' },
+  { label: 'แชท',           icon: 'comment-o',     href: '/(tabs)/chat',        base: '/chat' },
+  { label: 'วิดีโอ',        icon: 'play-circle-o', href: '/(tabs)/video',       base: '/video' },
+  { label: 'บัญชี',         icon: 'user-o',        href: '/(tabs)/account',     base: '/account' },
+];
 
 export default function BottomNavigation() {
   const pathname = usePathname();
 
-  const isActive = (href: string) => {
-    if (href === '/(tabs)/home')        return pathname.includes('/home');
-    if (href === '/(tabs)/video')       return pathname.includes('/video');
-    if (href === '/(tabs)/manage-shop') return pathname.includes('/manage-shop');
-    if (href === '/(tabs)/chat')        return pathname.includes('/chat');
-    if (href === '/(tabs)/account')     return pathname.includes('/account');
-    return false;
-  };
+  const isActive = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
   return (
     <View style={{
@@ -33,12 +26,12 @@ export default function BottomNavigation() {
       paddingTop: 10,
     }}>
       {TABS.map((tab) => {
-        const active = isActive(tab.href);
+        const active = isActive(tab.base);
         return (
-          <Link key={tab.label} href={tab.href as any} asChild>
+          <Link key={tab.label} href={tab.href} asChild>
             <TouchableOpacity className="flex-1 items-center" activeOpacity={0.7}>
               <FontAwesome
-                name={tab.icon as any}
+                name={tab.icon}
                 size={22}
                 color={active ? '#5b8c4d' : '#94a3b8'}
               />

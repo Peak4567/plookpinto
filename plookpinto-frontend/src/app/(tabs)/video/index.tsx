@@ -144,7 +144,7 @@ export default function VideoIndexScreen() {
             <FontAwesome name="arrow-left" size={18} color="#5b8c4d" />
           </TouchableOpacity>
           <View className="mr-2">
-            <FontAwesome name="leaf" size={13} color="#fff" />
+            <FontAwesome name="leaf" size={13} color="#5b8c4d" />
           </View>
           <Text className="font-ibm-bold text-[#5b8c4d] text-lg flex-1">วิดีโอเกษตร</Text>
         </View>
@@ -196,7 +196,7 @@ export default function VideoIndexScreen() {
               {/* Info row */}
               <View className="flex-row px-3 pt-2 pb-2">
                 <View className="mr-2 mt-0.5">
-                  <FontAwesome name="leaf" size={11} color="#fff" />
+                  <FontAwesome name="leaf" size={11} color="#5b8c4d" />
                 </View>
                 <View className="flex-1">
                   <Text className="font-ibm-bold text-slate-800 text-xs leading-4" numberOfLines={2}>

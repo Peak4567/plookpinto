@@ -12,8 +12,15 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
-    if (!username.trim() || !password.trim() || !confirmPassword.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกข้อมูลให้ครบทุกช่องครับ พีค');
+    const trimmedUsername = username.trim();
+
+    if (!trimmedUsername || !password.trim() || !confirmPassword.trim()) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกข้อมูลให้ครบทุกช่องครับ');
+      return;
+    }
+
+    if (trimmedUsername.length < 3 || /\s/.test(trimmedUsername)) {
+      Alert.alert('แจ้งเตือน', 'ชื่อบัญชีต้องมีอย่างน้อย 3 ตัวอักษรและห้ามมีเว้นวรรค');
       return;
     }
 
@@ -21,7 +28,12 @@ export default function RegisterScreen() {
       Alert.alert('แจ้งเตือน', 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษรครับ');
       return;
     }
-    
+
+    if (/\s/.test(password)) {
+      Alert.alert('แจ้งเตือน', 'รหัสผ่านต้องไม่มีเว้นวรรคหรือช่องว่าง');
+      return;
+    }
+
     if (password !== confirmPassword) {
       Alert.alert('แจ้งเตือน', 'รหัสผ่านทั้งสองช่องไม่ตรงกันครับ');
       return;
@@ -31,7 +43,7 @@ export default function RegisterScreen() {
       setLoading(true);
 
       const { error } = await supabase.rpc('register_user', {
-        p_username: username.trim(),
+        p_username: trimmedUsername,
         p_password: password,
       });
 
@@ -39,17 +51,16 @@ export default function RegisterScreen() {
         throw new Error(error.message);
       }
 
-      Alert.alert('สำเร็จ', 'สมัครสมาชิกสำเร็จ!', [
-        { text: 'ตกลง', onPress: () => router.push('/account') }
-      ]);
-      
       setUsername('');
       setPassword('');
       setConfirmPassword('');
 
+      router.replace('/login');
+      Alert.alert('สำเร็จ', 'สมัครสมาชิกสำเร็จ! กรุณาเข้าสู่ระบบเพื่อใช้งานต่อครับ');
+
     } catch (error: any) {
-      // ดักจับ Error แล้วแสดงข้อความจริงจากหลังบ้านให้พีคเห็นทันที
-      Alert.alert('ล้มเหลว', error.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์หลังบ้านได้');
+      // ดักจับ Error แล้วแสดงข้อความจริงจากหลังบ้านให้เห็นทันที
+      Alert.alert('ล้มเหลว', error.message || 'ไม่สามารถสมัครสมาชิกได้ กรุณาลองใหม่อีกครั้ง');
     } finally {
       setLoading(false);
     }
@@ -58,18 +69,22 @@ export default function RegisterScreen() {
   return (
     <View className="flex-1 bg-[#f8f9fa]">
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับหน้าเดิม</Text>
-          </TouchableOpacity>
-        </Link>
-        
+        <TouchableOpacity
+          className="flex-row items-center"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/account'))}
+        >
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับหน้าเดิม</Text>
+        </TouchableOpacity>
+
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
           <Text className="text-xl font-ibm-bold text-[#5b8c4d]">plook pinto</Text>
         </View>
 
-        <TouchableOpacity className="p-1">
+        <TouchableOpacity
+          className="p-1"
+          onPress={() => Alert.alert('แจ้งเตือน', 'ยังไม่รองรับ เร็ว ๆ นี้')}
+        >
           <FontAwesome name="bell" size={22} color="#5b8c4d" />
         </TouchableOpacity>
       </View>
@@ -97,6 +112,8 @@ export default function RegisterScreen() {
                 value={username}
                 onChangeText={setUsername}
                 editable={!loading}
+                autoCapitalize="none"
+                autoCorrect={false}
               />
               <Text className="text-[10px] text-slate-400 font-ibm">ใช้สำหรับแสดงชื่อของคุณในระบบ</Text>
             </View>
@@ -158,12 +175,18 @@ export default function RegisterScreen() {
             <View className="flex-1 h-[1px] bg-slate-200" />
           </View>
 
-          <TouchableOpacity className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center mb-3 active:bg-slate-50">
+          <TouchableOpacity
+            className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center mb-3 active:bg-slate-50"
+            onPress={() => Alert.alert('แจ้งเตือน', 'ยังไม่รองรับ เร็ว ๆ นี้')}
+          >
             <FontAwesome name="google" size={18} color="#ea4335" />
             <Text className="text-xs font-ibm-bold text-slate-700 ml-2">สมัครด้วย Google</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center active:bg-slate-50">
+          <TouchableOpacity
+            className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center active:bg-slate-50"
+            onPress={() => Alert.alert('แจ้งเตือน', 'ยังไม่รองรับ เร็ว ๆ นี้')}
+          >
             <FontAwesome name="facebook-official" size={18} color="#1877f2" />
             <Text className="text-xs font-ibm-bold text-slate-700 ml-2">สมัครด้วย Facebook</Text>
           </TouchableOpacity>

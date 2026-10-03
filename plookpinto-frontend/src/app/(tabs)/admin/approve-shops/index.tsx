@@ -1,11 +1,13 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   ScrollView,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -23,14 +25,6 @@ interface ShopRequest {
   status: ShopStatus;
   reason?: string;
 }
-
-const MOCK_SHOPS: ShopRequest[] = [
-  { id: '1', shop_name: 'บ้านของขวัญ', owner_name: 'สุดา มีโชค', owner_email: 'suda@email.com', category: 'ของขวัญ', submitted_at: '2024-06-20', status: 'pending' },
-  { id: '2', shop_name: 'ฟาร์มสดใหม่', owner_name: 'ประยุทธ เกษตร', owner_email: 'prayuth@email.com', category: 'อาหาร/เกษตร', submitted_at: '2024-06-18', status: 'pending' },
-  { id: '3', shop_name: 'นาฬิกาโบราณ', owner_name: 'วรรณา ชัยชนะ', owner_email: 'wanna@email.com', category: 'ของสะสม', submitted_at: '2024-06-15', status: 'pending' },
-  { id: '4', shop_name: 'เสื้อผ้าเด็ก', owner_name: 'กมลา รักดี', owner_email: 'kamala@email.com', category: 'เสื้อผ้า', submitted_at: '2024-06-10', status: 'approved' },
-  { id: '5', shop_name: 'อิเล็กทรอนิกส์มือสอง', owner_name: 'ชาญ ไฮเทค', owner_email: 'chan@email.com', category: 'อิเล็กทรอนิกส์', submitted_at: '2024-06-05', status: 'rejected', reason: 'เอกสารไม่ครบถ้วน' },
-];
 
 type TabKey = ShopStatus | 'all';
 
@@ -52,41 +46,51 @@ export default function AdminApproveShopsScreen() {
   const [shops, setShops] = useState<ShopRequest[]>([]);
   const [filtered, setFiltered] = useState<ShopRequest[]>([]);
   const [isFetching, setIsFetching] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('pending');
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data, error } = await supabase
-          .from('shops')
-          .select('id, shop_name, category, status, reason, created_at, users(username, first_name, last_name, email)')
-          .order('created_at', { ascending: false });
+  const [rejectModalVisible, setRejectModalVisible] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState<ShopRequest | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
-        if (error || !data) throw error;
+  const fetchShops = useCallback(async () => {
+    setIsFetching(true);
+    setLoadError(false);
+    try {
+      const { data, error } = await supabase
+        .from('shops')
+        .select('id, shop_name, category, status, reason, created_at, users(username, first_name, last_name, email)')
+        .order('created_at', { ascending: false });
 
-        setShops(
-          data.map((row: any) => ({
-            id: String(row.id),
-            shop_name: row.shop_name,
-            owner_name:
-              [row.users?.first_name, row.users?.last_name].filter(Boolean).join(' ') ||
-              row.users?.username ||
-              'ไม่ทราบชื่อ',
-            owner_email: row.users?.email || '',
-            category: row.category || 'ไม่ระบุหมวดหมู่',
-            submitted_at: String(row.created_at).slice(0, 10),
-            status: row.status,
-            reason: row.reason || undefined,
-          }))
-        );
-      } catch {
-        setShops(MOCK_SHOPS);
-      } finally {
-        setIsFetching(false);
-      }
-    })();
+      if (error) throw error;
+
+      setShops(
+        (data ?? []).map((row: any) => ({
+          id: String(row.id),
+          shop_name: row.shop_name,
+          owner_name:
+            [row.users?.first_name, row.users?.last_name].filter(Boolean).join(' ') ||
+            row.users?.username ||
+            'ไม่ทราบชื่อ',
+          owner_email: row.users?.email || '',
+          category: row.category || 'ไม่ระบุหมวดหมู่',
+          submitted_at: String(row.created_at).slice(0, 10),
+          status: row.status,
+          reason: row.reason || undefined,
+        }))
+      );
+    } catch {
+      setShops([]);
+      setLoadError(true);
+    } finally {
+      setIsFetching(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchShops();
+  }, [fetchShops]);
 
   useEffect(() => {
     setFiltered(activeTab === 'all' ? shops : shops.filter((s) => s.status === activeTab));
@@ -97,10 +101,17 @@ export default function AdminApproveShopsScreen() {
   const applyDecision = async (shop: ShopRequest, decision: 'approved' | 'rejected', reason?: string) => {
     setLoadingId(shop.id);
     try {
-      await supabase
+      const { data, error } = await supabase
         .from('shops')
         .update({ status: decision, reason: decision === 'rejected' ? reason || null : null })
-        .eq('id', shop.id);
+        .eq('id', shop.id)
+        .select('id');
+
+      if (error || !data || data.length === 0) {
+        Alert.alert('ข้อผิดพลาด', 'ไม่สำเร็จ — อาจไม่มีสิทธิ์หรือข้อมูลถูกลบไปแล้ว');
+        return;
+      }
+
       setShops((prev) => prev.map((s) => (s.id === shop.id ? { ...s, status: decision, reason } : s)));
       Alert.alert('สำเร็จ', decision === 'approved' ? 'อนุมัติร้านค้าเรียบร้อยแล้ว' : 'ส่งการปฏิเสธแล้ว');
     } catch {
@@ -110,12 +121,26 @@ export default function AdminApproveShopsScreen() {
     }
   };
 
+  const openRejectModal = (shop: ShopRequest) => {
+    setRejectTarget(shop);
+    setRejectReason('');
+    setRejectModalVisible(true);
+  };
+
+  const confirmReject = async () => {
+    if (!rejectTarget) return;
+    if (!rejectReason.trim()) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณาระบุเหตุผลการปฏิเสธ');
+      return;
+    }
+    setRejectModalVisible(false);
+    await applyDecision(rejectTarget, 'rejected', rejectReason.trim());
+    setRejectTarget(null);
+  };
+
   const handleDecision = (shop: ShopRequest, decision: 'approved' | 'rejected') => {
     if (decision === 'rejected') {
-      Alert.prompt('ระบุเหตุผล', 'เหตุผลการปฏิเสธ (ส่งให้เจ้าของร้าน)', async (reason) => {
-        if (!reason) return;
-        await applyDecision(shop, 'rejected', reason);
-      }, 'plain-text');
+      openRejectModal(shop);
     } else {
       Alert.alert('อนุมัติร้านค้า', `คุณต้องการอนุมัติร้าน "${shop.shop_name}" ใช่หรือไม่?`, [
         { text: 'ยกเลิก', style: 'cancel' },
@@ -124,11 +149,46 @@ export default function AdminApproveShopsScreen() {
     }
   };
 
+  const handleReconsider = async (shop: ShopRequest) => {
+    setLoadingId(shop.id);
+    try {
+      const { data, error } = await supabase
+        .from('shops')
+        .update({ status: 'pending', reason: null })
+        .eq('id', shop.id)
+        .select('id');
+
+      if (error || !data || data.length === 0) {
+        Alert.alert('ข้อผิดพลาด', 'ไม่สำเร็จ — อาจไม่มีสิทธิ์หรือข้อมูลถูกลบไปแล้ว');
+        return;
+      }
+
+      setShops((prev) => prev.map((s) => (s.id === shop.id ? { ...s, status: 'pending', reason: undefined } : s)));
+    } catch {
+      Alert.alert('ข้อผิดพลาด', 'ไม่สามารถดำเนินการได้');
+    } finally {
+      setLoadingId(null);
+    }
+  };
+
   if (isFetching) {
     return (
       <View className="flex-1 bg-[#f8fafc] items-center justify-center">
         <ActivityIndicator size="large" color="#fbbf24" />
         <Text className="font-ibm text-xs text-slate-400 mt-4 tracking-wide">กำลังโหลดคำขอร้านค้า...</Text>
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View className="flex-1 bg-[#f8fafc] items-center justify-center px-8">
+        <FontAwesome name="exclamation-triangle" size={28} color="#ef4444" />
+        <Text className="font-ibm-bold text-base text-slate-700 mt-4">โหลดคำขอร้านค้าไม่สำเร็จ</Text>
+        <Text className="font-ibm text-xs text-slate-400 mt-1 text-center">กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่</Text>
+        <TouchableOpacity onPress={fetchShops} className="bg-[#6b9649] rounded-xl px-6 py-3 mt-5">
+          <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -232,7 +292,7 @@ export default function AdminApproveShopsScreen() {
                     </View>
                     <Text className="font-ibm text-xs text-slate-500">โดย: {shop.owner_name}</Text>
                     <Text className="font-ibm text-xs text-slate-400 mb-2">{shop.owner_email}</Text>
-                    
+
                     <View className="flex-row items-center flex-wrap">
                       <View className="flex-row items-center bg-slate-50 px-2 py-1 rounded-xl mr-2 mb-1">
                         <FontAwesome name="tag" size={10} color="#64748b" />
@@ -288,15 +348,18 @@ export default function AdminApproveShopsScreen() {
 
                 {shop.status !== 'pending' && (
                   <TouchableOpacity
-                    onPress={() =>
-                      setShops((prev) =>
-                        prev.map((s) => (s.id === shop.id ? { ...s, status: 'pending', reason: undefined } : s))
-                      )
-                    }
+                    onPress={() => handleReconsider(shop)}
+                    disabled={loading}
                     className="bg-slate-50 border-t border-slate-100 py-3 flex-row items-center justify-center"
                   >
-                    <FontAwesome name="refresh" size={12} color="#64748b" />
-                    <Text className="font-ibm-bold text-xs text-slate-500 ml-2">ดึงกลับมาพิจารณาใหม่</Text>
+                    {loading ? (
+                      <ActivityIndicator size="small" color="#64748b" />
+                    ) : (
+                      <>
+                        <FontAwesome name="refresh" size={12} color="#64748b" />
+                        <Text className="font-ibm-bold text-xs text-slate-500 ml-2">ดึงกลับมาพิจารณาใหม่</Text>
+                      </>
+                    )}
                   </TouchableOpacity>
                 )}
               </View>
@@ -304,6 +367,46 @@ export default function AdminApproveShopsScreen() {
           })
         )}
       </ScrollView>
+
+      <Modal visible={rejectModalVisible} animationType="slide" transparent>
+        <View className="flex-1 bg-black/40 justify-end">
+          <View className="bg-white rounded-t-xl px-5 pt-6 pb-10">
+            <View className="flex-row items-center justify-between mb-5">
+              <Text className="font-ibm-bold text-base text-slate-800">
+                ระบุเหตุผลการปฏิเสธ{rejectTarget ? `: ${rejectTarget.shop_name}` : ''}
+              </Text>
+              <TouchableOpacity onPress={() => setRejectModalVisible(false)}>
+                <FontAwesome name="times" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            </View>
+
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">เหตุผล (ส่งให้เจ้าของร้าน)</Text>
+            <TextInput
+              value={rejectReason}
+              onChangeText={setRejectReason}
+              placeholder="เช่น เอกสารไม่ครบถ้วน..."
+              placeholderTextColor="#94a3b8"
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-6"
+              style={{ minHeight: 90 }}
+            />
+
+            <View className="flex-row" style={{ gap: 10 }}>
+              <TouchableOpacity
+                onPress={() => setRejectModalVisible(false)}
+                className="flex-1 border border-slate-300 py-4 rounded-xl items-center"
+              >
+                <Text className="font-ibm-bold text-sm text-slate-600">ยกเลิก</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={confirmReject} className="flex-1 bg-red-500 py-4 rounded-xl items-center">
+                <Text className="font-ibm-bold text-sm text-white">ยืนยันการปฏิเสธ</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

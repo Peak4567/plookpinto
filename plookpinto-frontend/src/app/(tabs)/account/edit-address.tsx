@@ -1,8 +1,18 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { getSession } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
 
 function AddressField({
@@ -47,24 +57,35 @@ export default function EditAddressScreen() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
+      if (hasLoadedRef.current) return;
+
       const fetchAddress = async () => {
         try {
-          const storedName = await SecureStore.getItemAsync('username');
-          if (!storedName) {
+          const session = await getSession();
+          if (!session) {
             setIsLoading(false);
+            hasLoadedRef.current = true;
             return;
           }
 
           const { data: user, error } = await supabase
             .from('users')
             .select('id, house_number, village, soi, road, sub_district, district, province, postal_code')
-            .eq('username', storedName)
+            .eq('id', Number(session.userId))
             .maybeSingle();
 
-          if (user && !error) {
+          if (error) {
+            setLoadFailed(true);
+            Alert.alert('ผิดพลาด', 'ไม่สามารถโหลดข้อมูลที่อยู่ได้ กรุณาลองใหม่อีกครั้ง');
+            return;
+          }
+
+          if (user) {
             setUserId(String(user.id));
             setHouseNumber(user.house_number || '');
             setVillage(user.village || '');
@@ -75,14 +96,16 @@ export default function EditAddressScreen() {
             setProvince(user.province || '');
             setPostalCode(user.postal_code || '');
           }
+
+          hasLoadedRef.current = true;
         } catch (error) {
           console.error('ดึงข้อมูลที่อยู่ล้มเหลว:', error);
+          setLoadFailed(true);
         } finally {
           setIsLoading(false);
         }
       };
 
-      setIsLoading(true);
       fetchAddress();
     }, [])
   );
@@ -92,14 +115,31 @@ export default function EditAddressScreen() {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
       return;
     }
-    if (!houseNumber.trim() || !subDistrict.trim() || !district.trim() || !province.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกที่อยู่ให้ครบทุกช่องด้วยครับ พีค');
+    if (loadFailed) {
+      Alert.alert('ผิดพลาด', 'ไม่สามารถบันทึกได้เนื่องจากโหลดข้อมูลเดิมไม่สำเร็จ กรุณาลองเปิดหน้านี้ใหม่');
+      return;
+    }
+
+    const missing: string[] = [];
+    if (!houseNumber.trim()) missing.push('บ้านเลขที่');
+    if (!subDistrict.trim()) missing.push('ตำบล/แขวง');
+    if (!district.trim()) missing.push('อำเภอ/เขต');
+    if (!province.trim()) missing.push('จังหวัด');
+
+    if (missing.length > 0) {
+      Alert.alert('แจ้งเตือน', `กรุณากรอกข้อมูลที่จำเป็นให้ครบ: ${missing.join(', ')}`);
+      return;
+    }
+
+    const trimmedPostal = postalCode.trim();
+    if (trimmedPostal && !/^\d{5}$/.test(trimmedPostal)) {
+      Alert.alert('แจ้งเตือน', 'รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก');
       return;
     }
 
     setIsSaving(true);
     try {
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from('users')
         .update({
           house_number: houseNumber.trim(),
@@ -109,12 +149,18 @@ export default function EditAddressScreen() {
           sub_district: subDistrict.trim(),
           district: district.trim(),
           province: province.trim(),
-          postal_code: postalCode.trim() || null,
+          postal_code: trimmedPostal || null,
         })
-        .eq('id', userId);
+        .eq('id', userId)
+        .select('id')
+        .maybeSingle();
 
       if (error) {
         throw new Error(error.message);
+      }
+
+      if (!updated) {
+        throw new Error('บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
       }
 
       Alert.alert('สำเร็จ', 'บันทึกที่อยู่จัดส่งเรียบร้อยแล้ว!', [
@@ -145,6 +191,10 @@ export default function EditAddressScreen() {
           <ActivityIndicator size="small" color="#5b8c4d" />
         </View>
       ) : (
+        <KeyboardAvoidingView
+          className="flex-1"
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
         <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false}>
           <View className="bg-white rounded-xl border border-slate-200 p-4 mb-6">
             <AddressField label="บ้านเลขที่" placeholder="เช่น 123/4" value={houseNumber} onChangeText={setHouseNumber} />
@@ -172,8 +222,10 @@ export default function EditAddressScreen() {
 
           <TouchableOpacity
             onPress={handleSaveAddress}
-            disabled={isSaving}
-            className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c]"
+            disabled={isSaving || loadFailed}
+            className={`rounded-xl py-3.5 items-center justify-center ${
+              loadFailed ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+            }`}
           >
             {isSaving ? (
               <ActivityIndicator size="small" color="#ffffff" />
@@ -182,6 +234,7 @@ export default function EditAddressScreen() {
             )}
           </TouchableOpacity>
         </ScrollView>
+        </KeyboardAvoidingView>
       )}
     </View>
   );

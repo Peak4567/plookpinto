@@ -1,6 +1,6 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Dimensions,
   Image,
@@ -10,23 +10,37 @@ import {
   View,
 } from 'react-native';
 import YoutubePlayer from 'react-native-youtube-iframe';
+import { firstParam } from '../../../lib/validate';
 import { VIDEOS } from './index';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 export default function VideoPlayerScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{
-    id: string;
-    title: string;
-    channel: string;
-    views: string;
-    duration: string;
-    category: string;
+  const rawParams = useLocalSearchParams<{
+    id: string | string[];
+    title: string | string[];
+    channel: string | string[];
+    views: string | string[];
+    duration: string | string[];
+    category: string | string[];
   }>();
+  const params = {
+    id: firstParam(rawParams.id),
+    title: firstParam(rawParams.title),
+    channel: firstParam(rawParams.channel),
+    views: firstParam(rawParams.views),
+    duration: firstParam(rawParams.duration),
+    category: firstParam(rawParams.category),
+  };
 
   const [playing, setPlaying] = useState(true);
   const [liked, setLiked] = useState(false);
+
+  useEffect(() => {
+    setLiked(false);
+    setPlaying(true);
+  }, [params.id]);
 
   const onStateChange = useCallback((state: string) => {
     if (state === 'ended') setPlaying(false);
@@ -144,19 +158,21 @@ export default function VideoPlayerScreen() {
                   resizeMode="cover"
                   className="bg-slate-100"
                 />
-                <View
-                  style={{
-                    position: 'absolute',
-                    bottom: 5,
-                    right: 5,
-                    backgroundColor: 'rgba(0,0,0,0.7)',
-                    borderRadius: 3,
-                    paddingHorizontal: 5,
-                    paddingVertical: 2,
-                  }}
-                >
-                  <Text className="font-ibm text-white text-[10px]">{video.duration}</Text>
-                </View>
+                {video.duration ? (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      bottom: 5,
+                      right: 5,
+                      backgroundColor: 'rgba(0,0,0,0.7)',
+                      borderRadius: 3,
+                      paddingHorizontal: 5,
+                      paddingVertical: 2,
+                    }}
+                  >
+                    <Text className="font-ibm text-white text-[10px]">{video.duration}</Text>
+                  </View>
+                ) : null}
               </View>
 
               {/* Info */}
@@ -166,8 +182,12 @@ export default function VideoPlayerScreen() {
                 </Text>
                 <Text className="font-ibm text-slate-400 text-[11px] mt-1">{video.channel}</Text>
                 <View className="flex-row items-center mt-0.5" style={{ gap: 4 }}>
-                  <FontAwesome name="eye" size={9} color="#94a3b8" />
-                  <Text className="font-ibm text-slate-400 text-[10px]">{video.views}</Text>
+                  {video.views ? (
+                    <>
+                      <FontAwesome name="eye" size={9} color="#94a3b8" />
+                      <Text className="font-ibm text-slate-400 text-[10px]">{video.views}</Text>
+                    </>
+                  ) : null}
                   <View className="bg-[#eaf4e2] rounded px-1.5 py-0.5 ml-1">
                     <Text className="font-ibm text-[#5b8c4d] text-[9px]">{video.category}</Text>
                   </View>

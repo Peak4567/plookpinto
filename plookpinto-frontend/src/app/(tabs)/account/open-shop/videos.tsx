@@ -1,11 +1,11 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { getSession } from '../../../../lib/session';
+import { MAX_VIDEO_BYTES, supabase, uploadLocalFile } from '../../../../lib/supabase';
 
 interface ShopVideo {
   id: number;
@@ -14,54 +14,71 @@ interface ShopVideo {
   created_at: string;
 }
 
+type PickedAsset = { uri: string; mimeType?: string | null };
+
 export default function ShopVideosScreen() {
   const router = useRouter();
   const [shopId, setShopId] = useState<number | null>(null);
   const [videos, setVideos] = useState<ShopVideo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [pickedUri, setPickedUri] = useState<string | null>(null);
+  const [pickedAsset, setPickedAsset] = useState<PickedAsset | null>(null);
   const [caption, setCaption] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
 
   const fetchVideos = useCallback(async (currentShopId: number) => {
-    try {
-      const { data: videosData } = await supabase
-        .from('shop_videos')
-        .select('id, video_url, caption, created_at')
-        .eq('shop_id', currentShopId)
-        .order('created_at', { ascending: false });
-      if (Array.isArray(videosData)) setVideos(videosData as ShopVideo[]);
-    } catch (error) {
-      console.error('ดึงข้อมูลวิดีโอล้มเหลว:', error);
+    const { data: videosData, error } = await supabase
+      .from('shop_videos')
+      .select('id, video_url, caption, created_at')
+      .eq('shop_id', currentShopId)
+      .order('created_at', { ascending: false });
+    if (error) {
+      Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลวิดีโอได้');
+      return;
     }
+    if (Array.isArray(videosData)) setVideos(videosData as ShopVideo[]);
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       const fetchAll = async () => {
         try {
-          const userId = await SecureStore.getItemAsync('userId');
-          if (!userId) {
+          const session = await getSession();
+          if (!session) {
             setIsLoading(false);
+            router.replace('/login');
             return;
           }
-          const { data: shop } = await supabase.from('shops').select('id').eq('user_id', userId).maybeSingle();
-          if (!shop) {
+          const { data: shop, error: shopError } = await supabase
+            .from('shops')
+            .select('id, status')
+            .eq('user_id', Number(session.userId))
+            .maybeSingle();
+
+          if (shopError) {
             setIsLoading(false);
+            Alert.alert('ผิดพลาด', 'ไม่สามารถตรวจสอบสถานะร้านค้าได้');
+            router.back();
+            return;
+          }
+          if (!shop || shop.status !== 'approved') {
+            setIsLoading(false);
+            Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
+            router.replace('/account/open-shop');
             return;
           }
           setShopId(shop.id);
           await fetchVideos(shop.id);
         } catch (error) {
           console.error('ดึงข้อมูลร้านล้มเหลว:', error);
+          Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลได้');
         } finally {
           setIsLoading(false);
         }
       };
       setIsLoading(true);
       fetchAll();
-    }, [fetchVideos])
+    }, [fetchVideos, router])
   );
 
   const pickVideo = async () => {
@@ -70,16 +87,19 @@ export default function ShopVideosScreen() {
       quality: 0.6,
     });
     if (!result.canceled) {
-      setPickedUri(result.assets[0].uri);
+      const asset = result.assets[0];
+      setPickedAsset({ uri: asset.uri, mimeType: asset.mimeType });
       setModalVisible(true);
     }
   };
 
   const handleUpload = async () => {
-    if (!shopId || !pickedUri) return;
+    if (!shopId || !pickedAsset) return;
     setIsUploading(true);
     try {
-      const videoUrl = await uploadLocalFile(pickedUri, 'shop_videos', 'video/mp4');
+      const videoUrl = await uploadLocalFile(pickedAsset.uri, 'shop_videos', pickedAsset.mimeType, {
+        maxBytes: MAX_VIDEO_BYTES,
+      });
       const { error } = await supabase
         .from('shop_videos')
         .insert({ shop_id: shopId, video_url: videoUrl, caption: caption.trim() || null });
@@ -87,13 +107,20 @@ export default function ShopVideosScreen() {
 
       await fetchVideos(shopId);
       setModalVisible(false);
-      setPickedUri(null);
+      setPickedAsset(null);
       setCaption('');
     } catch (error) {
       Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถอัปโหลดวิดีโอได้');
     } finally {
       setIsUploading(false);
     }
+  };
+
+  const handleCloseModal = () => {
+    if (isUploading) return;
+    setModalVisible(false);
+    setPickedAsset(null);
+    setCaption('');
   };
 
   const handleDelete = (video: ShopVideo) => {
@@ -105,8 +132,13 @@ export default function ShopVideosScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const { error } = await supabase.from('shop_videos').delete().eq('id', video.id).eq('shop_id', shopId);
-            if (error) throw new Error('ลบวิดีโอไม่สำเร็จ');
+            const { data, error } = await supabase
+              .from('shop_videos')
+              .delete()
+              .eq('id', video.id)
+              .eq('shop_id', shopId)
+              .select('id');
+            if (error || !data || data.length === 0) throw new Error('ลบวิดีโอไม่สำเร็จ');
             setVideos((prev) => prev.filter((v) => v.id !== video.id));
           } catch (error) {
             Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถลบวิดีโอได้');
@@ -181,7 +213,7 @@ export default function ShopVideosScreen() {
         </ScrollView>
       )}
 
-      <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
+      <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={handleCloseModal}>
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,17,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
           <View className="bg-white rounded-2xl p-5 w-full">
             <Text className="text-base font-ibm-bold text-slate-800 mb-4">เพิ่มคำบรรยายคลิป</Text>
@@ -195,11 +227,13 @@ export default function ShopVideosScreen() {
                 multiline
                 numberOfLines={3}
                 textAlignVertical="top"
+                editable={!isUploading}
               />
             </View>
             <View className="flex-row" style={{ gap: 10 }}>
               <TouchableOpacity
-                onPress={() => { setModalVisible(false); setPickedUri(null); }}
+                onPress={handleCloseModal}
+                disabled={isUploading}
                 className="flex-1 bg-slate-100 rounded-xl py-3 items-center"
               >
                 <Text className="text-sm font-ibm-bold text-slate-600">ยกเลิก</Text>

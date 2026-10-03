@@ -3,7 +3,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { MAX_IMAGE_BYTES, supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { parseIntStrict, parseMoney } from '../../../../lib/validate';
 
 interface Banner {
   id: string;
@@ -32,6 +33,8 @@ export default function AdvancedSystemSettingsScreen() {
   const [marketCommissionRate, setMarketCommissionRate] = useState('2.5');
   const [minWithdrawAmount, setMinWithdrawAmount] = useState('100');
   const settingsIdRef = useRef<number | null>(null);
+  const [hasSettingsRow, setHasSettingsRow] = useState(false);
+  const [pickedLogoMime, setPickedLogoMime] = useState<string | null>(null);
 
   const fetchSystemSettings = async () => {
     try {
@@ -42,22 +45,29 @@ export default function AdvancedSystemSettingsScreen() {
         supabase.from('home_banners').select('id, image_url, is_active').order('id', { ascending: false }),
       ]);
 
-      if (!settingsError && settings) {
+      if (settingsError) throw settingsError;
+      if (bannersError) throw bannersError;
+
+      if (settings) {
         settingsIdRef.current = settings.id;
-        setIsMaintenanceMode(settings.is_maintenance_mode);
-        setAllowNewRegistrations(settings.allow_new_registrations);
-        setSystemVersion(settings.system_version);
-        setApiTimeout(String(settings.api_timeout));
-        setRequireShopVerification(settings.require_shop_verification);
-        setAutoApproveProducts(settings.auto_approve_products);
-        setAllowCustomerReviews(settings.allow_customer_reviews);
-        setEnableCod(settings.enable_cod);
-        setMarketCommissionRate(String(settings.market_commission_rate));
-        setMinWithdrawAmount(String(settings.min_withdraw_amount));
-        setAppLogoUri(settings.app_logo_url);
+        setHasSettingsRow(true);
+        setIsMaintenanceMode(settings.is_maintenance_mode ?? false);
+        setAllowNewRegistrations(settings.allow_new_registrations ?? true);
+        setSystemVersion(settings.system_version ?? '');
+        setApiTimeout(String(settings.api_timeout ?? 5000));
+        setRequireShopVerification(settings.require_shop_verification ?? true);
+        setAutoApproveProducts(settings.auto_approve_products ?? false);
+        setAllowCustomerReviews(settings.allow_customer_reviews ?? true);
+        setEnableCod(settings.enable_cod ?? true);
+        setMarketCommissionRate(String(settings.market_commission_rate ?? 0));
+        setMinWithdrawAmount(String(settings.min_withdraw_amount ?? 0));
+        setAppLogoUri(settings.app_logo_url ?? null);
+      } else {
+        settingsIdRef.current = null;
+        setHasSettingsRow(false);
       }
 
-      if (!bannersError && Array.isArray(bannersData)) {
+      if (Array.isArray(bannersData)) {
         setBanners(bannersData.map((b: any) => ({ id: String(b.id), url: b.image_url, isActive: b.is_active })));
       }
     } catch (error) {
@@ -66,6 +76,18 @@ export default function AdvancedSystemSettingsScreen() {
     } finally {
       setIsFetching(false);
     }
+  };
+
+  const fetchBanners = async () => {
+    const { data, error } = await supabase
+      .from('home_banners')
+      .select('id, image_url, is_active')
+      .order('id', { ascending: false });
+    if (error || !Array.isArray(data)) {
+      Alert.alert('ข้อผิดพลาด', 'ไม่สามารถโหลดแบนเนอร์ได้');
+      return;
+    }
+    setBanners(data.map((b: any) => ({ id: String(b.id), url: b.image_url, isActive: b.is_active })));
   };
 
   useEffect(() => {
@@ -81,6 +103,7 @@ export default function AdvancedSystemSettingsScreen() {
     });
     if (!result.canceled) {
       setAppLogoUri(result.assets[0].uri);
+      setPickedLogoMime(result.assets[0].mimeType ?? null);
     }
   };
 
@@ -96,14 +119,15 @@ export default function AdvancedSystemSettingsScreen() {
       try {
         setIsLoading(true);
         const localUri = result.assets[0].uri;
-        const publicUrl = await uploadLocalFile(localUri, 'banners', 'image/jpeg');
-        const { error } = await supabase.from('home_banners').insert({ image_url: publicUrl });
-        if (error) throw error;
+        const mime = result.assets[0].mimeType ?? 'image/jpeg';
+        const publicUrl = await uploadLocalFile(localUri, 'banners', mime, { maxBytes: MAX_IMAGE_BYTES });
+        const { data, error } = await supabase.from('home_banners').insert({ image_url: publicUrl }).select('id');
+        if (error || !data || data.length === 0) throw error ?? new Error('insert failed');
         Alert.alert('สำเร็จ', 'เพิ่มแบนเนอร์ใหม่ลงระบบเรียบร้อยแล้ว');
-        fetchSystemSettings();
+        await fetchBanners();
       } catch (error) {
         console.error('Add banner error:', error);
-        Alert.alert('ล้มเหลว', 'ไม่สามารถส่งรูปภาพไปยังหลังบ้านได้');
+        Alert.alert('ล้มเหลว', error instanceof Error ? error.message : 'ไม่สามารถส่งรูปภาพไปยังหลังบ้านได้');
       } finally {
         setIsLoading(false);
       }
@@ -119,10 +143,10 @@ export default function AdvancedSystemSettingsScreen() {
         onPress: async () => {
           try {
             setIsLoading(true);
-            const { error } = await supabase.from('home_banners').delete().eq('id', id);
-            if (error) throw error;
+            const { data, error } = await supabase.from('home_banners').delete().eq('id', id).select('id');
+            if (error || !data || data.length === 0) throw error ?? new Error('delete failed');
             Alert.alert('สำเร็จ', 'ลบแบนเนอร์เรียบร้อยแล้ว');
-            setBanners(banners.filter((banner) => banner.id !== id));
+            setBanners((prev) => prev.filter((banner) => banner.id !== id));
           } catch (error) {
             Alert.alert('ล้มเหลว', 'ไม่สามารถสั่งลบแบนเนอร์ในระบบได้');
           } finally {
@@ -136,40 +160,80 @@ export default function AdvancedSystemSettingsScreen() {
   const toggleBanner = async (id: string) => {
     const target = banners.find((b) => b.id === id);
     if (!target) return;
-    try {
-      const { error } = await supabase.from('home_banners').update({ is_active: !target.isActive }).eq('id', id);
-      if (error) throw error;
-      setBanners((prev) => prev.map((b) => (b.id === id ? { ...b, isActive: !b.isActive } : b)));
-    } catch (error) {
+    const { data, error } = await supabase
+      .from('home_banners')
+      .update({ is_active: !target.isActive })
+      .eq('id', id)
+      .select('id');
+    if (error || !data || data.length === 0) {
       Alert.alert('ล้มเหลว', 'ไม่สามารถอัปเดตสถานะแบนเนอร์ได้');
+      return;
     }
+    setBanners((prev) => prev.map((b) => (b.id === id ? { ...b, isActive: !b.isActive } : b)));
   };
 
   const handleSaveSettings = async () => {
+    if (!settingsIdRef.current) {
+      Alert.alert('ข้อผิดพลาด', 'ไม่พบข้อมูลการตั้งค่าในระบบ ไม่สามารถบันทึกได้');
+      return;
+    }
+
+    const commissionRate = parseMoney(marketCommissionRate, { allowZero: true, max: 100 });
+    if (commissionRate === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกค่าคอมมิชชันตลาดให้ถูกต้อง (0-100)');
+      return;
+    }
+    const minWithdraw = parseMoney(minWithdrawAmount, { allowZero: true });
+    if (minWithdraw === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกจำนวนเงินถอนขั้นต่ำให้ถูกต้อง');
+      return;
+    }
+    const timeout = parseIntStrict(apiTimeout, { min: 1 });
+    if (timeout === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอก API Timeout เป็นจำนวนเต็มบวก');
+      return;
+    }
+    if (!systemVersion.trim()) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกเวอร์ชันแอป');
+      return;
+    }
+
     setIsLoading(true);
     try {
+      let logoUrl = appLogoUri;
+      if (logoUrl && !/^https?:\/\//.test(logoUrl)) {
+        logoUrl = await uploadLocalFile(logoUrl, 'logos', pickedLogoMime || 'image/jpeg', {
+          maxBytes: MAX_IMAGE_BYTES,
+        });
+      }
+
       const payload = {
         is_maintenance_mode: isMaintenanceMode,
         allow_new_registrations: allowNewRegistrations,
-        system_version: systemVersion,
-        api_timeout: parseInt(apiTimeout, 10) || 5000,
+        system_version: systemVersion.trim(),
+        api_timeout: timeout,
         require_shop_verification: requireShopVerification,
         auto_approve_products: autoApproveProducts,
         allow_customer_reviews: allowCustomerReviews,
         enable_cod: enableCod,
-        market_commission_rate: parseFloat(marketCommissionRate) || 0.00,
-        min_withdraw_amount: parseFloat(minWithdrawAmount) || 0.00,
-        app_logo_url: appLogoUri,
+        market_commission_rate: commissionRate,
+        min_withdraw_amount: minWithdraw,
+        app_logo_url: logoUrl,
       };
 
-      if (!settingsIdRef.current) throw new Error('missing settings id');
-      const { error } = await supabase.from('system_settings').update(payload).eq('id', settingsIdRef.current);
-      if (error) throw error;
+      const { data, error } = await supabase
+        .from('system_settings')
+        .update(payload)
+        .eq('id', settingsIdRef.current)
+        .select('id');
+      if (error || !data || data.length === 0) throw error ?? new Error('ไม่สำเร็จ — อาจไม่มีสิทธิ์หรือข้อมูลถูกลบไปแล้ว');
 
+      setAppLogoUri(logoUrl);
+      setPickedLogoMime(null);
       Alert.alert("สำเร็จ!", "อัปเดตโครงสร้างระบบและสิทธิ์การใช้งานลงฐานข้อมูลเรียบร้อยแล้ว");
     } catch (error) {
       console.error('Save system settings error:', error);
-      Alert.alert('ข้อผิดพลาด', 'ไม่สามารถเก็บันทึกการปรับเปลี่ยนไปยังฐานข้อมูลได้');
+      Alert.alert('ข้อผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถบันทึกการปรับเปลี่ยนไปยังฐานข้อมูลได้');
     } finally {
       setIsLoading(false);
     }
@@ -326,8 +390,17 @@ export default function AdvancedSystemSettingsScreen() {
           </View>
         </View>
 
+        {!hasSettingsRow && (
+          <View className="mx-4 mb-3 bg-red-50 border border-red-100 rounded-xl p-3">
+            <Text className="font-ibm text-xs text-red-500">ไม่พบข้อมูลการตั้งค่าในระบบ ไม่สามารถบันทึกได้</Text>
+          </View>
+        )}
         <View className="px-4">
-          <TouchableOpacity onPress={handleSaveSettings} disabled={isLoading} className={`p-4 rounded-xl items-center ${isLoading ? 'bg-slate-400' : 'bg-[#6b9649]'}`}>
+          <TouchableOpacity
+            onPress={handleSaveSettings}
+            disabled={isLoading || !hasSettingsRow}
+            className={`p-4 rounded-xl items-center ${isLoading || !hasSettingsRow ? 'bg-slate-400' : 'bg-[#6b9649]'}`}
+          >
             {isLoading ? <ActivityIndicator color="white" /> : <Text className="text-white font-ibm-bold text-base tracking-wider">บันทึกโครงสร้างและข้ออนุญาตระบบ</Text>}
           </TouchableOpacity>
         </View>

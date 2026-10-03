@@ -27,6 +27,7 @@ interface Product {
   shop_name: string;
   price: number;
   image_url: string;
+  stock?: number;
 }
 
 interface Ad {
@@ -117,7 +118,7 @@ export default function HomeScreen() {
       try {
         const { data, error } = await supabase
           .from('v_products_with_shop')
-          .select('id, name, price, image_url, sold, shop_name')
+          .select('id, name, price, image_url, sold, shop_name, stock')
           .eq('status', 'อนุมัติ')
           .order('is_promoted', { ascending: false })
           .order('sold', { ascending: false })
@@ -141,20 +142,36 @@ export default function HomeScreen() {
     fetchAds();
   }, []);
 
+  const currentAdIndexRef = useRef(0);
+  currentAdIndexRef.current = currentAdIndex;
+
   useEffect(() => {
     if (ads.length <= 1) return;
     autoScrollRef.current = setInterval(() => {
-      setCurrentAdIndex((prev) => {
-        const next = (prev + 1) % ads.length;
-        bannerRef.current?.scrollToIndex({ index: next, animated: true });
-        return next;
-      });
+      const next = (currentAdIndexRef.current + 1) % ads.length;
+      bannerRef.current?.scrollToIndex({ index: next, animated: true });
+      setCurrentAdIndex(next);
     }, 3000);
     return () => { if (autoScrollRef.current) clearInterval(autoScrollRef.current); };
   }, [ads]);
 
   const handleAddToCart = (item: Product) => {
-    addItem({ product_id: item.id, name: item.name, price: item.price, image_url: item.image_url });
+    const stock = typeof item.stock === 'number' ? item.stock : undefined;
+    if (typeof stock === 'number' && stock <= 0) {
+      Alert.alert('สินค้าหมด', 'ขออภัย สินค้านี้หมดสต็อกแล้ว');
+      return;
+    }
+    const ok = addItem({
+      product_id: item.id,
+      name: item.name,
+      price: Number(item.price),
+      image_url: item.image_url,
+      maxQty: stock,
+    });
+    if (!ok) {
+      Alert.alert('สินค้าในสต็อกไม่พอ', 'คุณเพิ่มสินค้านี้ในตะกร้าครบจำนวนสต็อกที่มีแล้ว');
+      return;
+    }
     Alert.alert('เพิ่มลงตะกร้าแล้ว', item.name);
   };
 

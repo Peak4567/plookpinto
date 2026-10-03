@@ -1,9 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 export default function OrderCountScreen() {
+  const router = useRouter();
   const orderStats = [
     { id: 1, title: 'คำสั่งซื้อที่รอชำระเงิน', count: 2, icon: 'credit-card' as const, color: '#f59e0b' },
     { id: 2, title: 'คำสั่งซื้อที่ต้องจัดส่ง', count: 5, icon: 'truck' as const, color: '#3b82f6' },
@@ -15,12 +16,13 @@ export default function OrderCountScreen() {
   return (
     <View className="flex-1 bg-[#f8f9fa]">
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-          </TouchableOpacity>
-        </Link>
+        <TouchableOpacity
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/account/open-shop/manage'))}
+          className="flex-row items-center"
+        >
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
+        </TouchableOpacity>
         <View className="absolute left-0 right-0 top-14 items-center -z-10">
           <Text className="text-xl font-ibm-bold text-[#5b8c4d]">จำนวนคำสั่งซื้อ</Text>
         </View>
@@ -28,6 +30,9 @@ export default function OrderCountScreen() {
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
+        <View className="mx-4 mb-2 self-start bg-amber-50 border border-amber-200 rounded-full px-3 py-1">
+          <Text className="text-[10px] font-ibm-bold text-amber-600">ข้อมูลตัวอย่าง</Text>
+        </View>
         <View className="mx-4 bg-white rounded-xl border border-slate-200 p-5 mb-4 items-center">
           <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider">คำสั่งซื้อรวมทั้งหมด</Text>
           <Text className="text-4xl font-ibm-bold text-slate-800 mt-2">152</Text>

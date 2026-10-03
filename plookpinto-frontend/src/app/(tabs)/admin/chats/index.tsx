@@ -20,6 +20,7 @@ export default function AdminChatsScreen() {
   const router = useRouter();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const fetchConversations = useCallback(async () => {
     try {
@@ -27,7 +28,11 @@ export default function AdminChatsScreen() {
         .from('conversations')
         .select('id, user_id, updated_at, users(username, first_name, last_name, avatar_url), messages(message, sender_type, is_read, created_at)')
         .order('updated_at', { ascending: false });
-      if (error || !Array.isArray(data)) return;
+      if (error || !Array.isArray(data)) {
+        setLoadError(true);
+        return;
+      }
+      setLoadError(false);
       setConversations(
         data.map((c: any) => {
           const msgs = [...(c.messages || [])].sort(
@@ -50,6 +55,7 @@ export default function AdminChatsScreen() {
       );
     } catch (error) {
       console.error('ดึงข้อมูลแชทล้มเหลว:', error);
+      setLoadError(true);
     } finally {
       setIsLoading(false);
     }
@@ -81,6 +87,20 @@ export default function AdminChatsScreen() {
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color="#5b8c4d" />
+        </View>
+      ) : loadError ? (
+        <View className="flex-1 items-center justify-center px-8">
+          <FontAwesome name="exclamation-triangle" size={28} color="#ef4444" />
+          <Text className="font-ibm-bold text-base text-slate-700 mt-4">โหลดข้อมูลแชทไม่สำเร็จ</Text>
+          <TouchableOpacity
+            onPress={() => {
+              setIsLoading(true);
+              fetchConversations();
+            }}
+            className="bg-[#6b9649] rounded-xl px-6 py-3 mt-5"
+          >
+            <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>

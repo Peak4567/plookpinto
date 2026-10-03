@@ -1,14 +1,18 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { getSession } from '../../../../lib/session';
+import { MAX_IMAGE_BYTES, supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { firstParam, parseIntStrict, parseMoney } from '../../../../lib/validate';
+
+type PickedAsset = { uri: string; mimeType?: string | null };
 
 export default function AddEditProductScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const id = firstParam(params.id);
   const isEditing = !!id;
 
   const [username, setUsername] = useState('');
@@ -16,24 +20,58 @@ export default function AddEditProductScreen() {
   const [price, setPrice] = useState('');
   const [salePrice, setSalePrice] = useState('');
   const [stock, setStock] = useState('');
-  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [imageAsset, setImageAsset] = useState<PickedAsset | null>(null);
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(isEditing);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      const storedName = await SecureStore.getItemAsync('username');
-      if (storedName) setUsername(storedName);
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
 
-      if (isEditing && storedName) {
+      const load = async () => {
+        setIsLoading(true);
         try {
-          const { data: product } = await supabase
-            .from('products')
-            .select('id, name, price, sale_price, stock, image_url')
-            .eq('id', id)
+          const session = await getSession();
+          if (!session) {
+            if (isActive) router.replace('/login');
+            return;
+          }
+          if (!isActive) return;
+          setUsername(session.username);
+
+          const { data: shop, error: shopError } = await supabase
+            .from('shops')
+            .select('id, status')
+            .eq('user_id', Number(session.userId))
             .maybeSingle();
-          if (product) {
+
+          if (!isActive) return;
+          if (shopError) {
+            Alert.alert('ผิดพลาด', 'ไม่สามารถตรวจสอบสถานะร้านค้าได้');
+            router.back();
+            return;
+          }
+          if (!shop || shop.status !== 'approved') {
+            Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
+            router.replace('/account/open-shop');
+            return;
+          }
+
+          if (isEditing) {
+            const { data: product, error: productError } = await supabase
+              .from('products')
+              .select('id, name, price, sale_price, stock, image_url, added_by')
+              .eq('id', id)
+              .maybeSingle();
+
+            if (!isActive) return;
+            if (productError || !product || product.added_by !== session.username) {
+              Alert.alert('ไม่พบสินค้า', 'ไม่พบสินค้านี้ในระบบ หรือคุณไม่มีสิทธิ์แก้ไข', [
+                { text: 'ตกลง', onPress: () => router.back() },
+              ]);
+              return;
+            }
             setName(product.name || '');
             setPrice(String(product.price ?? ''));
             setSalePrice(product.sale_price ? String(product.sale_price) : '');
@@ -42,12 +80,21 @@ export default function AddEditProductScreen() {
           }
         } catch (error) {
           console.error('ดึงข้อมูลสินค้าล้มเหลว:', error);
+          if (isActive) {
+            Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลได้');
+            router.back();
+          }
         } finally {
-          setIsLoading(false);
+          if (isActive) setIsLoading(false);
         }
-      }
-    })();
-  }, [id]);
+      };
+
+      load();
+      return () => {
+        isActive = false;
+      };
+    }, [id, isEditing, router])
+  );
 
   const pickFromLibrary = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -57,7 +104,8 @@ export default function AddEditProductScreen() {
       quality: 0.6,
     });
     if (!result.canceled) {
-      setImageUri(result.assets[0].uri);
+      const asset = result.assets[0];
+      setImageAsset({ uri: asset.uri, mimeType: asset.mimeType });
     }
   };
 
@@ -73,7 +121,8 @@ export default function AddEditProductScreen() {
       quality: 0.6,
     });
     if (!result.canceled) {
-      setImageUri(result.assets[0].uri);
+      const asset = result.assets[0];
+      setImageAsset({ uri: asset.uri, mimeType: asset.mimeType });
     }
   };
 
@@ -86,46 +135,69 @@ export default function AddEditProductScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!name.trim() || !price.trim() || !stock.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อสินค้า ราคา และจำนวนคงเหลือให้ครบถ้วน');
+    if (!name.trim()) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อสินค้า');
       return;
     }
-    if (salePrice.trim() && Number(salePrice) >= Number(price)) {
-      Alert.alert('แจ้งเตือน', 'ราคาส่วนลดต้องน้อยกว่าราคาปกติ');
+    const priceValue = parseMoney(price, { max: 1_000_000 });
+    if (priceValue === null) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกราคาสินค้าให้ถูกต้อง');
       return;
     }
-    if (!isEditing && !username) {
+    const stockValue = parseIntStrict(stock, { min: 0, max: 100000 });
+    if (stockValue === null) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนคงเหลือให้ถูกต้อง (0-100000)');
+      return;
+    }
+    let salePriceValue: number | null = null;
+    if (salePrice.trim()) {
+      salePriceValue = parseMoney(salePrice, { max: 1_000_000 });
+      if (salePriceValue === null || salePriceValue >= priceValue) {
+        Alert.alert('แจ้งเตือน', 'ราคาส่วนลดต้องน้อยกว่าราคาปกติ');
+        return;
+      }
+    }
+    if (!username) {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
+      return;
+    }
+    if (!isEditing && !imageAsset) {
+      Alert.alert('แจ้งเตือน', 'กรุณาแนบรูปภาพสินค้า');
       return;
     }
 
     setIsSaving(true);
     try {
       let imageUrl: string | undefined;
-      if (imageUri) {
-        imageUrl = await uploadLocalFile(imageUri, 'products', 'image/jpeg');
+      if (imageAsset) {
+        imageUrl = await uploadLocalFile(imageAsset.uri, 'products', imageAsset.mimeType, {
+          maxBytes: MAX_IMAGE_BYTES,
+        });
       }
-
-      const salePriceValue = salePrice.trim() ? Number(salePrice) : null;
 
       if (isEditing) {
         const updates: Record<string, unknown> = {
           name: name.trim(),
-          price: Number(price),
+          price: priceValue,
           sale_price: salePriceValue,
-          stock: Number(stock),
+          stock: stockValue,
           status: 'รออนุมัติ',
         };
         if (imageUrl) updates.image_url = imageUrl;
 
-        const { error } = await supabase.from('products').update(updates).eq('id', id);
-        if (error) throw new Error('บันทึกสินค้าไม่สำเร็จ');
+        const { data, error } = await supabase
+          .from('products')
+          .update(updates)
+          .eq('id', id)
+          .eq('added_by', username)
+          .select('id');
+        if (error || !data || data.length === 0) throw new Error('บันทึกสินค้าไม่สำเร็จ');
       } else {
         const { error } = await supabase.from('products').insert({
           name: name.trim(),
-          price: Number(price),
+          price: priceValue,
           sale_price: salePriceValue,
-          stock: Number(stock),
+          stock: stockValue,
           status: 'รออนุมัติ',
           added_by: username,
           image_url: imageUrl || null,
@@ -143,7 +215,7 @@ export default function AddEditProductScreen() {
     }
   };
 
-  const displayImage = imageUri || existingImageUrl;
+  const displayImage = imageAsset?.uri || existingImageUrl;
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
