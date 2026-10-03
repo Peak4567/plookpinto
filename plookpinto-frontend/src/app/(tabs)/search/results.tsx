@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useCart } from '../../../context/CartContext';
+import { openProductDetail } from '../../../lib/navigation';
 import { escapeLike, firstParam } from '../../../lib/validate';
 import { supabase } from '../../../lib/supabase';
 
@@ -172,18 +173,7 @@ export default function SearchResultsScreen() {
               <View key={item.id} className="w-[49%] bg-white rounded-xl mb-2 overflow-hidden border border-slate-200">
                 <TouchableOpacity
                   activeOpacity={0.85}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/(tabs)/manage-shop/product',
-                      params: {
-                        id: String(item.id),
-                        name: item.name,
-                        price: String(item.price),
-                        image_url: item.image_url ?? '',
-                        shop_name: item.shop_name ?? '',
-                      },
-                    })
-                  }
+                  onPress={() => openProductDetail(router, item)}
                 >
                   <View className="w-full h-40 bg-slate-100 items-center justify-center overflow-hidden">
                     {item.image_url ? (

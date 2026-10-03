@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
 
@@ -143,6 +144,7 @@ export default function SearchScreen() {
                       activeOpacity={0.85}
                       style={{ width: CARD_WIDTH, marginBottom: 10 }}
                       className="bg-white rounded-xl border border-slate-200 overflow-hidden"
+                      onPress={() => openProductDetail(router, item)}
                     >
                       {item.image_url ? (
                         <Image

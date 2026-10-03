@@ -28,6 +28,8 @@ interface ProductData {
   stock?: number;
 }
 
+const APPROVED_STATUS = 'อนุมัติ';
+
 export default function ProductDetailScreen() {
   const router = useRouter();
   const rawParams = useLocalSearchParams<{
@@ -45,9 +47,7 @@ export default function ProductDetailScreen() {
   const paramImage = firstParam(rawParams.image_url);
   const paramShopName = firstParam(rawParams.shop_name);
 
-  const [qty, setQty] = useState(1);
-  const [liked, setLiked] = useState(false);
-  const [product, setProduct] = useState<ProductData | null>(
+  const buildParamProduct = (): ProductData | null =>
     paramName && paramPrice
       ? {
           id: Number(id) || 0,
@@ -56,25 +56,51 @@ export default function ProductDetailScreen() {
           image_url: paramImage || null,
           shop_name: paramShopName || null,
         }
-      : null
-  );
+      : null;
+
+  const [qty, setQty] = useState(1);
+  const [liked, setLiked] = useState(false);
+  const [product, setProduct] = useState<ProductData | null>(buildParamProduct());
   const [isLoading, setIsLoading] = useState(!product);
-  const [notFound, setNotFound] = useState(false);
+  const [notFound, setNotFound] = useState(!product && !id);
+  // true only once a fresh row for the CURRENT id has been successfully fetched.
+  // Stock/status are unknown until then, so add-to-cart must stay disabled.
+  const [freshLoaded, setFreshLoaded] = useState(false);
+  const [fetchFailed, setFetchFailed] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    if (product || !id) {
-      if (!product && !id) setNotFound(true);
+    // Reset to the params for the (possibly new) id so a stale product from a
+    // previous id never lingers while the fresh fetch is in flight.
+    const paramProduct = buildParamProduct();
+    setProduct(paramProduct);
+    setNotFound(!paramProduct && !id);
+    setFreshLoaded(false);
+    setFetchFailed(false);
+
+    if (!id) {
       setIsLoading(false);
       return;
     }
+
+    let isActive = true;
+    setIsLoading(!paramProduct);
+
     (async () => {
-      setIsLoading(true);
       const { data, error } = await supabase
         .from('v_products_with_shop')
-        .select('id, name, price, image_url, shop_name, stock')
+        .select('id, name, price, image_url, shop_name, stock, status')
         .eq('id', id)
         .maybeSingle();
-      if (error || !data) {
+
+      if (!isActive) return;
+
+      if (error) {
+        // Fetch failed: keep showing params (if any) without crashing, but
+        // stock/status stay unknown so actions remain disabled until retry.
+        setFetchFailed(true);
+        if (!paramProduct) setNotFound(true);
+      } else if (!data || data.status !== APPROVED_STATUS) {
         setNotFound(true);
       } else {
         setProduct({
@@ -85,12 +111,19 @@ export default function ProductDetailScreen() {
           shop_name: data.shop_name,
           stock: data.stock,
         });
+        setNotFound(false);
+        setFreshLoaded(true);
       }
       setIsLoading(false);
     })();
-  }, [id, product]);
 
-  if (isLoading) {
+    return () => {
+      isActive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, retryKey]);
+
+  if (isLoading && !product) {
     return (
       <View className="flex-1 bg-white items-center justify-center">
         <ActivityIndicator size="small" color="#5b8c4d" />
@@ -112,8 +145,17 @@ export default function ProductDetailScreen() {
 
   const price = product.price;
   const stock = typeof product.stock === 'number' ? product.stock : undefined;
+  const isOutOfStock = typeof stock === 'number' && stock <= 0;
+  // While the fresh row hasn't loaded (still loading or last fetch failed),
+  // stock/status are unknown — block adding to cart entirely.
+  const actionsDisabled = !freshLoaded || isOutOfStock;
 
   const handleAddToCart = (): AddToCartResult => {
+    if (!freshLoaded) {
+      Alert.alert('กำลังโหลดข้อมูลสินค้า', 'กรุณารอสักครู่แล้วลองใหม่');
+      return { addedQty: 0, blocked: true };
+    }
+
     if (typeof stock === 'number' && stock <= 0) {
       Alert.alert('สินค้าหมด', 'ขออภัย สินค้านี้หมดสต็อกแล้ว');
       return { addedQty: 0, blocked: true };
@@ -293,31 +335,51 @@ export default function ProductDetailScreen() {
 
       {/* ── Bottom Action ── */}
       <View
-        className="bg-white px-4 pt-3 pb-8 flex-row"
-        style={{ gap: 10, borderTopWidth: 1, borderTopColor: '#f0f0f0' }}
+        className="bg-white px-4 pt-3 pb-8"
+        style={{ borderTopWidth: 1, borderTopColor: '#f0f0f0' }}
       >
-        <TouchableOpacity
-          className="flex-1 py-3 rounded-xl bg-[#f5f5f5] items-center"
-          onPress={() => {
-            const { addedQty } = handleAddToCart();
-            if (addedQty > 0) {
-              Alert.alert('เพิ่มลงตะกร้าแล้ว', `${product.name} x${addedQty}`);
-            }
-          }}
-        >
-          <Text className="font-ibm-bold text-[#5b8c4d] text-sm">เพิ่มลงตะกร้า</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          className="flex-1 py-3 rounded-xl bg-[#5b8c4d] items-center"
-          onPress={() => {
-            const { addedQty } = handleAddToCart();
-            if (addedQty >= qty) {
-              router.push('/cart');
-            }
-          }}
-        >
-          <Text className="font-ibm-bold text-white text-sm">ซื้อเลย</Text>
-        </TouchableOpacity>
+        {fetchFailed && (
+          <TouchableOpacity
+            onPress={() => setRetryKey((k) => k + 1)}
+            className="mb-2 items-center"
+          >
+            <Text className="font-ibm text-red-500 text-xs">
+              โหลดข้อมูลสินค้าไม่สำเร็จ — ลองใหม่
+            </Text>
+          </TouchableOpacity>
+        )}
+        <View className="flex-row" style={{ gap: 10 }}>
+          <TouchableOpacity
+            className="flex-1 py-3 rounded-xl bg-[#f5f5f5] items-center"
+            disabled={actionsDisabled}
+            style={actionsDisabled ? { opacity: 0.5 } : undefined}
+            onPress={() => {
+              const { addedQty } = handleAddToCart();
+              if (addedQty > 0) {
+                Alert.alert('เพิ่มลงตะกร้าแล้ว', `${product.name} x${addedQty}`);
+              }
+            }}
+          >
+            <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
+              {isOutOfStock ? 'สินค้าหมด' : 'เพิ่มลงตะกร้า'}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            className="flex-1 py-3 rounded-xl bg-[#5b8c4d] items-center"
+            disabled={actionsDisabled}
+            style={actionsDisabled ? { opacity: 0.5 } : undefined}
+            onPress={() => {
+              const { addedQty } = handleAddToCart();
+              if (addedQty >= qty) {
+                router.push('/cart');
+              }
+            }}
+          >
+            <Text className="font-ibm-bold text-white text-sm">
+              {isOutOfStock ? 'สินค้าหมด' : 'ซื้อเลย'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );

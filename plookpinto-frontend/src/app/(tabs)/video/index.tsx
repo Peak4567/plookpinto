@@ -1,6 +1,7 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
+import BottomNavigation from '../../../components/BottomNavigation';
 import {
   Dimensions,
   Image,
@@ -220,6 +221,8 @@ export default function VideoIndexScreen() {
         )}
         <View className="h-8" />
       </ScrollView>
+
+      <BottomNavigation />
     </View>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
 import { useCart } from '../../../context/CartContext';
+import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -208,18 +209,7 @@ export default function PlookPintoShopScreen() {
                   key={item.id}
                   style={{ width: CARD_WIDTH, marginBottom: 12 }}
                   activeOpacity={0.85}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/(tabs)/manage-shop/product',
-                      params: {
-                        id: String(item.id),
-                        name: item.name,
-                        price: String(item.price),
-                        image_url: item.image_url,
-                        shop_name: item.shop_name,
-                      },
-                    })
-                  }
+                  onPress={() => openProductDetail(router, item)}
                 >
                   {item.image_url ? (
                     <Image

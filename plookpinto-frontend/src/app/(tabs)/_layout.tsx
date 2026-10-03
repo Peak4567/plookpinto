@@ -7,6 +7,8 @@ import { CartProvider } from '../../context/CartContext';
 
 SplashScreen.preventAutoHideAsync();
 
+const TAB_ROOTS = ['home/index', 'manage-shop/index', 'chat/index', 'video/index', 'account/index'];
+
 // 2. ใส่โค้ด "ท่าลัด" บังคับฟอนต์ตรงนี้ (วางไว้นอก Component)
 (Text as any).defaultProps = (Text as any).defaultProps || {};
 (Text as any).defaultProps.style = { fontFamily: 'IBM-Regular' };
@@ -32,7 +34,12 @@ export default function RootLayout() {
 
   return (
     <CartProvider>
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        {/* Bottom-tab destinations cross-fade (native-driven, no JS cost); other screens keep the default slide. */}
+        {TAB_ROOTS.map((name) => (
+          <Stack.Screen key={name} name={name} options={{ animation: 'fade', animationDuration: 200 }} />
+        ))}
+      </Stack>
     </CartProvider>
   );
 }
