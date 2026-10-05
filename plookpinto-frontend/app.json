@@ -39,7 +39,8 @@
         {
           "cameraPermission": "อนุญาตให้ PlookPinto ใช้กล้องเพื่อถ่ายรูปสินค้าและเอกสารยืนยันตัวตน"
         }
-      ]
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true
