@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { MAX_IMAGE_BYTES, supabase, uploadLocalFile } from '../../../../lib/supabase';
 import { parseIntStrict, parseMoney } from '../../../../lib/validate';
+import { getInstalledVersion, isStrictVersion, compareVersions } from '../../../../lib/version';
 
 interface Banner {
   id: string;
@@ -36,6 +37,13 @@ export default function AdvancedSystemSettingsScreen() {
   const [hasSettingsRow, setHasSettingsRow] = useState(false);
   const [pickedLogoMime, setPickedLogoMime] = useState<string | null>(null);
 
+  const [supportsVersionPolicy, setSupportsVersionPolicy] = useState(false);
+  const [latestVersion, setLatestVersion] = useState('');
+  const [minSupportedVersion, setMinSupportedVersion] = useState('');
+  const [androidStoreUrl, setAndroidStoreUrl] = useState('');
+  const [updateMessage, setUpdateMessage] = useState('');
+  const installedVersion = getInstalledVersion();
+
   const fetchSystemSettings = async () => {
     try {
       setIsFetching(true);
@@ -62,6 +70,15 @@ export default function AdvancedSystemSettingsScreen() {
         setMarketCommissionRate(String(settings.market_commission_rate ?? 0));
         setMinWithdrawAmount(String(settings.min_withdraw_amount ?? 0));
         setAppLogoUri(settings.app_logo_url ?? null);
+
+        const supportsVersion = 'latest_version' in settings;
+        setSupportsVersionPolicy(supportsVersion);
+        if (supportsVersion) {
+          setLatestVersion(settings.latest_version ?? '');
+          setMinSupportedVersion(settings.min_supported_version ?? '');
+          setAndroidStoreUrl(settings.android_store_url ?? '');
+          setUpdateMessage(settings.update_message ?? '');
+        }
       } else {
         settingsIdRef.current = null;
         setHasSettingsRow(false);
@@ -198,6 +215,36 @@ export default function AdvancedSystemSettingsScreen() {
       return;
     }
 
+    const trimmedLatest = latestVersion.trim();
+    const trimmedMinSupported = minSupportedVersion.trim();
+    const trimmedStoreUrl = androidStoreUrl.trim();
+    const trimmedMessage = updateMessage.trim();
+
+    if (supportsVersionPolicy) {
+      if (trimmedLatest !== '' && !isStrictVersion(trimmedLatest)) {
+        Alert.alert('ข้อผิดพลาด', 'กรุณากรอก "เวอร์ชันล่าสุด" ให้ถูกต้องในรูปแบบ x.y.z (ตัวเลขครบ 3 ส่วน เช่น 1.2.0)');
+        return;
+      }
+      if (trimmedMinSupported !== '' && !isStrictVersion(trimmedMinSupported)) {
+        Alert.alert('ข้อผิดพลาด', 'กรุณากรอก "เวอร์ชันต่ำสุดที่รองรับ" ให้ถูกต้องในรูปแบบ x.y.z (ตัวเลขครบ 3 ส่วน เช่น 1.0.0)');
+        return;
+      }
+      if (
+        trimmedLatest !== '' &&
+        trimmedMinSupported !== '' &&
+        isStrictVersion(trimmedLatest) &&
+        isStrictVersion(trimmedMinSupported) &&
+        compareVersions(trimmedMinSupported, trimmedLatest) > 0
+      ) {
+        Alert.alert('ข้อผิดพลาด', '"เวอร์ชันต่ำสุดที่รองรับ" ต้องไม่มากกว่า "เวอร์ชันล่าสุด"');
+        return;
+      }
+      if (trimmedStoreUrl !== '' && !/^(https:\/\/|market:\/\/)/.test(trimmedStoreUrl)) {
+        Alert.alert('ข้อผิดพลาด', 'ลิงก์สโตร์ต้องขึ้นต้นด้วย https:// หรือ market://');
+        return;
+      }
+    }
+
     setIsLoading(true);
     try {
       let logoUrl = appLogoUri;
@@ -207,7 +254,7 @@ export default function AdvancedSystemSettingsScreen() {
         });
       }
 
-      const payload = {
+      const payload: Record<string, unknown> = {
         is_maintenance_mode: isMaintenanceMode,
         allow_new_registrations: allowNewRegistrations,
         system_version: systemVersion.trim(),
@@ -220,6 +267,13 @@ export default function AdvancedSystemSettingsScreen() {
         min_withdraw_amount: minWithdraw,
         app_logo_url: logoUrl,
       };
+
+      if (supportsVersionPolicy) {
+        payload.latest_version = trimmedLatest === '' ? null : trimmedLatest;
+        payload.min_supported_version = trimmedMinSupported === '' ? null : trimmedMinSupported;
+        payload.android_store_url = trimmedStoreUrl === '' ? null : trimmedStoreUrl;
+        payload.update_message = trimmedMessage === '' ? null : trimmedMessage;
+      }
 
       const { data, error } = await supabase
         .from('system_settings')
@@ -387,6 +441,66 @@ export default function AdvancedSystemSettingsScreen() {
           <View className="mb-2">
             <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">API Timeout (ms)</Text>
             <TextInput value={apiTimeout} keyboardType="numeric" onChangeText={setApiTimeout} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+        </View>
+
+        <View className="px-4 mb-2">
+          <Text className="font-ibm-bold text-sm text-slate-800">เวอร์ชันแอป (บังคับ/แจ้งอัปเดต)</Text>
+        </View>
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-8">
+          <Text className="font-ibm text-[10px] text-slate-400 mb-4">
+            เวอร์ชันที่ติดตั้งอยู่บนอุปกรณ์นี้: {installedVersion}
+          </Text>
+
+          {!supportsVersionPolicy && (
+            <View className="mb-4 bg-amber-50 border border-amber-100 rounded-xl p-3">
+              <Text className="font-ibm text-xs text-amber-700">
+                ต้องรัน SQL ใน Supabase ก่อน (ดู SETUP-BACKEND.md)
+              </Text>
+            </View>
+          )}
+
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">เวอร์ชันล่าสุด (latest_version)</Text>
+            <TextInput
+              value={latestVersion}
+              onChangeText={setLatestVersion}
+              editable={supportsVersionPolicy}
+              placeholder="เช่น 1.2.0"
+              className={`border p-3.5 rounded-xl font-ibm text-sm ${supportsVersionPolicy ? 'bg-slate-50 border-slate-200 text-slate-800' : 'bg-slate-100 border-slate-200 text-slate-400'}`}
+            />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">เวอร์ชันต่ำสุดที่รองรับ (min_supported_version)</Text>
+            <TextInput
+              value={minSupportedVersion}
+              onChangeText={setMinSupportedVersion}
+              editable={supportsVersionPolicy}
+              placeholder="เช่น 1.0.0"
+              className={`border p-3.5 rounded-xl font-ibm text-sm ${supportsVersionPolicy ? 'bg-slate-50 border-slate-200 text-slate-800' : 'bg-slate-100 border-slate-200 text-slate-400'}`}
+            />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ลิงก์สโตร์ (android_store_url) — ไม่บังคับ</Text>
+            <TextInput
+              value={androidStoreUrl}
+              onChangeText={setAndroidStoreUrl}
+              editable={supportsVersionPolicy}
+              placeholder="https://play.google.com/store/apps/details?id=com.peak.plookpinto"
+              autoCapitalize="none"
+              className={`border p-3.5 rounded-xl font-ibm text-sm ${supportsVersionPolicy ? 'bg-slate-50 border-slate-200 text-slate-800' : 'bg-slate-100 border-slate-200 text-slate-400'}`}
+            />
+          </View>
+          <View>
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ข้อความแจ้งอัปเดต (update_message) — ไม่บังคับ</Text>
+            <TextInput
+              value={updateMessage}
+              onChangeText={setUpdateMessage}
+              editable={supportsVersionPolicy}
+              placeholder="เช่น เวอร์ชันนี้มีการแก้ไขบั๊กสำคัญ กรุณาอัปเดต"
+              multiline
+              className={`border p-3.5 rounded-xl font-ibm text-sm ${supportsVersionPolicy ? 'bg-slate-50 border-slate-200 text-slate-800' : 'bg-slate-100 border-slate-200 text-slate-400'}`}
+            />
           </View>
         </View>
 

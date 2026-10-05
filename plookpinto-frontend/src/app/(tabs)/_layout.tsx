@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Text, TextInput } from 'react-native';
+import { AppUpdateGate } from '../../components/AppUpdateGate';
 import { CartProvider } from '../../context/CartContext';
 
 SplashScreen.preventAutoHideAsync();
@@ -34,12 +35,14 @@ export default function RootLayout() {
 
   return (
     <CartProvider>
-      <Stack screenOptions={{ headerShown: false }}>
-        {/* Bottom-tab destinations cross-fade (native-driven, no JS cost); other screens keep the default slide. */}
-        {TAB_ROOTS.map((name) => (
-          <Stack.Screen key={name} name={name} options={{ animation: 'fade', animationDuration: 200 }} />
-        ))}
-      </Stack>
+      <AppUpdateGate>
+        <Stack screenOptions={{ headerShown: false }}>
+          {/* Bottom-tab destinations cross-fade (native-driven, no JS cost); other screens keep the default slide. */}
+          {TAB_ROOTS.map((name) => (
+            <Stack.Screen key={name} name={name} options={{ animation: 'fade', animationDuration: 200 }} />
+          ))}
+        </Stack>
+      </AppUpdateGate>
     </CartProvider>
   );
 }
