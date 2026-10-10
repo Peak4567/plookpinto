@@ -1,10 +1,15 @@
 import { FontAwesome } from '@expo/vector-icons';
+import * as Crypto from 'expo-crypto';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useAuth } from '../../../context/AuthContext';
 import { useCart } from '../../../context/CartContext';
+import { createOrderV2 } from '../../../lib/api/orders';
+import { ApiError } from '../../../lib/api/core';
+import { toThaiMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
-import { getSession } from '../../../lib/session';
+import { roundMoney } from '../../../lib/validate';
 
 interface PromoRow {
   code: string;
@@ -13,21 +18,40 @@ interface PromoRow {
   min_order_amount: number;
 }
 
+type PaymentMethod = 'wallet' | 'promptpay';
+
 export default function CartScreen() {
   const router = useRouter();
   const { items, loaded, setQty, removeItem, subtotal, clearCart, replaceItems } = useCart();
+  const { profile } = useAuth();
 
   const [promoCode, setPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<PromoRow | null>(null);
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('wallet');
   const isCheckingOutRef = useRef(false);
+
+  // Idempotency key for create_order_v2 (idempotent on (user, client_request_id) — E.4). It is kept
+  // stable across retries of the SAME cart, and regenerated whenever the cart contents (items/qty),
+  // payment method or promo code change, so a stale key is never reused for a different order.
+  const clientRequestIdRef = useRef<string>(Crypto.randomUUID());
+  const checkoutSignature = JSON.stringify([
+    paymentMethod,
+    appliedPromo?.code ?? null,
+    items.map((i) => [i.product_id, i.qty]),
+  ]);
+  useEffect(() => {
+    clientRequestIdRef.current = Crypto.randomUUID();
+  }, [checkoutSignature]);
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
   const appliedPromoRef = useRef(appliedPromo);
   appliedPromoRef.current = appliedPromo;
+
+  const walletBalance = profile?.wallet_balance ?? 0;
 
   // ตรวจสอบตะกร้าใหม่ทุกครั้งที่กลับมาหน้านี้ (ราคา/สต็อก/สินค้าถูกถอดออก)
   // รอให้ตะกร้าโหลดจาก storage เสร็จก่อน (loaded) เพื่อไม่ให้ทำงานด้วยข้อมูลเปล่า/ซ้ำ
@@ -95,11 +119,15 @@ export default function CartScreen() {
   const discount = useMemo(() => {
     if (!appliedPromo) return 0;
     if (subtotal < appliedPromo.min_order_amount) return 0;
-    const raw =
-      appliedPromo.discount_type === 'percent'
-        ? Math.round((subtotal * Number(appliedPromo.discount_value)) / 100)
-        : Number(appliedPromo.discount_value);
-    return Math.min(raw, subtotal);
+    if (appliedPromo.discount_type === 'percent') {
+      // Mirrors create_order_v2: v_discount := round(v_subtotal * discount_value / 100, 2).
+      // Work in integer satang to avoid float drift; numeric round() is half away from zero.
+      const subtotalSatang = Math.round(subtotal * 100);
+      const rawSatang = (subtotalSatang * Number(appliedPromo.discount_value)) / 100;
+      const roundedSatang = Math.sign(rawSatang) * Math.round(Math.abs(rawSatang) + 1e-9);
+      return Math.min(roundedSatang / 100, subtotal);
+    }
+    return Math.min(roundMoney(Number(appliedPromo.discount_value)), subtotal);
   }, [appliedPromo, subtotal]);
 
   // ถ้ายอดรวมลดต่ำกว่าขั้นต่ำของโค้ด ให้ยกเลิกโค้ดอัตโนมัติ
@@ -111,7 +139,8 @@ export default function CartScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal]);
 
-  const total = Math.max(subtotal - discount, 0);
+  // Same value the server charges (2 decimals). Used for display AND the wallet pre-check.
+  const total = roundMoney(Math.max(subtotal - discount, 0));
 
   const handleApplyPromo = async () => {
     const code = promoCode.trim().toUpperCase();
@@ -148,67 +177,50 @@ export default function CartScreen() {
     }
   };
 
-  const buildShippingAddress = async (userId: string): Promise<string | null> => {
-    const { data: user, error } = await supabase
-      .from('users')
-      .select('house_number, village, soi, road, sub_district, district, province, postal_code')
-      .eq('id', Number(userId))
-      .maybeSingle();
-
-    if (error || !user) return null;
-    if (!user.house_number || !user.sub_district || !user.district || !user.province) return null;
-
-    const parts = [
-      `บ้านเลขที่ ${user.house_number}`,
-      user.village ? `หมู่บ้าน ${user.village}` : null,
-      user.soi ? `ซอย ${user.soi}` : null,
-      user.road ? `ถนน ${user.road}` : null,
-      `ตำบล${user.sub_district}`,
-      `อำเภอ${user.district}`,
-      `จังหวัด${user.province}`,
-      user.postal_code || null,
-    ].filter(Boolean);
-
-    return parts.join(' ');
-  };
-
   const handleCheckout = async () => {
     if (isCheckingOutRef.current) return;
+    if (!profile) {
+      Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนสั่งซื้อสินค้าครับ');
+      return;
+    }
+    if (paymentMethod === 'wallet' && walletBalance < total) {
+      Alert.alert('ยอดเงินไม่พอ', 'ยอดเงินใน MyWallet ไม่เพียงพอ กรุณาเติมเงินหรือเลือกชำระผ่านพร้อมเพย์แทน');
+      return;
+    }
+
     isCheckingOutRef.current = true;
     setIsCheckingOut(true);
 
     try {
-      const session = await getSession();
-      if (!session) {
-        Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนสั่งซื้อสินค้าครับ');
-        return;
-      }
+      const { order } = await createOrderV2({
+        p_items: itemsRef.current.map((i) => ({ product_id: i.product_id, qty: i.qty })),
+        p_promo_code: appliedPromo?.code || null,
+        p_payment_method: paymentMethod,
+        p_client_request_id: clientRequestIdRef.current,
+      });
 
-      const shippingAddress = await buildShippingAddress(session.userId);
-      if (!shippingAddress) {
+      clearCart();
+      setAppliedPromo(null);
+      setPromoCode('');
+      // Reset for the next checkout attempt now that this one succeeded.
+      clientRequestIdRef.current = Crypto.randomUUID();
+
+      if (order.payment_method === 'promptpay' && order.status === 'awaiting_payment') {
+        router.replace(`/order/pay/${order.id}` as any);
+      } else {
+        router.replace('/history');
+        Alert.alert('สั่งซื้อสำเร็จ', `เลขที่ ${order.order_no}`);
+      }
+    } catch (error) {
+      const message = toThaiMessage(error);
+      if (error instanceof ApiError && error.code === 'ADDRESS_REQUIRED') {
         Alert.alert('ยังไม่มีที่อยู่จัดส่ง', 'กรุณาเพิ่มที่อยู่จัดส่งก่อนทำการสั่งซื้อ', [
           { text: 'ยกเลิก', style: 'cancel' },
           { text: 'ไปเพิ่มที่อยู่', onPress: () => router.push('/account/edit-address') },
         ]);
-        return;
+      } else {
+        Alert.alert('สั่งซื้อไม่สำเร็จ', message);
       }
-
-      const { data, error } = await supabase.rpc('create_order', {
-        p_user_id: Number(session.userId),
-        p_items: itemsRef.current.map((i) => ({ product_id: i.product_id, qty: i.qty })),
-        p_promo_code: appliedPromo?.code || null,
-        p_shipping_address: shippingAddress,
-      });
-      if (error) throw new Error(error.message);
-
-      const orderNo = data?.order?.order_no;
-      clearCart();
-      setAppliedPromo(null);
-      setPromoCode('');
-      router.replace('/history');
-      Alert.alert('สั่งซื้อสำเร็จ', orderNo ? `เลขที่ ${orderNo}` : 'คำสั่งซื้อของคุณถูกบันทึกแล้ว');
-    } catch (error) {
-      Alert.alert('สั่งซื้อไม่สำเร็จ', error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
     } finally {
       isCheckingOutRef.current = false;
       setIsCheckingOut(false);
@@ -279,7 +291,7 @@ export default function CartScreen() {
               </View>
             ))}
 
-            <View className="bg-white rounded-xl border border-slate-200 p-3 flex-row items-center mt-1">
+            <View className="bg-white rounded-xl border border-slate-200 p-3 flex-row items-center mt-1 mb-4">
               <FontAwesome name="tag" size={14} color="#d97706" />
               <TextInput
                 value={promoCode}
@@ -299,6 +311,56 @@ export default function CartScreen() {
                 )}
               </TouchableOpacity>
             </View>
+
+            <Text className="font-ibm-bold text-sm text-slate-800 mb-2">ช่องทางชำระเงิน</Text>
+            <TouchableOpacity
+              onPress={() => setPaymentMethod('wallet')}
+              className={`bg-white rounded-xl border p-3.5 mb-2.5 flex-row items-center ${
+                paymentMethod === 'wallet' ? 'border-[#5b8c4d]' : 'border-slate-200'
+              }`}
+            >
+              <View
+                className={`w-9 h-9 rounded-full items-center justify-center ${
+                  paymentMethod === 'wallet' ? 'bg-[#e2edd9]' : 'bg-slate-100'
+                }`}
+              >
+                <FontAwesome name="credit-card" size={14} color={paymentMethod === 'wallet' ? '#5b8c4d' : '#94a3b8'} />
+              </View>
+              <View className="flex-1 ml-3">
+                <Text className="font-ibm-bold text-sm text-slate-800">MyWallet</Text>
+                <Text className="font-ibm text-xs text-slate-400 mt-0.5">
+                  ยอดคงเหลือ ฿{walletBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </Text>
+              </View>
+              <FontAwesome
+                name={paymentMethod === 'wallet' ? 'dot-circle-o' : 'circle-o'}
+                size={18}
+                color={paymentMethod === 'wallet' ? '#5b8c4d' : '#cbd5e1'}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setPaymentMethod('promptpay')}
+              className={`bg-white rounded-xl border p-3.5 flex-row items-center ${
+                paymentMethod === 'promptpay' ? 'border-[#5b8c4d]' : 'border-slate-200'
+              }`}
+            >
+              <View
+                className={`w-9 h-9 rounded-full items-center justify-center ${
+                  paymentMethod === 'promptpay' ? 'bg-[#e2edd9]' : 'bg-slate-100'
+                }`}
+              >
+                <FontAwesome name="qrcode" size={14} color={paymentMethod === 'promptpay' ? '#5b8c4d' : '#94a3b8'} />
+              </View>
+              <View className="flex-1 ml-3">
+                <Text className="font-ibm-bold text-sm text-slate-800">พร้อมเพย์ (PromptPay)</Text>
+                <Text className="font-ibm text-xs text-slate-400 mt-0.5">สแกน QR แล้วแนบสลิปเพื่อยืนยัน</Text>
+              </View>
+              <FontAwesome
+                name={paymentMethod === 'promptpay' ? 'dot-circle-o' : 'circle-o'}
+                size={18}
+                color={paymentMethod === 'promptpay' ? '#5b8c4d' : '#cbd5e1'}
+              />
+            </TouchableOpacity>
           </ScrollView>
 
           <View className="bg-white border-t border-slate-100 px-4 pt-3 pb-8">
@@ -323,8 +385,10 @@ export default function CartScreen() {
             >
               {isCheckingOut ? <ActivityIndicator size="small" color="#fff" /> : (
                 <>
-                  <FontAwesome name="credit-card" size={14} color="white" />
-                  <Text className="font-ibm-bold text-white text-sm ml-2">ชำระเงินผ่าน MyWallet</Text>
+                  <FontAwesome name={paymentMethod === 'wallet' ? 'credit-card' : 'qrcode'} size={14} color="white" />
+                  <Text className="font-ibm-bold text-white text-sm ml-2">
+                    {paymentMethod === 'wallet' ? 'ชำระเงินผ่าน MyWallet' : 'สั่งซื้อและชำระผ่านพร้อมเพย์'}
+                  </Text>
                 </>
               )}
             </TouchableOpacity>

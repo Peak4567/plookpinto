@@ -2,8 +2,10 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { getSession } from '../../../lib/session';
-import { supabase } from '../../../lib/supabase';
+import { useAuth } from '../../../context/AuthContext';
+import { callRpc } from '../../../lib/api/core';
+import { toThaiMessage } from '../../../lib/errors';
+import type { CreateTicketV2Output } from '../../../types/api';
 
 const TYPES: { key: string; label: string; icon: any }[] = [
   { key: 'payment', label: 'การชำระเงิน', icon: 'credit-card' },
@@ -16,6 +18,7 @@ const TYPES: { key: string; label: string; icon: any }[] = [
 
 export default function ReportProblemScreen() {
   const router = useRouter();
+  const { status } = useAuth();
   const [type, setType] = useState('other');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -33,29 +36,29 @@ export default function ReportProblemScreen() {
       return;
     }
 
+    if (status !== 'signedIn') {
+      Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนแจ้งปัญหาครับ');
+      return;
+    }
+
     isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
-      const session = await getSession();
-      if (!session) {
-        Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนแจ้งปัญหาครับ');
-        return;
-      }
-
-      const { data, error } = await supabase.rpc('create_ticket', {
-        p_user_id: Number(session.userId),
+      // E.2 `create_ticket_v2`: server derives the reporting user from the elevated session
+      // (no p_user_id param — unlike the legacy `create_ticket`).
+      const result = await callRpc<CreateTicketV2Output>('create_ticket_v2', {
         p_type: type,
         p_subject: trimmedSubject,
         p_message: trimmedMessage,
       });
-      if (error) throw new Error(error.message || 'ส่งรายงานปัญหาไม่สำเร็จ');
 
-      const ticketNo = data?.ticket?.ticket_no ?? '';
-      Alert.alert('สำเร็จ', `ส่งรายงานปัญหาเรียบร้อยแล้ว${ticketNo ? ` (เลขที่ ${ticketNo})` : ''}\nทีมงานจะดำเนินการโดยเร็วที่สุด`, [
-        { text: 'ตกลง', onPress: () => router.back() },
-      ]);
+      Alert.alert(
+        'สำเร็จ',
+        `ส่งรายงานปัญหาเรียบร้อยแล้ว${result.ticket_no ? ` (เลขที่ ${result.ticket_no})` : ''}\nทีมงานจะดำเนินการโดยเร็วที่สุด`,
+        [{ text: 'ตกลง', onPress: () => router.back() }]
+      );
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถส่งรายงานปัญหาได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       isSubmittingRef.current = false;
       setIsSubmitting(false);

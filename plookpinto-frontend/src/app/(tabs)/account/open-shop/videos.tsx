@@ -1,11 +1,14 @@
 import { FontAwesome } from '@expo/vector-icons';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { getSession } from '../../../../lib/session';
-import { MAX_VIDEO_BYTES, supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { useAuth } from '../../../../context/AuthContext';
+import { toThaiMessage } from '../../../../lib/errors';
+import { getMyShop } from '../../../../lib/api/seller';
+import { MAX_VIDEO_BYTES, supabase, uploadPublicFile } from '../../../../lib/supabase';
 
 interface ShopVideo {
   id: number;
@@ -16,8 +19,29 @@ interface ShopVideo {
 
 type PickedAsset = { uri: string; mimeType?: string | null };
 
+/** Only https video URLs are saved or embedded (Supabase storage public URLs are https). */
+function isAllowedVideoUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+/** Escapes a value for use inside a double-quoted HTML attribute. */
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 export default function ShopVideosScreen() {
   const router = useRouter();
+  const { status } = useAuth();
   const [shopId, setShopId] = useState<number | null>(null);
   const [videos, setVideos] = useState<ShopVideo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -41,45 +65,40 @@ export default function ShopVideosScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (status !== 'signedIn') return;
       const fetchAll = async () => {
         try {
-          const session = await getSession();
-          if (!session) {
-            setIsLoading(false);
-            router.replace('/login');
-            return;
-          }
-          const { data: shop, error: shopError } = await supabase
-            .from('shops')
-            .select('id, status')
-            .eq('user_id', Number(session.userId))
-            .maybeSingle();
-
-          if (shopError) {
-            setIsLoading(false);
-            Alert.alert('ผิดพลาด', 'ไม่สามารถตรวจสอบสถานะร้านค้าได้');
-            router.back();
-            return;
-          }
-          if (!shop || shop.status !== 'approved') {
+          const shopInfo = await getMyShop();
+          if (!shopInfo || shopInfo.shop.status !== 'approved') {
             setIsLoading(false);
             Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
             router.replace('/account/open-shop');
             return;
           }
-          setShopId(shop.id);
-          await fetchVideos(shop.id);
+          setShopId(shopInfo.shop.id);
+          await fetchVideos(shopInfo.shop.id);
         } catch (error) {
           console.error('ดึงข้อมูลร้านล้มเหลว:', error);
-          Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลได้');
+          Alert.alert('ผิดพลาด', toThaiMessage(error));
         } finally {
           setIsLoading(false);
         }
       };
       setIsLoading(true);
       fetchAll();
-    }, [fetchVideos, router])
+    }, [fetchVideos, router, status])
   );
+
+  if (status === 'loading') {
+    return (
+      <View className="flex-1 bg-[#f8f9fa] items-center justify-center">
+        <ActivityIndicator size="small" color="#5b8c4d" />
+      </View>
+    );
+  }
+  if (status === 'signedOut') {
+    return <Redirect href="/login" />;
+  }
 
   const pickVideo = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -97,12 +116,17 @@ export default function ShopVideosScreen() {
     if (!shopId || !pickedAsset) return;
     setIsUploading(true);
     try {
-      const videoUrl = await uploadLocalFile(pickedAsset.uri, 'shop_videos', pickedAsset.mimeType, {
-        maxBytes: MAX_VIDEO_BYTES,
-      });
+      const info = await FileSystem.getInfoAsync(pickedAsset.uri);
+      if (info.exists && info.size > MAX_VIDEO_BYTES) {
+        throw new Error(`ไฟล์มีขนาดใหญ่เกินไป (สูงสุด ${Math.round(MAX_VIDEO_BYTES / 1024 / 1024)} MB)`);
+      }
+      // F.2: shop video clips upload to `public-media/<uid>/videos` (D.1), not the legacy bucket.
+      // Never fall back to the image default: a missing picker mimeType means a video file.
+      const { publicUrl } = await uploadPublicFile(pickedAsset.uri, 'public-media', 'videos', pickedAsset.mimeType || 'video/mp4');
+      if (!isAllowedVideoUrl(publicUrl)) throw new Error('ลิงก์วิดีโอไม่ถูกต้อง');
       const { error } = await supabase
         .from('shop_videos')
-        .insert({ shop_id: shopId, video_url: videoUrl, caption: caption.trim() || null });
+        .insert({ shop_id: shopId, video_url: publicUrl, caption: caption.trim() || null });
       if (error) throw new Error('อัปโหลดวิดีโอไม่สำเร็จ');
 
       await fetchVideos(shopId);
@@ -110,7 +134,7 @@ export default function ShopVideosScreen() {
       setPickedAsset(null);
       setCaption('');
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถอัปโหลดวิดีโอได้');
+      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : toThaiMessage(error));
     } finally {
       setIsUploading(false);
     }
@@ -183,16 +207,22 @@ export default function ShopVideosScreen() {
           ) : (
             videos.map((video) => (
               <View key={video.id} className="bg-white rounded-xl border border-slate-200 mb-3 overflow-hidden">
-                <WebView
-                  source={{
-                    html: `<html><body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center">
-                      <video src="${video.video_url}" controls playsinline style="width:100%;height:100%;object-fit:contain"></video>
+                {isAllowedVideoUrl(video.video_url) ? (
+                  <WebView
+                    source={{
+                      html: `<html><body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center">
+                      <video src="${escapeHtmlAttr(video.video_url)}" controls playsinline style="width:100%;height:100%;object-fit:contain"></video>
                       </body></html>`,
-                  }}
-                  style={{ width: '100%', height: 200, backgroundColor: '#000' }}
-                  allowsInlineMediaPlayback
-                  mediaPlaybackRequiresUserAction={false}
-                />
+                    }}
+                    style={{ width: '100%', height: 200, backgroundColor: '#000' }}
+                    allowsInlineMediaPlayback
+                    mediaPlaybackRequiresUserAction={false}
+                  />
+                ) : (
+                  <View style={{ width: '100%', height: 200 }} className="bg-black items-center justify-center">
+                    <Text className="text-xs font-ibm-bold text-slate-300">ไม่สามารถแสดงวิดีโอนี้ได้</Text>
+                  </View>
+                )}
                 <View className="p-3 flex-row items-center justify-between">
                   <View className="flex-1 pr-2">
                     <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={2}>

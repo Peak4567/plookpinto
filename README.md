@@ -1,18 +1,25 @@
-# plookpinto
+# PlookPinto
 
-PlookPinto คือแอปตลาดสินค้าเกษตรบนมือถือ (Expo / React Native)
+แอปตลาดสินค้าเกษตรบนมือถือ (Expo / React Native) พร้อม Supabase เป็นฝั่งหลังบ้าน
 
-## โครงสร้างโปรเจกต์
+## โครงสร้างโมโนรีโป
 
-- **`plookpinto-frontend/`** — ตัวแอปจริง (Expo SDK 56 + expo-router) เชื่อม
-  Supabase ตรงด้วย anon key ไม่มี backend server คั่นกลาง
-- **`plookpinto-backend/`** — โค้ด Express รุ่นเก่า **เลิกใช้แล้ว ไม่ต้องรัน
-  หรือ deploy**
-- **`supabase/migrations/`** — ไฟล์ SQL migration ที่ต้องรันด้วยมือใน
-  Supabase Dashboard → SQL Editor (ไม่มี Supabase CLI/schema อัตโนมัติใน repo
-  นี้)
+| โฟลเดอร์ | สถานะ | หมายเหตุ |
+|---|---|---|
+| `plookpinto-frontend/` | ใช้งานจริง | แอป Expo SDK 56 + expo-router เชื่อม Supabase ด้วย publishable key ตรง ๆ ไม่มี server คั่นกลาง |
+| `supabase/` | ใช้งานจริง | migration SQL, Edge Functions, config, ชุดทดสอบ (V2) |
+| `plookpinto-backend/` | **เลิกใช้แล้ว** | โค้ด Express รุ่นเก่า ไม่ต้องรันหรือ deploy |
 
-## วิธีรันแอป (dev)
+## เอกสาร
+
+- [`SETUP-BACKEND.md`](./SETUP-BACKEND.md) — คู่มือ deploy และดูแลฝั่งหลังบ้าน Supabase V2 (สำหรับเจ้าของโปรเจกต์)
+- [`RELEASE-ANDROID.md`](./RELEASE-ANDROID.md) — สร้าง keystore, build AAB, อัปโหลด Google Play
+- [`supabase/DESIGN-V2.md`](./supabase/DESIGN-V2.md) — สเปกและสัญญา API ฉบับเต็มของ V2 (แหล่งอ้างอิงหลัก)
+- [`supabase/tests/README.md`](./supabase/tests/README.md) — วิธีรันชุดทดสอบ migration (PGlite) และ Edge Functions ในเครื่อง
+
+## วิธีรันแอปสำหรับพัฒนา
+
+ต้องมี Node.js ตามที่ `plookpinto-frontend/package.json` ระบุ
 
 ```bash
 cd plookpinto-frontend
@@ -20,8 +27,14 @@ npm ci
 npx expo start
 ```
 
-## งานฝั่งหลังบ้าน / Supabase / การออกเวอร์ชันแอป
+- บิลด์และติดตั้งบน Android ด้วย `npm run android` (ต้องมี Android SDK และอุปกรณ์/emulator)
+- การ build release สำหรับขึ้นสโตร์ดูที่ `RELEASE-ANDROID.md`
+- ไม่มีการอัปเดตแบบ OTA: การอัปเดตแอปทุกครั้งต้องผ่าน Google Play
 
-ดูรายละเอียดทั้งหมด (การรัน migration, การตั้งค่า EAS/Expo, Google Play,
-คู่มือออกเวอร์ชัน, และรายการงานด้านความปลอดภัยที่ค้างอยู่) ได้ที่
-[`SETUP-BACKEND.md`](./SETUP-BACKEND.md)
+## ฐานข้อมูลและ migration
+
+- migration อยู่ที่ `supabase/migrations/` ต้องรันด้วยมือใน Supabase Dashboard → SQL Editor ตามลำดับที่ระบุใน `SETUP-BACKEND.md` (repo นี้ไม่มีการ deploy schema อัตโนมัติ)
+- ไฟล์ใน `supabase/manual/` ห้ามรันอัตโนมัติ ดูคำเตือนในไฟล์และใน `SETUP-BACKEND.md`
+- schema ของ Supabase จริงไม่ได้อยู่ใน repo นี้ทั้งหมด ดูความเสี่ยงที่เกี่ยวข้องใน `SETUP-BACKEND.md` ข้อ 13
+
+> ความลับ (API key, รหัสฐานข้อมูล, keystore, `.env`) ห้าม commit ลง repo ทุกกรณี

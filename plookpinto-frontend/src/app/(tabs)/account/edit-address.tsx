@@ -1,6 +1,6 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,7 +12,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { getSession } from '../../../lib/session';
+import { useAuth } from '../../../context/AuthContext';
+import { toThaiMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
 
 function AddressField({
@@ -44,7 +45,7 @@ function AddressField({
 
 export default function EditAddressScreen() {
   const router = useRouter();
-  const [userId, setUserId] = useState<string | null>(null);
+  const { status, profile, refreshProfile, lastError } = useAuth();
 
   const [houseNumber, setHouseNumber] = useState('');
   const [village, setVillage] = useState('');
@@ -55,68 +56,26 @@ export default function EditAddressScreen() {
   const [province, setProvince] = useState('');
   const [postalCode, setPostalCode] = useState('');
 
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const hasLoadedRef = useRef(false);
+  const savingRef = useRef(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (hasLoadedRef.current) return;
-
-      const fetchAddress = async () => {
-        try {
-          const session = await getSession();
-          if (!session) {
-            setIsLoading(false);
-            hasLoadedRef.current = true;
-            return;
-          }
-
-          const { data: user, error } = await supabase
-            .from('users')
-            .select('id, house_number, village, soi, road, sub_district, district, province, postal_code')
-            .eq('id', Number(session.userId))
-            .maybeSingle();
-
-          if (error) {
-            setLoadFailed(true);
-            Alert.alert('ผิดพลาด', 'ไม่สามารถโหลดข้อมูลที่อยู่ได้ กรุณาลองใหม่อีกครั้ง');
-            return;
-          }
-
-          if (user) {
-            setUserId(String(user.id));
-            setHouseNumber(user.house_number || '');
-            setVillage(user.village || '');
-            setSoi(user.soi || '');
-            setRoad(user.road || '');
-            setSubDistrict(user.sub_district || '');
-            setDistrict(user.district || '');
-            setProvince(user.province || '');
-            setPostalCode(user.postal_code || '');
-          }
-
-          hasLoadedRef.current = true;
-        } catch (error) {
-          console.error('ดึงข้อมูลที่อยู่ล้มเหลว:', error);
-          setLoadFailed(true);
-        } finally {
-          setIsLoading(false);
-        }
-      };
-
-      fetchAddress();
-    }, [])
-  );
+  useEffect(() => {
+    if (!profile) return;
+    const addr = profile.address;
+    setHouseNumber(addr.house_number ?? '');
+    setVillage(addr.village ?? '');
+    setSoi(addr.soi ?? '');
+    setRoad(addr.road ?? '');
+    setSubDistrict(addr.sub_district ?? '');
+    setDistrict(addr.district ?? '');
+    setProvince(addr.province ?? '');
+    setPostalCode(addr.postal_code ?? '');
+  }, [profile]);
 
   const handleSaveAddress = async () => {
-    if (!userId) {
+    if (savingRef.current) return;
+    if (!profile) {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
-      return;
-    }
-    if (loadFailed) {
-      Alert.alert('ผิดพลาด', 'ไม่สามารถบันทึกได้เนื่องจากโหลดข้อมูลเดิมไม่สำเร็จ กรุณาลองเปิดหน้านี้ใหม่');
       return;
     }
 
@@ -137,9 +96,11 @@ export default function EditAddressScreen() {
       return;
     }
 
+    savingRef.current = true;
     setIsSaving(true);
     try {
-      const { data: updated, error } = await supabase
+      // RLS (D): buyers may update their own address columns directly.
+      const { error } = await supabase
         .from('users')
         .update({
           house_number: houseNumber.trim(),
@@ -151,24 +112,18 @@ export default function EditAddressScreen() {
           province: province.trim(),
           postal_code: trimmedPostal || null,
         })
-        .eq('id', userId)
-        .select('id')
-        .maybeSingle();
+        .eq('id', profile.id);
 
-      if (error) {
-        throw new Error(error.message);
-      }
+      if (error) throw new Error(error.message);
 
-      if (!updated) {
-        throw new Error('บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
-      }
-
+      await refreshProfile();
       Alert.alert('สำเร็จ', 'บันทึกที่อยู่จัดส่งเรียบร้อยแล้ว!', [
         { text: 'ตกลง', onPress: () => router.back() },
       ]);
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถบันทึกที่อยู่ได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -186,10 +141,37 @@ export default function EditAddressScreen() {
         <View className="w-10" />
       </View>
 
-      {isLoading ? (
-        <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
-        </View>
+      {!profile ? (
+        status === 'signedOut' ? (
+          <View className="items-center mt-10 px-8">
+            <FontAwesome name="user-circle-o" size={40} color="#cbd5e1" />
+            <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">
+              กรุณาเข้าสู่ระบบเพื่อแก้ไขที่อยู่จัดส่ง
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.push('/login' as any)}
+              className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+            >
+              <Text className="font-ibm-bold text-white text-sm">เข้าสู่ระบบ</Text>
+            </TouchableOpacity>
+          </View>
+        ) : lastError ? (
+          <View className="items-center mt-10 px-8">
+            <Text className="font-ibm-bold text-slate-500 text-sm text-center">
+              โหลดข้อมูลที่อยู่ไม่สำเร็จ กรุณาลองใหม่
+            </Text>
+            <TouchableOpacity
+              onPress={() => void refreshProfile()}
+              className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+            >
+              <Text className="font-ibm-bold text-white text-sm">ลองใหม่</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View className="items-center mt-10">
+            <ActivityIndicator size="small" color="#5b8c4d" />
+          </View>
+        )
       ) : (
         <KeyboardAvoidingView
           className="flex-1"
@@ -222,10 +204,8 @@ export default function EditAddressScreen() {
 
           <TouchableOpacity
             onPress={handleSaveAddress}
-            disabled={isSaving || loadFailed}
-            className={`rounded-xl py-3.5 items-center justify-center ${
-              loadFailed ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
-            }`}
+            disabled={isSaving}
+            className="rounded-xl py-3.5 items-center justify-center bg-[#6b9649] active:bg-[#587d3c]"
           >
             {isSaving ? (
               <ActivityIndicator size="small" color="#ffffff" />

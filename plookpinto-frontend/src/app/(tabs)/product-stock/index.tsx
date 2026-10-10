@@ -1,9 +1,12 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { getSession } from '../../../lib/session';
+import { ActivityIndicator, Alert, Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useAuth } from '../../../context/AuthContext';
+import { toThaiMessage } from '../../../lib/errors';
+import { getMyShop, sellerAdjustStock } from '../../../lib/api/seller';
 import { supabase } from '../../../lib/supabase';
+import { parseIntStrict } from '../../../lib/validate';
 
 interface StockProduct {
   id: number;
@@ -15,27 +18,30 @@ interface StockProduct {
 
 export default function ProductStockScreen() {
   const router = useRouter();
-  const [isLoggedIn, setIsLoggedIn] = useState(true);
+  const { status } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [products, setProducts] = useState<StockProduct[]>([]);
+
+  const [adjustTarget, setAdjustTarget] = useState<StockProduct | null>(null);
+  const [deltaText, setDeltaText] = useState('');
+  const [note, setNote] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const load = useCallback(async () => {
     setIsLoading(true);
     setHasError(false);
     try {
-      const session = await getSession();
-      if (!session) {
-        setIsLoggedIn(false);
-        setIsLoading(false);
+      const shopInfo = await getMyShop();
+      if (!shopInfo || shopInfo.shop.status !== 'approved') {
+        setProducts([]);
         return;
       }
-      setIsLoggedIn(true);
 
       const { data, error } = await supabase
         .from('products')
         .select('id, name, stock, price, image_url')
-        .eq('added_by', session.username)
+        .eq('shop_id', shopInfo.shop.id)
         .order('created_at', { ascending: false });
 
       if (error) {
@@ -53,9 +59,58 @@ export default function ProductStockScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      if (status === 'signedIn') load();
+    }, [load, status])
   );
+
+  if (status === 'loading') {
+    return (
+      <View className="flex-1 bg-[#f8f9fa] items-center justify-center">
+        <ActivityIndicator size="small" color="#5b8c4d" />
+      </View>
+    );
+  }
+  if (status === 'signedOut') {
+    return <Redirect href="/login" />;
+  }
+
+  const openAdjust = (product: StockProduct) => {
+    setAdjustTarget(product);
+    setDeltaText('');
+    setNote('');
+  };
+
+  const closeAdjust = () => {
+    if (isSaving) return;
+    setAdjustTarget(null);
+  };
+
+  const handleAdjust = async (sign: 1 | -1) => {
+    if (!adjustTarget) return;
+    const magnitude = parseIntStrict(deltaText, { min: 1, max: 100000 });
+    if (magnitude === null) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนที่ต้องการปรับ (ตัวเลขมากกว่า 0)');
+      return;
+    }
+    if (!note.trim()) {
+      Alert.alert('แจ้งเตือน', 'กรุณาระบุหมายเหตุการปรับสต็อก');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const result = await sellerAdjustStock({
+        p_product_id: adjustTarget.id,
+        p_delta: magnitude * sign,
+        p_note: note.trim(),
+      });
+      setProducts((prev) => prev.map((p) => (p.id === result.product_id ? { ...p, stock: result.stock } : p)));
+      setAdjustTarget(null);
+    } catch (error) {
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const totalProducts = products.length;
   const lowStockCount = products.filter((p) => p.stock > 0 && p.stock <= 5).length;
@@ -77,19 +132,7 @@ export default function ProductStockScreen() {
         <View className="w-10" />
       </View>
 
-      {!isLoggedIn ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <Text className="text-sm font-ibm-bold text-slate-600 text-center mb-4">
-            กรุณาเข้าสู่ระบบเพื่อดูข้อมูลสินค้าคงเหลือ
-          </Text>
-          <TouchableOpacity
-            onPress={() => router.replace('/login')}
-            className="bg-[#5b8c4d] rounded-xl px-6 py-3 active:bg-[#4a733e]"
-          >
-            <Text className="text-sm font-ibm-bold text-white">เข้าสู่ระบบ</Text>
-          </TouchableOpacity>
-        </View>
-      ) : isLoading ? (
+      {isLoading ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="small" color="#5b8c4d" />
         </View>
@@ -133,8 +176,9 @@ export default function ProductStockScreen() {
                 const isLow = item.stock > 0 && item.stock <= 5;
                 const isOut = item.stock === 0;
                 return (
-                  <View
+                  <TouchableOpacity
                     key={item.id}
+                    onPress={() => router.push({ pathname: '/product-stock/[id]', params: { id: String(item.id) } })}
                     className={`flex-row items-center justify-between p-4 ${
                       index !== products.length - 1 ? 'border-b border-slate-100' : ''
                     }`}
@@ -169,14 +213,77 @@ export default function ProductStockScreen() {
                       ) : isLow ? (
                         <Text className="text-[9px] font-ibm-bold text-amber-500 mt-0.5">ใกล้หมดแล้ว</Text>
                       ) : null}
+                      <TouchableOpacity
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          openAdjust(item);
+                        }}
+                        className="mt-1.5 bg-[#eef4ea] px-2 py-1 rounded-full"
+                      >
+                        <Text className="text-[9px] font-ibm-bold text-[#5b8c4d]">ปรับสต็อก</Text>
+                      </TouchableOpacity>
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
           )}
         </ScrollView>
       )}
+
+      <Modal visible={adjustTarget !== null} transparent animationType="fade" onRequestClose={closeAdjust}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,17,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <View className="bg-white rounded-2xl p-5 w-full">
+            <Text className="text-base font-ibm-bold text-slate-800 mb-1">ปรับสต็อก: {adjustTarget?.name}</Text>
+            <Text className="text-[11px] font-ibm text-slate-400 mb-4">คงเหลือปัจจุบัน: {adjustTarget?.stock}</Text>
+
+            <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนที่ต้องการปรับ</Text>
+            <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 mb-3">
+              <TextInput
+                className="text-slate-800 font-ibm-bold text-sm h-11"
+                value={deltaText}
+                onChangeText={setDeltaText}
+                keyboardType="number-pad"
+                placeholder="เช่น 10"
+                placeholderTextColor="#a0aec0"
+                editable={!isSaving}
+              />
+            </View>
+
+            <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">หมายเหตุ</Text>
+            <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 mb-4">
+              <TextInput
+                className="text-slate-800 font-ibm-bold text-sm h-11"
+                value={note}
+                onChangeText={setNote}
+                placeholder="เช่น รับสินค้าเข้าใหม่ / สินค้าเสียหาย"
+                placeholderTextColor="#a0aec0"
+                editable={!isSaving}
+              />
+            </View>
+
+            <View className="flex-row" style={{ gap: 10 }}>
+              <TouchableOpacity
+                onPress={() => handleAdjust(-1)}
+                disabled={isSaving}
+                className="flex-1 bg-rose-50 border border-rose-200 rounded-xl py-3 items-center"
+              >
+                <Text className="text-sm font-ibm-bold text-rose-600">- ลดสต็อก</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => handleAdjust(1)}
+                disabled={isSaving}
+                className="flex-1 bg-[#eef4ea] border border-[#c7dcb9] rounded-xl py-3 items-center"
+              >
+                {isSaving ? <ActivityIndicator size="small" color="#5b8c4d" /> : <Text className="text-sm font-ibm-bold text-[#5b8c4d]">+ เพิ่มสต็อก</Text>}
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity onPress={closeAdjust} disabled={isSaving} className="mt-3 items-center">
+              <Text className="text-xs font-ibm-bold text-slate-400">ยกเลิก</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

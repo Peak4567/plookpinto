@@ -3,7 +3,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { MAX_IMAGE_BYTES, supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { supabase, uploadPublicFile } from '../../../../lib/supabase';
+import { clearPublicSettingsCache } from '../../../../lib/settings';
 import { parseIntStrict, parseMoney } from '../../../../lib/validate';
 import { getInstalledVersion, isStrictVersion, compareVersions } from '../../../../lib/version';
 
@@ -44,6 +45,18 @@ export default function AdvancedSystemSettingsScreen() {
   const [updateMessage, setUpdateMessage] = useState('');
   const installedVersion = getInstalledVersion();
 
+  // F.2 / C.3: image-limit, payment timing, topup limits, refund window, AI enable.
+  const [imageLimitEnabled, setImageLimitEnabled] = useState(true);
+  const [imageMaxKb, setImageMaxKb] = useState('1024');
+  const [imageMaxDimension, setImageMaxDimension] = useState('1600');
+  const [imageJpegQuality, setImageJpegQuality] = useState('0.80');
+  const [paymentTimeoutMinutes, setPaymentTimeoutMinutes] = useState('30');
+  const [paymentGraceMinutes, setPaymentGraceMinutes] = useState('15');
+  const [topupMinAmount, setTopupMinAmount] = useState('20');
+  const [topupMaxAmount, setTopupMaxAmount] = useState('50000');
+  const [refundWindowDays, setRefundWindowDays] = useState('7');
+  const [aiChatEnabled, setAiChatEnabled] = useState(false);
+
   const fetchSystemSettings = async () => {
     try {
       setIsFetching(true);
@@ -70,6 +83,17 @@ export default function AdvancedSystemSettingsScreen() {
         setMarketCommissionRate(String(settings.market_commission_rate ?? 0));
         setMinWithdrawAmount(String(settings.min_withdraw_amount ?? 0));
         setAppLogoUri(settings.app_logo_url ?? null);
+
+        setImageLimitEnabled(settings.image_limit_enabled ?? true);
+        setImageMaxKb(String(settings.image_max_kb ?? 1024));
+        setImageMaxDimension(String(settings.image_max_dimension ?? 1600));
+        setImageJpegQuality(String(settings.image_jpeg_quality ?? 0.8));
+        setPaymentTimeoutMinutes(String(settings.payment_timeout_minutes ?? 30));
+        setPaymentGraceMinutes(String(settings.payment_grace_minutes ?? 15));
+        setTopupMinAmount(String(settings.topup_min_amount ?? 20));
+        setTopupMaxAmount(String(settings.topup_max_amount ?? 50000));
+        setRefundWindowDays(String(settings.refund_window_days ?? 7));
+        setAiChatEnabled(settings.ai_chat_enabled ?? false);
 
         const supportsVersion = 'latest_version' in settings;
         setSupportsVersionPolicy(supportsVersion);
@@ -137,7 +161,7 @@ export default function AdvancedSystemSettingsScreen() {
         setIsLoading(true);
         const localUri = result.assets[0].uri;
         const mime = result.assets[0].mimeType ?? 'image/jpeg';
-        const publicUrl = await uploadLocalFile(localUri, 'banners', mime, { maxBytes: MAX_IMAGE_BYTES });
+        const { publicUrl } = await uploadPublicFile(localUri, 'public-media', 'admin/banners', mime);
         const { data, error } = await supabase.from('home_banners').insert({ image_url: publicUrl }).select('id');
         if (error || !data || data.length === 0) throw error ?? new Error('insert failed');
         Alert.alert('สำเร็จ', 'เพิ่มแบนเนอร์ใหม่ลงระบบเรียบร้อยแล้ว');
@@ -205,13 +229,54 @@ export default function AdvancedSystemSettingsScreen() {
       Alert.alert('ข้อผิดพลาด', 'กรุณากรอกจำนวนเงินถอนขั้นต่ำให้ถูกต้อง');
       return;
     }
-    const timeout = parseIntStrict(apiTimeout, { min: 1 });
+    const timeout = parseIntStrict(apiTimeout, { min: 1, max: 600000 });
     if (timeout === null) {
       Alert.alert('ข้อผิดพลาด', 'กรุณากรอก API Timeout เป็นจำนวนเต็มบวก');
       return;
     }
     if (!systemVersion.trim()) {
       Alert.alert('ข้อผิดพลาด', 'กรุณากรอกเวอร์ชันแอป');
+      return;
+    }
+
+    const imageMaxKbNum = parseIntStrict(imageMaxKb, { min: 100, max: 20480 });
+    if (imageMaxKbNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกขนาดไฟล์ภาพสูงสุดให้ถูกต้อง (100-20480 KB)');
+      return;
+    }
+    const imageMaxDimensionNum = parseIntStrict(imageMaxDimension, { min: 320, max: 4096 });
+    if (imageMaxDimensionNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกความละเอียดสูงสุดให้ถูกต้อง (320-4096 px)');
+      return;
+    }
+    const imageJpegQualityNum = Number(imageJpegQuality);
+    if (!Number.isFinite(imageJpegQualityNum) || imageJpegQualityNum < 0.3 || imageJpegQualityNum > 1) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกคุณภาพ JPEG ให้ถูกต้อง (0.30-1.00)');
+      return;
+    }
+    const paymentTimeoutNum = parseIntStrict(paymentTimeoutMinutes, { min: 5, max: 1440 });
+    if (paymentTimeoutNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกเวลาหมดอายุการชำระเงินให้ถูกต้อง (5-1440 นาที)');
+      return;
+    }
+    const paymentGraceNum = parseIntStrict(paymentGraceMinutes, { min: 0, max: 120 });
+    if (paymentGraceNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกเวลาผ่อนผันการชำระเงินให้ถูกต้อง (0-120 นาที)');
+      return;
+    }
+    const topupMinNum = parseMoney(topupMinAmount, { min: 0.01 });
+    if (topupMinNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกยอดเติมเงินขั้นต่ำให้ถูกต้อง');
+      return;
+    }
+    const topupMaxNum = parseMoney(topupMaxAmount, { min: topupMinNum });
+    if (topupMaxNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกยอดเติมเงินสูงสุดให้ถูกต้อง (ต้องไม่น้อยกว่ายอดขั้นต่ำ)');
+      return;
+    }
+    const refundWindowNum = parseIntStrict(refundWindowDays, { min: 0, max: 90 });
+    if (refundWindowNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกระยะเวลาขอคืนเงินให้ถูกต้อง (0-90 วัน)');
       return;
     }
 
@@ -249,9 +314,8 @@ export default function AdvancedSystemSettingsScreen() {
     try {
       let logoUrl = appLogoUri;
       if (logoUrl && !/^https?:\/\//.test(logoUrl)) {
-        logoUrl = await uploadLocalFile(logoUrl, 'logos', pickedLogoMime || 'image/jpeg', {
-          maxBytes: MAX_IMAGE_BYTES,
-        });
+        const uploaded = await uploadPublicFile(logoUrl, 'public-media', 'admin/logos', pickedLogoMime || 'image/jpeg');
+        logoUrl = uploaded.publicUrl;
       }
 
       const payload: Record<string, unknown> = {
@@ -266,6 +330,17 @@ export default function AdvancedSystemSettingsScreen() {
         market_commission_rate: commissionRate,
         min_withdraw_amount: minWithdraw,
         app_logo_url: logoUrl,
+        image_limit_enabled: imageLimitEnabled,
+        image_max_kb: imageMaxKbNum,
+        image_max_dimension: imageMaxDimensionNum,
+        image_jpeg_quality: imageJpegQualityNum,
+        payment_timeout_minutes: paymentTimeoutNum,
+        payment_grace_minutes: paymentGraceNum,
+        topup_min_amount: topupMinNum,
+        topup_max_amount: topupMaxNum,
+        refund_window_days: refundWindowNum,
+        // ai_chat_enabled intentionally NOT written here — /admin/ai is the single source of
+        // truth for that toggle (see code review note); this screen only displays it read-only.
       };
 
       if (supportsVersionPolicy) {
@@ -284,6 +359,7 @@ export default function AdvancedSystemSettingsScreen() {
 
       setAppLogoUri(logoUrl);
       setPickedLogoMime(null);
+      clearPublicSettingsCache();
       Alert.alert("สำเร็จ!", "อัปเดตโครงสร้างระบบและสิทธิ์การใช้งานลงฐานข้อมูลเรียบร้อยแล้ว");
     } catch (error) {
       console.error('Save system settings error:', error);
@@ -503,6 +579,75 @@ export default function AdvancedSystemSettingsScreen() {
             />
           </View>
         </View>
+
+        <View className="px-4 mb-2">
+          <Text className="font-ibm-bold text-sm text-slate-800">ขนาดรูปภาพที่อัปโหลดได้ (Image Limit)</Text>
+        </View>
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-8">
+          <View className="flex-row items-center justify-between pb-4 border-b border-slate-100">
+            <View className="flex-1 pr-4">
+              <Text className="font-ibm-bold text-sm text-slate-800">บังคับจำกัดขนาดรูปภาพ</Text>
+              <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">บีบอัดรูปภาพทุกจุดอัปโหลดให้ไม่เกินค่าที่กำหนด</Text>
+            </View>
+            <Switch trackColor={{ false: '#cbd5e1', true: '#86efac' }} thumbColor={imageLimitEnabled ? '#10b981' : '#f1f5f9'} onValueChange={setImageLimitEnabled} value={imageLimitEnabled} />
+          </View>
+          <View className="mt-4 mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ขนาดไฟล์สูงสุด (KB)</Text>
+            <TextInput value={imageMaxKb} keyboardType="numeric" onChangeText={setImageMaxKb} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ความละเอียดด้านยาวสูงสุด (px)</Text>
+            <TextInput value={imageMaxDimension} keyboardType="numeric" onChangeText={setImageMaxDimension} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View>
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">คุณภาพ JPEG (0.30 - 1.00)</Text>
+            <TextInput value={imageJpegQuality} keyboardType="decimal-pad" onChangeText={setImageJpegQuality} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+        </View>
+
+        <View className="px-4 mb-2">
+          <Text className="font-ibm-bold text-sm text-slate-800">การชำระเงิน เติมเงิน และคืนเงิน</Text>
+        </View>
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-8">
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">เวลาหมดอายุการชำระเงิน (นาที)</Text>
+            <TextInput value={paymentTimeoutMinutes} keyboardType="numeric" onChangeText={setPaymentTimeoutMinutes} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ระยะเวลาผ่อนผันหลังหมดเวลา (นาที)</Text>
+            <TextInput value={paymentGraceMinutes} keyboardType="numeric" onChangeText={setPaymentGraceMinutes} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ยอดเติมเงินขั้นต่ำ (฿)</Text>
+            <TextInput value={topupMinAmount} keyboardType="decimal-pad" onChangeText={setTopupMinAmount} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ยอดเติมเงินสูงสุด (฿)</Text>
+            <TextInput value={topupMaxAmount} keyboardType="decimal-pad" onChangeText={setTopupMaxAmount} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View>
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ระยะเวลาที่ขอคืนเงินได้หลังสำเร็จ (วัน)</Text>
+            <TextInput value={refundWindowDays} keyboardType="numeric" onChangeText={setRefundWindowDays} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+        </View>
+
+        <View className="px-4 mb-2">
+          <Text className="font-ibm-bold text-sm text-slate-800">ผู้ช่วย AI</Text>
+        </View>
+        {/* The enable toggle lives in exactly one place (/admin/ai) to avoid two screens racing
+            to write `system_settings.ai_chat_enabled`. This card is read-only + a shortcut. */}
+        <TouchableOpacity
+          onPress={() => router.push('/admin/ai')}
+          className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-8 flex-row items-center justify-between"
+        >
+          <View className="flex-1 pr-4">
+            <Text className="font-ibm-bold text-sm text-slate-800">เปิดใช้งานผู้ช่วย AI</Text>
+            <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">
+              สถานะปัจจุบัน: {aiChatEnabled ? 'เปิดใช้งาน' : 'ปิดใช้งาน'} — แก้ไขได้ที่หน้า "ตั้งค่าผู้ช่วย AI"
+            </Text>
+          </View>
+          <FontAwesome name="chevron-right" size={14} color="#cbd5e1" />
+        </TouchableOpacity>
 
         {!hasSettingsRow && (
           <View className="mx-4 mb-3 bg-red-50 border border-red-100 rounded-xl p-3">

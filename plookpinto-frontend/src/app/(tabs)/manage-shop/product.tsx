@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useCart } from '../../../context/CartContext';
+import { getPublicSettings } from '../../../lib/settings';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
 
@@ -68,6 +69,20 @@ export default function ProductDetailScreen() {
   const [freshLoaded, setFreshLoaded] = useState(false);
   const [fetchFailed, setFetchFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  // Return window from system settings; null while unknown/unavailable (line is then hidden).
+  const [refundWindowDays, setRefundWindowDays] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getPublicSettings().then((settings) => {
+      if (active && typeof settings?.refund_window_days === 'number') {
+        setRefundWindowDays(settings.refund_window_days);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     // Reset to the params for the (possibly new) id so a stale product from a
@@ -249,15 +264,11 @@ export default function ProductDetailScreen() {
             <Text className="font-ibm-bold text-[#5b8c4d] text-2xl">
               ฿{price.toLocaleString()}
             </Text>
-            <View className="flex-row items-center" style={{ gap: 4 }}>
-              <FontAwesome name="star" size={12} color="#f59e0b" />
-              <Text className="font-ibm text-slate-500 text-xs">4.9  (234 รีวิว)</Text>
-            </View>
           </View>
 
           {/* Tags */}
           <View className="flex-row mt-3" style={{ gap: 6 }}>
-            {['ออร์แกนิก', 'ส่งฟรี', 'สินค้าสด'].map((tag) => (
+            {['ออร์แกนิก', 'สินค้าสด'].map((tag) => (
               <View key={tag} className="bg-[#f5f5f5] rounded-full px-3 py-1">
                 <Text className="font-ibm text-slate-500 text-[10px]">{tag}</Text>
               </View>
@@ -276,10 +287,7 @@ export default function ProductDetailScreen() {
             <Text style={{ fontSize: 16 }}>🌱</Text>
           </View>
           <View className="flex-1">
-            <Text className="font-ibm-bold text-slate-700 text-sm">ปลูกปิ่นโต</Text>
-            <Text className="font-ibm text-slate-400 text-[10px] mt-0.5">
-              {product.shop_name}  ·  คะแนน 4.9 ⭐
-            </Text>
+            <Text className="font-ibm-bold text-slate-700 text-sm">{product.shop_name ?? 'ร้านค้า'}</Text>
           </View>
           <FontAwesome name="chevron-right" size={12} color="#94a3b8" />
         </TouchableOpacity>
@@ -290,15 +298,16 @@ export default function ProductDetailScreen() {
         <View className="bg-white px-4 py-4">
           <Text className="font-ibm-bold text-slate-800 text-sm mb-2">รายละเอียดสินค้า</Text>
           <Text className="font-ibm text-slate-500 text-sm leading-6">
-            สินค้าเกษตรคุณภาพสูงจากร้านปลูกปิ่นโต คัดสรรจากเกษตรกรออร์แกนิกโดยตรง
-            ปลอดสารพิษ ปลอดภัยสำหรับทุกคนในครอบครัว ส่งตรงถึงบ้านภายใน 1–2 วัน
+            สินค้าเกษตรคุณภาพสูงจากร้าน{product.shop_name ?? 'ร้านค้า'}
           </Text>
 
           <View className="mt-4" style={{ gap: 8 }}>
             {[
               { icon: 'leaf',       text: 'ปลอดสารพิษ 100%' },
               { icon: 'truck',      text: 'จัดส่งภายใน 1–2 วัน' },
-              { icon: 'refresh',    text: 'คืนสินค้าได้ภายใน 7 วัน' },
+              ...(refundWindowDays !== null
+                ? [{ icon: 'refresh', text: `ขอคืนเงินได้ภายใน ${refundWindowDays} วันหลังได้รับสินค้า` }]
+                : []),
               { icon: 'check-circle', text: 'รับประกันความสด' },
             ].map((item) => (
               <View key={item.text} className="flex-row items-center">

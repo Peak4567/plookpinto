@@ -81,6 +81,16 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// Release signing reads PLOOKPINTO_UPLOAD_STORE_FILE/PASSWORD/KEY_ALIAS/KEY_PASSWORD from
+// gradle.properties (expected in the user's ~/.gradle/gradle.properties, NOT committed to this
+// repo). Computed once here so both the `signingConfigs.release` block (configuration phase,
+// must not throw — every task incl. `assembleDebug` evaluates it) and the task-graph guard below
+// (only throws when a release task is actually requested) agree on the same check.
+def hasPlookpintoUploadKeystore = project.hasProperty('PLOOKPINTO_UPLOAD_STORE_FILE') &&
+    project.hasProperty('PLOOKPINTO_UPLOAD_STORE_PASSWORD') &&
+    project.hasProperty('PLOOKPINTO_UPLOAD_KEY_ALIAS') &&
+    project.hasProperty('PLOOKPINTO_UPLOAD_KEY_PASSWORD')
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -104,6 +114,24 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // When any of the PLOOKPINTO_UPLOAD_* properties is missing we still fall back to the
+        // debug keystore here so Gradle can *configure* successfully for every task (incl.
+        // `assembleDebug`, which also evaluates this block). Actually building a release
+        // artifact with that fallback is blocked below by the `gradle.taskGraph.whenReady` guard
+        // — this is config-phase-only safety, not the enforcement point.
+        release {
+            if (hasPlookpintoUploadKeystore) {
+                storeFile file(PLOOKPINTO_UPLOAD_STORE_FILE)
+                storePassword PLOOKPINTO_UPLOAD_STORE_PASSWORD
+                keyAlias PLOOKPINTO_UPLOAD_KEY_ALIAS
+                keyPassword PLOOKPINTO_UPLOAD_KEY_PASSWORD
+            } else {
+                storeFile file('debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
     }
     buildTypes {
         debug {
@@ -112,7 +140,7 @@ android {
         release {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds
@@ -129,6 +157,25 @@ android {
     }
     androidResources {
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+}
+
+// Refuse to actually produce a release artifact (bundleRelease/assembleRelease/etc.) signed with
+// the debug keystore. `signingConfigs.release` above still falls back silently at *configuration*
+// time (required so every task, including debug builds, can configure without crashing) — this
+// is the real enforcement point, gated on the task graph so debug builds are never affected.
+gradle.taskGraph.whenReady { taskGraph ->
+    if (hasPlookpintoUploadKeystore) return
+
+    def requestedReleaseTask = taskGraph.allTasks.find { task ->
+        task.project == project && task.name.toLowerCase().contains('release')
+    }
+    if (requestedReleaseTask != null) {
+        throw new org.gradle.api.GradleException(
+            "PLOOKPINTO_UPLOAD_STORE_FILE/PASSWORD/KEY_ALIAS/KEY_PASSWORD are not set in " +
+            "gradle.properties (~/.gradle/gradle.properties, not committed). Refusing to run " +
+            "'${requestedReleaseTask.path}' signed with the debug keystore — see RELEASE-ANDROID.md."
+        )
     }
 }
 

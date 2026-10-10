@@ -1,91 +1,114 @@
+/**
+ * Order tracking screen (package FE-3, supabase/DESIGN-V2.md F.2). Replaces the old fake
+ * animated-map/progress-bar mock with `get_order_detail` (order + items + payment + refunds +
+ * `can_request_refund`) and `shipment-track` (real per-shipment event timeline, E.7).
+ */
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Dimensions, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { supabase } from '../../../../lib/supabase';
-import { firstParam } from '../../../../lib/validate';
-const SCREEN_WIDTH = Dimensions.get('window').width;
+import React, { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { cancelMyOrder, confirmOrderReceived, getOrderDetail, shipmentTrack } from '../../../../lib/api/orders';
+import { toThaiMessage } from '../../../../lib/errors';
+import { formatDateTime } from '../../../../lib/format';
+import { firstParam, parseIntStrict } from '../../../../lib/validate';
+import type { GetOrderDetailOutput, OrderStatus, ShipmentTrackShipment } from '../../../../types/api';
 
-const TILE_SIZE = 256;
-const ZOOM = 12;
-const PIXEL_PADDING = 190;
-const MAP_MAX_HEIGHT = 380;
-
-const START = { lat: 13.913, lon: 100.518, label: 'จุดเริ่มต้น (โรงเรียนชลประทานวิทยา)' };
-const END = { lat: 14.0208, lon: 100.525, label: 'ปทุมธานี (ที่อยู่จัดส่ง)' };
-
-const STATUS_LABEL: Record<string, string> = {
-  paid: 'รอเริ่มจัดส่ง',
+const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
+  awaiting_payment: 'รอชำระเงิน',
+  paid: 'รอจัดส่ง',
   shipped: 'กำลังจัดส่ง',
-  completed: 'จัดส่งสำเร็จแล้ว',
-  cancelled: 'ยกเลิกแล้ว',
+  completed: 'สำเร็จ',
+  cancelled: 'ยกเลิก',
+  refunded: 'คืนเงินแล้ว',
 };
 
-function lon2px(lon: number, zoom: number) {
-  return ((lon + 180) / 360) * Math.pow(2, zoom) * TILE_SIZE;
-}
-function lat2px(lat: number, zoom: number) {
-  const rad = (lat * Math.PI) / 180;
-  return ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * Math.pow(2, zoom) * TILE_SIZE;
-}
+const ORDER_STATUS_COLOR: Record<OrderStatus, string> = {
+  awaiting_payment: 'text-amber-600',
+  paid: 'text-sky-600',
+  shipped: 'text-sky-600',
+  completed: 'text-[#5b8c4d]',
+  cancelled: 'text-red-500',
+  refunded: 'text-slate-500',
+};
 
-function buildMapLayout() {
-  const startPx = { x: lon2px(START.lon, ZOOM), y: lat2px(START.lat, ZOOM) };
-  const endPx = { x: lon2px(END.lon, ZOOM), y: lat2px(END.lat, ZOOM) };
+const SHIPMENT_STATUS_LABEL: Record<string, string> = {
+  pending: 'รอจัดส่ง',
+  info_received: 'รับพัสดุแล้ว',
+  in_transit: 'กำลังนำส่ง',
+  out_for_delivery: 'กำลังนำส่งถึงผู้รับ',
+  delivered: 'จัดส่งสำเร็จ',
+  failed_attempt: 'นำส่งไม่สำเร็จ',
+  returned: 'ตีกลับ',
+  exception: 'มีปัญหาในการจัดส่ง',
+  unknown: 'ไม่ทราบสถานะ',
+};
 
-  const minX = Math.min(startPx.x, endPx.x) - PIXEL_PADDING;
-  const maxX = Math.max(startPx.x, endPx.x) + PIXEL_PADDING;
-  const minY = Math.min(startPx.y, endPx.y) - PIXEL_PADDING;
-  const maxY = Math.max(startPx.y, endPx.y) + PIXEL_PADDING;
+function ShipmentCard({ shipment }: { shipment: ShipmentTrackShipment }) {
+  return (
+    <View className="bg-white rounded-xl border border-slate-200 p-4 mb-3">
+      <View className="flex-row items-center justify-between mb-2">
+        <Text className="font-ibm-bold text-sm text-slate-800">{shipment.carrier_name}</Text>
+        <View className="bg-[#eef4ea] rounded-full px-3 py-1">
+          <Text className="font-ibm-bold text-[11px] text-[#365c2c]">
+            {SHIPMENT_STATUS_LABEL[shipment.status] || shipment.status}
+          </Text>
+        </View>
+      </View>
+      <View className="flex-row items-center mb-3">
+        <Text className="font-ibm text-xs text-slate-500">เลขพัสดุ: </Text>
+        <Text className="font-ibm-bold text-xs text-slate-700">{shipment.tracking_no}</Text>
+        {shipment.tracking_url ? (
+          <TouchableOpacity onPress={() => Linking.openURL(shipment.tracking_url!)} className="ml-2">
+            <FontAwesome name="external-link" size={12} color="#5b8c4d" />
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
-  const tileXMin = Math.floor(minX / TILE_SIZE);
-  const tileXMax = Math.floor(maxX / TILE_SIZE);
-  const tileYMin = Math.floor(minY / TILE_SIZE);
-  const tileYMax = Math.floor(maxY / TILE_SIZE);
-
-  const originX = tileXMin * TILE_SIZE;
-  const originY = tileYMin * TILE_SIZE;
-  const mosaicWidth = (tileXMax - tileXMin + 1) * TILE_SIZE;
-  const mosaicHeight = (tileYMax - tileYMin + 1) * TILE_SIZE;
-
-  const tiles: { x: number; y: number; left: number; top: number }[] = [];
-  for (let x = tileXMin; x <= tileXMax; x++) {
-    for (let y = tileYMin; y <= tileYMax; y++) {
-      tiles.push({ x, y, left: (x - tileXMin) * TILE_SIZE, top: (y - tileYMin) * TILE_SIZE });
-    }
-  }
-
-  const startLocal = { x: startPx.x - originX, y: startPx.y - originY };
-  const endLocal = { x: endPx.x - originX, y: endPx.y - originY };
-
-  const scaleByWidth = (SCREEN_WIDTH - 32) / mosaicWidth;
-  const scaleByHeight = MAP_MAX_HEIGHT / mosaicHeight;
-  const scale = Math.min(scaleByWidth, scaleByHeight);
-
-  return { tiles, mosaicWidth, mosaicHeight, startLocal, endLocal, scale };
-}
-
-interface OrderDetail {
-  id: string;
-  order_no: string;
-  total_amount: string;
-  status: string;
-  created_at: string;
-  items: { id: number; product_name: string; qty: number }[];
+      {shipment.events.length === 0 ? (
+        <Text className="font-ibm text-xs text-slate-400">ยังไม่มีข้อมูลการเคลื่อนไหวของพัสดุ</Text>
+      ) : (
+        <View>
+          {shipment.events.map((event, index) => (
+            <View key={`${event.event_at}-${index}`} className="flex-row mb-2.5">
+              <View className="items-center mr-3" style={{ width: 14 }}>
+                <View
+                  className="w-2.5 h-2.5 rounded-full"
+                  style={{ backgroundColor: index === 0 ? '#5b8c4d' : '#cbd5e1' }}
+                />
+                {index !== shipment.events.length - 1 && (
+                  <View className="flex-1 w-[1px] bg-slate-200 mt-1" style={{ minHeight: 18 }} />
+                )}
+              </View>
+              <View className="flex-1 pb-0.5">
+                <Text className={`font-ibm-bold text-xs ${index === 0 ? 'text-slate-800' : 'text-slate-500'}`}>
+                  {SHIPMENT_STATUS_LABEL[event.status] || event.status}
+                </Text>
+                <Text className="font-ibm text-[11px] text-slate-500 mt-0.5">{event.description}</Text>
+                <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">
+                  {formatDateTime(event.event_at)}
+                  {event.location ? ` · ${event.location}` : ''}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
 }
 
 export default function OrderTrackScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string | string[] }>();
-  const id = firstParam(params.id);
-  const [order, setOrder] = useState<OrderDetail | null>(null);
+  const orderId = parseIntStrict(firstParam(params.id));
+
+  const [order, setOrder] = useState<GetOrderDetailOutput | null>(null);
+  const [shipments, setShipments] = useState<ShipmentTrackShipment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const progress = useRef(new Animated.Value(0.08)).current;
-  const [progressPct, setProgressPct] = useState(8);
-
-  const layout = useMemo(() => buildMapLayout(), []);
+  const [isActing, setIsActing] = useState(false);
+  const actingRef = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -93,7 +116,7 @@ export default function OrderTrackScreen() {
       const fetchOrder = async () => {
         setIsLoading(true);
         setHasError(false);
-        if (!id) {
+        if (orderId === null) {
           if (isActive) {
             setHasError(true);
             setIsLoading(false);
@@ -101,20 +124,39 @@ export default function OrderTrackScreen() {
           return;
         }
         try {
-          const { data, error } = await supabase
-            .from('orders')
-            .select('id, order_no, total_amount, status, created_at, order_items(*)')
-            .eq('id', id)
-            .maybeSingle();
+          const detail = await getOrderDetail({ p_order_id: orderId });
           if (!isActive) return;
-          if (error || !data) {
-            setHasError(true);
-            setOrder(null);
-          } else {
-            setOrder({ ...(data as any), items: (data as any).order_items || [] });
+          setOrder(detail);
+
+          if (detail.shipments.length > 0) {
+            try {
+              const track = await shipmentTrack({ order_id: orderId });
+              if (isActive) setShipments(track.shipments);
+            } catch {
+              // shipment-track returns cached data on upstream failure per E.7; a thrown error
+              // here means we couldn't even authorize/read — fall back to the order's own
+              // shipment list without a timeline rather than blocking the whole screen.
+              if (isActive) {
+                setShipments(
+                  detail.shipments.map((s) => ({
+                    id: s.id,
+                    shop_id: s.shop_id,
+                    carrier_code: s.carrier_code,
+                    carrier_name: s.carrier_name,
+                    tracking_no: s.tracking_no,
+                    tracking_url: s.tracking_url,
+                    status: s.status,
+                    last_event_at: null,
+                    last_polled_at: null,
+                    events: [],
+                  }))
+                );
+              }
+            }
+          } else if (isActive) {
+            setShipments([]);
           }
         } catch (error) {
-          console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
           if (isActive) setHasError(true);
         } finally {
           if (isActive) setIsLoading(false);
@@ -124,36 +166,63 @@ export default function OrderTrackScreen() {
       return () => {
         isActive = false;
       };
-    }, [id, reloadKey])
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [orderId, reloadKey])
   );
 
-  React.useEffect(() => {
-    if (!order) return;
-    const listenerId = progress.addListener(({ value }) => setProgressPct(Math.round(value * 100)));
-
-    if (order.status === 'completed') {
-      Animated.timing(progress, { toValue: 1, duration: 600, useNativeDriver: false }).start();
-    } else if (order.status === 'shipped') {
-      Animated.timing(progress, { toValue: 0.88, duration: 9000, useNativeDriver: false }).start();
-    } else {
-      progress.setValue(0.03);
+  const runAction = async (action: () => Promise<void>) => {
+    if (actingRef.current) return;
+    actingRef.current = true;
+    setIsActing(true);
+    try {
+      await action();
+      setReloadKey((k) => k + 1);
+    } catch (error) {
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
+    } finally {
+      actingRef.current = false;
+      setIsActing(false);
     }
-    return () => progress.removeListener(listenerId);
-  }, [order?.status]);
+  };
 
-  const markerLeft = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [layout.startLocal.x, layout.endLocal.x],
-  });
-  const markerTop = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [layout.startLocal.y, layout.endLocal.y],
-  });
+  const handlePay = () => {
+    if (orderId !== null) router.push(`/order/pay/${orderId}` as any);
+  };
 
-  const dx = layout.endLocal.x - layout.startLocal.x;
-  const dy = layout.endLocal.y - layout.startLocal.y;
-  const lineLength = Math.sqrt(dx * dx + dy * dy);
-  const lineAngle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const handleConfirmReceived = () => {
+    Alert.alert('ยืนยันได้รับสินค้า', 'คุณได้รับสินค้าเรียบร้อยแล้วใช่หรือไม่?', [
+      { text: 'ยกเลิก', style: 'cancel' },
+      {
+        text: 'ยืนยัน',
+        onPress: () =>
+          runAction(async () => {
+            if (orderId === null) return;
+            await confirmOrderReceived({ p_order_id: orderId });
+            Alert.alert('สำเร็จ', 'ยืนยันได้รับสินค้าเรียบร้อยแล้ว');
+          }),
+      },
+    ]);
+  };
+
+  const handleCancelOrder = () => {
+    Alert.alert('ยกเลิกคำสั่งซื้อ', 'คุณต้องการยกเลิกคำสั่งซื้อนี้ใช่หรือไม่?', [
+      { text: 'ไม่ยกเลิก', style: 'cancel' },
+      {
+        text: 'ยืนยันยกเลิก',
+        style: 'destructive',
+        onPress: () =>
+          runAction(async () => {
+            if (orderId === null) return;
+            await cancelMyOrder({ p_order_id: orderId, p_reason: 'ผู้ซื้อยกเลิกคำสั่งซื้อ' });
+            Alert.alert('สำเร็จ', 'ยกเลิกคำสั่งซื้อเรียบร้อยแล้ว');
+          }),
+      },
+    ]);
+  };
+
+  const handleRequestRefund = () => {
+    if (orderId !== null) router.push(`/order/refund/${orderId}` as any);
+  };
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
@@ -161,7 +230,7 @@ export default function OrderTrackScreen() {
         <TouchableOpacity onPress={() => router.back()} className="pr-3">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
         </TouchableOpacity>
-        <Text className="text-base font-ibm-bold text-slate-800">ติดตามการจัดส่ง</Text>
+        <Text className="text-base font-ibm-bold text-slate-800">ติดตามคำสั่งซื้อ</Text>
       </View>
 
       {isLoading ? (
@@ -174,123 +243,127 @@ export default function OrderTrackScreen() {
           <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">
             ไม่พบข้อมูลคำสั่งซื้อ หรือเกิดข้อผิดพลาดในการโหลดข้อมูล
           </Text>
-          <TouchableOpacity
-            onPress={() => setReloadKey((k) => k + 1)}
-            className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
-          >
+          <TouchableOpacity onPress={() => setReloadKey((k) => k + 1)} className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl">
             <Text className="font-ibm-bold text-white text-sm">ลองใหม่</Text>
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-          <View
-            style={{
-              width: layout.mosaicWidth * layout.scale,
-              height: layout.mosaicHeight * layout.scale,
-              alignSelf: 'center',
-              marginTop: 16,
-              borderRadius: 16,
-              overflow: 'hidden',
-              backgroundColor: '#e2e8f0',
-            }}
-          >
-            <View
-              style={{
-                width: layout.mosaicWidth,
-                height: layout.mosaicHeight,
-                transform: [{ scale: layout.scale }],
-                transformOrigin: 'top left' as any,
-              }}
-            >
-              {layout.tiles.map((t) => (
-                <Image
-                  key={`${t.x}-${t.y}`}
-                  source={{ uri: `https://basemaps.cartocdn.com/rastertiles/voyager/${ZOOM}/${t.x}/${t.y}.png` }}
-                  style={{ position: 'absolute', left: t.left, top: t.top, width: TILE_SIZE, height: TILE_SIZE }}
-                />
-              ))}
-
-              <View
-                style={{
-                  position: 'absolute',
-                  left: (layout.startLocal.x + layout.endLocal.x) / 2 - lineLength / 2,
-                  top: (layout.startLocal.y + layout.endLocal.y) / 2 - 1,
-                  width: lineLength,
-                  height: 2,
-                  backgroundColor: '#5b8c4d',
-                  opacity: 0.6,
-                  borderRadius: 2,
-                  transform: [{ rotate: `${lineAngle}deg` }],
-                }}
-              />
-
-              <View style={{ position: 'absolute', left: layout.startLocal.x - 12, top: layout.startLocal.y - 24 }}>
-                <FontAwesome name="map-marker" size={26} color="#365c2c" />
-              </View>
-              <View style={{ position: 'absolute', left: layout.endLocal.x - 12, top: layout.endLocal.y - 24 }}>
-                <FontAwesome name="flag-checkered" size={22} color="#d97706" />
-              </View>
-
-              <Animated.View
-                style={{
-                  position: 'absolute',
-                  left: markerLeft,
-                  top: markerTop,
-                  transform: [{ translateX: -14 }, { translateY: -14 }],
-                  width: 28,
-                  height: 28,
-                  borderRadius: 14,
-                  backgroundColor: '#5b8c4d',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <FontAwesome name="motorcycle" size={14} color="#ffffff" />
-              </Animated.View>
-            </View>
-          </View>
-
-          <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4">
+        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          <View className="bg-white rounded-xl border border-slate-200 p-4 mb-3">
             <View className="flex-row items-center justify-between mb-3">
-              <Text className="font-ibm-bold text-sm text-slate-800">{order.order_no}</Text>
-              <View className="bg-[#eef4ea] rounded-full px-3 py-1">
-                <Text className="font-ibm-bold text-[11px] text-[#365c2c]">{STATUS_LABEL[order.status] || order.status}</Text>
-              </View>
+              <Text className="font-ibm-bold text-sm text-slate-800">{order.order.order_no}</Text>
+              <Text className={`font-ibm-bold text-xs ${ORDER_STATUS_COLOR[order.order.status]}`}>
+                {ORDER_STATUS_LABEL[order.order.status]}
+              </Text>
             </View>
 
             <View className="flex-row items-start mb-2">
               <FontAwesome name="map-marker" size={14} color="#365c2c" style={{ marginTop: 2, width: 18 }} />
-              <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1">{START.label}</Text>
+              <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1">{order.order.shipping_address}</Text>
             </View>
-            <View className="flex-row items-start mb-4">
-              <FontAwesome name="flag-checkered" size={14} color="#d97706" style={{ marginTop: 2, width: 18 }} />
-              <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1">{END.label}</Text>
-            </View>
+            <Text className="font-ibm text-[11px] text-slate-400">สั่งซื้อเมื่อ {formatDateTime(order.order.created_at)}</Text>
 
-            <View className="bg-[#f1f5f2] rounded-full h-2 overflow-hidden">
-              <Animated.View
-                style={{
-                  height: '100%',
-                  borderRadius: 999,
-                  backgroundColor: '#5b8c4d',
-                  width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
-                }}
-              />
-            </View>
-            <Text className="font-ibm text-[11px] text-slate-400 mt-1.5">{progressPct}% ของเส้นทาง</Text>
-
-            <View className="border-t border-slate-100 mt-4 pt-3">
+            <View className="border-t border-slate-100 mt-3 pt-3">
               {order.items.map((item) => (
                 <View key={item.id} className="flex-row justify-between mb-1">
-                  <Text className="font-ibm text-xs text-slate-600 flex-1" numberOfLines={1}>{item.product_name}</Text>
+                  <Text className="font-ibm text-xs text-slate-600 flex-1" numberOfLines={1}>
+                    {item.product_name}
+                    {item.refunded_qty > 0 ? ` (คืนเงินแล้ว ${item.refunded_qty})` : ''}
+                  </Text>
                   <Text className="font-ibm text-xs text-slate-400 ml-2">x{item.qty}</Text>
                 </View>
               ))}
               <View className="flex-row justify-between mt-2">
                 <Text className="font-ibm-bold text-xs text-slate-700">ยอดชำระ</Text>
-                <Text className="font-ibm-bold text-xs text-[#5b8c4d]">฿{Number(order.total_amount).toLocaleString()}</Text>
+                <Text className="font-ibm-bold text-xs text-[#5b8c4d]">฿{order.order.total_amount.toLocaleString()}</Text>
               </View>
+              {order.order.refunded_amount > 0 && (
+                <View className="flex-row justify-between mt-1">
+                  <Text className="font-ibm text-xs text-slate-500">คืนเงินแล้ว</Text>
+                  <Text className="font-ibm-bold text-xs text-red-500">-฿{order.order.refunded_amount.toLocaleString()}</Text>
+                </View>
+              )}
             </View>
+          </View>
+
+          {order.refunds.length > 0 && (
+            <View className="bg-white rounded-xl border border-slate-200 p-4 mb-3">
+              <Text className="font-ibm-bold text-sm text-slate-800 mb-2">คำขอคืนเงิน</Text>
+              {order.refunds.map((refund) => (
+                <View key={refund.id} className="flex-row justify-between items-center mb-1.5">
+                  <Text className="font-ibm text-xs text-slate-600">
+                    ฿{refund.requested_amount.toLocaleString()} ({formatDateTime(refund.created_at)})
+                  </Text>
+                  <Text
+                    className={`font-ibm-bold text-xs ${
+                      refund.status === 'approved'
+                        ? 'text-[#5b8c4d]'
+                        : refund.status === 'rejected'
+                          ? 'text-red-500'
+                          : refund.status === 'cancelled'
+                            ? 'text-slate-400'
+                            : 'text-amber-600'
+                    }`}
+                  >
+                    {refund.status === 'pending'
+                      ? 'รอตรวจสอบ'
+                      : refund.status === 'approved'
+                        ? 'อนุมัติแล้ว'
+                        : refund.status === 'rejected'
+                          ? 'ถูกปฏิเสธ'
+                          : 'ยกเลิกแล้ว'}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {shipments.length > 0 && (
+            <>
+              <Text className="font-ibm-bold text-sm text-slate-800 mb-2">การจัดส่ง</Text>
+              {shipments.map((shipment) => (
+                <ShipmentCard key={shipment.id} shipment={shipment} />
+              ))}
+            </>
+          )}
+
+          <View style={{ gap: 10 }}>
+            {order.order.status === 'awaiting_payment' && (
+              <TouchableOpacity onPress={handlePay} disabled={isActing} className="bg-[#5b8c4d] py-3.5 rounded-xl items-center">
+                <Text className="font-ibm-bold text-sm text-white">ชำระเงิน</Text>
+              </TouchableOpacity>
+            )}
+            {order.order.status === 'shipped' && (
+              <TouchableOpacity
+                onPress={handleConfirmReceived}
+                disabled={isActing}
+                className="bg-[#5b8c4d] py-3.5 rounded-xl items-center flex-row justify-center"
+              >
+                {isActing ? <ActivityIndicator size="small" color="#fff" /> : (
+                  <Text className="font-ibm-bold text-sm text-white">ยืนยันได้รับสินค้า</Text>
+                )}
+              </TouchableOpacity>
+            )}
+            {order.can_request_refund && (
+              <TouchableOpacity
+                onPress={handleRequestRefund}
+                disabled={isActing}
+                className="bg-white border border-[#5b8c4d] py-3.5 rounded-xl items-center"
+              >
+                <Text className="font-ibm-bold text-sm text-[#5b8c4d]">ขอคืนเงิน</Text>
+              </TouchableOpacity>
+            )}
+            {order.order.status === 'awaiting_payment' && (
+              <TouchableOpacity
+                onPress={handleCancelOrder}
+                disabled={isActing}
+                className="bg-white border border-red-300 py-3.5 rounded-xl items-center flex-row justify-center"
+              >
+                {isActing ? <ActivityIndicator size="small" color="#ef4444" /> : (
+                  <Text className="font-ibm-bold text-sm text-red-500">ยกเลิกคำสั่งซื้อ</Text>
+                )}
+              </TouchableOpacity>
+            )}
           </View>
         </ScrollView>
       )}

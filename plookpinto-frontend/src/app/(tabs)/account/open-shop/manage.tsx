@@ -1,16 +1,12 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link, useFocusEffect, useRouter } from 'expo-router';
+import { Link, Redirect, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { getSession } from '../../../../lib/session';
+import { useAuth } from '../../../../context/AuthContext';
+import { toThaiMessage } from '../../../../lib/errors';
+import { getMyShop } from '../../../../lib/api/seller';
 import { supabase } from '../../../../lib/supabase';
-
-interface Shop {
-  shop_name: string;
-  category: string | null;
-  description: string | null;
-  status: string;
-}
+import type { MyShop } from '../../../../types/api';
 
 interface Product {
   id: number;
@@ -40,64 +36,50 @@ const SHOP_MANAGEMENT_LINKS: { title: string; icon: any; href: string }[] = [
   { title: 'สมาชิกในร้าน', icon: 'users', href: '/account/open-shop/members' },
   { title: 'ผู้ติดตามร้าน', icon: 'heart', href: '/account/open-shop/followers' },
   { title: 'ช่องวิดีโอร้าน', icon: 'video-camera', href: '/account/open-shop/videos' },
+  { title: 'คำสั่งซื้อของร้าน', icon: 'truck', href: '/account/open-shop/orders' },
 ];
 
 export default function ManageShopScreen() {
   const router = useRouter();
-  const [username, setUsername] = useState('');
-  const [shop, setShop] = useState<Shop | null>(null);
+  const { status } = useAuth();
+  const [shop, setShop] = useState<MyShop | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
+      if (status !== 'signedIn') return;
       let isActive = true;
 
       const fetchAll = async () => {
         setIsLoading(true);
         try {
-          const session = await getSession();
-          if (!session) {
-            if (isActive) {
-              setIsLoading(false);
-              router.replace('/login');
-            }
-            return;
-          }
-          if (!isActive) return;
-          setUsername(session.username);
-
-          const [shopRes, productsRes] = await Promise.all([
-            supabase
-              .from('shops')
-              .select('shop_name, category, description, status')
-              .eq('user_id', Number(session.userId))
-              .maybeSingle(),
-            supabase
-              .from('products')
-              .select('id, name, price, sale_price, stock, status, image_url, sold, created_at')
-              .eq('added_by', session.username)
-              .order('created_at', { ascending: false }),
-          ]);
-
+          const shopInfo = await getMyShop();
           if (!isActive) return;
 
-          if (shopRes.error || !shopRes.data || shopRes.data.status !== 'approved') {
+          if (!shopInfo || shopInfo.shop.status !== 'approved') {
             setIsLoading(false);
             Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
             router.replace('/account/open-shop');
             return;
           }
-          setShop(shopRes.data);
+          setShop(shopInfo.shop);
 
-          if (productsRes.error) {
+          const { data, error } = await supabase
+            .from('products')
+            .select('id, name, price, sale_price, stock, status, image_url, sold, created_at')
+            .eq('shop_id', shopInfo.shop.id)
+            .order('created_at', { ascending: false });
+
+          if (!isActive) return;
+          if (error) {
             Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลสินค้าได้');
-          } else if (Array.isArray(productsRes.data)) {
-            setProducts(productsRes.data as unknown as Product[]);
+          } else if (Array.isArray(data)) {
+            setProducts(data as unknown as Product[]);
           }
         } catch (error) {
           console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
-          if (isActive) Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลร้านค้าได้');
+          if (isActive) Alert.alert('ผิดพลาด', toThaiMessage(error));
         } finally {
           if (isActive) setIsLoading(false);
         }
@@ -107,10 +89,22 @@ export default function ManageShopScreen() {
       return () => {
         isActive = false;
       };
-    }, [router])
+    }, [router, status])
   );
 
+  if (status === 'loading') {
+    return (
+      <View className="flex-1 bg-[#f8f9fa] items-center justify-center">
+        <ActivityIndicator size="small" color="#5b8c4d" />
+      </View>
+    );
+  }
+  if (status === 'signedOut') {
+    return <Redirect href="/login" />;
+  }
+
   const handleDelete = (product: Product) => {
+    if (!shop) return;
     Alert.alert('ลบสินค้า', `ต้องการลบ "${product.name}" ออกจากร้านค้าใช่หรือไม่?`, [
       { text: 'ยกเลิก', style: 'cancel' },
       {
@@ -122,12 +116,12 @@ export default function ManageShopScreen() {
               .from('products')
               .delete()
               .eq('id', product.id)
-              .eq('added_by', username)
+              .eq('shop_id', shop.id)
               .select('id');
-            if (error || !data || data.length === 0) throw new Error('ลบสินค้าไม่สำเร็จ');
+            if (error || !data || data.length === 0) throw new Error('ลบสินค้าไม่สำเร็จ (สินค้าที่มีคำสั่งซื้อแล้วไม่สามารถลบได้)');
             setProducts((prev) => prev.filter((p) => p.id !== product.id));
           } catch (error) {
-            Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถลบสินค้าได้');
+            Alert.alert('ผิดพลาด', toThaiMessage(error));
           }
         },
       },
@@ -206,12 +200,12 @@ export default function ManageShopScreen() {
           </View>
 
           <Text className="mx-4 mt-5 text-sm font-ibm-bold text-slate-800">จัดการร้านค้า</Text>
-          <View className="mx-4 mt-2 bg-white rounded-xl border border-slate-200 flex-row py-3">
+          <View className="mx-4 mt-2 bg-white rounded-xl border border-slate-200 flex-row flex-wrap py-3">
             {SHOP_MANAGEMENT_LINKS.map((item) => (
               <Link key={item.title} href={item.href as any} asChild>
-                <TouchableOpacity className="flex-1 items-center py-2 active:opacity-70">
+                <TouchableOpacity className="w-1/4 items-center py-2 active:opacity-70">
                   <FontAwesome name={item.icon} size={17} color="#5b8c4d" />
-                  <Text className="text-[10px] font-ibm-bold text-slate-600 mt-1.5 text-center">{item.title}</Text>
+                  <Text className="text-[9px] font-ibm-bold text-slate-600 mt-1.5 text-center">{item.title}</Text>
                 </TouchableOpacity>
               </Link>
             ))}

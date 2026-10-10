@@ -13,9 +13,11 @@ import {
 } from 'react-native';
 import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
-import { firstParam } from '../../../lib/validate';
+import { escapeLike, firstParam } from '../../../lib/validate';
 
 const CARD_WIDTH = (Dimensions.get('window').width - 16 * 2 - 10) / 2;
+const SUGGEST_DEBOUNCE_MS = 300;
+const SUGGEST_LIMIT = 8;
 
 interface Product {
   id: number;
@@ -30,9 +32,21 @@ export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadRetryKey, setLoadRetryKey] = useState(0);
+
+  const [suggestions, setSuggestions] = useState<Product[]>([]);
+  const [suggestLoading, setSuggestLoading] = useState(false);
+  const [suggestError, setSuggestError] = useState(false);
+  const [suggestRetryKey, setSuggestRetryKey] = useState(0);
+
+  const trimmedQuery = query.trim();
 
   useEffect(() => {
+    let active = true;
     const fetchProducts = async () => {
+      setLoading(true);
+      setLoadFailed(false);
       try {
         const { data, error } = await supabase
           .from('v_products_with_shop')
@@ -42,27 +56,69 @@ export default function SearchScreen() {
           .order('sold', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(20);
-        if (!error && Array.isArray(data)) {
+        if (!active) return;
+        if (error || !Array.isArray(data)) {
+          setLoadFailed(true);
+        } else {
           setProducts(data as unknown as Product[]);
         }
       } catch (e) {
         console.error('fetch popular-products error:', e);
+        if (active) setLoadFailed(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     fetchProducts();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [loadRetryKey]);
+
+  // Autocomplete: server-side ilike on approved products, debounced, limited.
+  useEffect(() => {
+    if (trimmedQuery === '') {
+      setSuggestions([]);
+      setSuggestError(false);
+      setSuggestLoading(false);
+      return;
+    }
+    let active = true;
+    setSuggestLoading(true);
+    setSuggestError(false);
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase
+          .from('v_products_with_shop')
+          .select('id, name, price, image_url, shop_name')
+          .eq('status', 'อนุมัติ')
+          .ilike('name', `%${escapeLike(trimmedQuery)}%`)
+          .limit(SUGGEST_LIMIT);
+        if (!active) return;
+        if (error || !Array.isArray(data)) {
+          setSuggestions([]);
+          setSuggestError(true);
+        } else {
+          setSuggestions(data as unknown as Product[]);
+        }
+      } catch (e) {
+        console.error('autocomplete error:', e);
+        if (active) {
+          setSuggestions([]);
+          setSuggestError(true);
+        }
+      } finally {
+        if (active) setSuggestLoading(false);
+      }
+    }, SUGGEST_DEBOUNCE_MS);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [trimmedQuery, suggestRetryKey]);
 
   // ยอดนิยม = ชื่อสินค้าจาก DB
   const popularKeywords = products.map((p) => p.name);
-
-  // autocomplete = กรองชื่อสินค้าจาก DB ตาม query
-  const suggestions = query.trim() === ''
-    ? []
-    : products.filter((p) =>
-        p.name.toLowerCase().includes(query.toLowerCase())
-      );
 
   const handleSearch = (text: string) => {
     const trimmed = firstParam(text).trim();
@@ -106,7 +162,7 @@ export default function SearchScreen() {
 
               {loading ? (
                 <ActivityIndicator size="small" color="#5b8c4d" />
-              ) : (
+              ) : loadFailed ? null : (
                 <View className="flex-row flex-wrap">
                   {popularKeywords.map((keyword, index) => (
                     <TouchableOpacity
@@ -131,6 +187,16 @@ export default function SearchScreen() {
               {loading ? (
                 <View className="items-center py-10">
                   <ActivityIndicator size="small" color="#5b8c4d" />
+                </View>
+              ) : loadFailed ? (
+                <View className="items-center py-10">
+                  <Text className="text-slate-400 font-ibm text-sm">โหลดสินค้าไม่สำเร็จ กรุณาลองใหม่</Text>
+                  <TouchableOpacity
+                    onPress={() => setLoadRetryKey((k) => k + 1)}
+                    className="mt-3 bg-[#5b8c4d] px-5 py-2 rounded-xl"
+                  >
+                    <Text className="font-ibm-bold text-white text-xs">ลองใหม่</Text>
+                  </TouchableOpacity>
                 </View>
               ) : products.length === 0 ? (
                 <View className="items-center py-10">
@@ -181,7 +247,24 @@ export default function SearchScreen() {
         ) : (
           /* Autocomplete จากชื่อสินค้าใน DB */
           <View className="bg-white">
-            {suggestions.length > 0 ? (
+            {suggestLoading ? (
+              <View className="py-8 items-center">
+                <ActivityIndicator size="small" color="#5b8c4d" />
+              </View>
+            ) : suggestError ? (
+              <View className="py-8 items-center px-8">
+                <FontAwesome name="exclamation-circle" size={28} color="#cbd5e1" />
+                <Text className="text-slate-400 font-ibm text-sm mt-3 text-center">
+                  ค้นหาไม่สำเร็จ กรุณาลองใหม่
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setSuggestRetryKey((k) => k + 1)}
+                  className="mt-3 bg-[#5b8c4d] px-5 py-2 rounded-xl"
+                >
+                  <Text className="font-ibm-bold text-white text-xs">ลองใหม่</Text>
+                </TouchableOpacity>
+              </View>
+            ) : suggestions.length > 0 ? (
               suggestions.map((item) => (
                 <TouchableOpacity
                   key={item.id}

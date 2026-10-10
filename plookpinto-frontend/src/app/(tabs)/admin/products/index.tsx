@@ -1,7 +1,19 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Modal,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { adminAdjustStock } from '../../../../lib/api/admin';
+import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
 
 interface Product {
@@ -12,7 +24,7 @@ interface Product {
   status: 'อนุมัติ' | 'รออนุมัติ' | 'ปฏิเสธ';
   image_url: string | null;
   sold: number;
-  added_by: string;
+  shop_name: string;
   is_promoted: boolean;
   created_at: string;
 }
@@ -33,16 +45,36 @@ export default function AdminProductsScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
 
+  const [stockModalVisible, setStockModalVisible] = useState(false);
+  const [stockTarget, setStockTarget] = useState<Product | null>(null);
+  const [stockDelta, setStockDelta] = useState('');
+  const [stockNote, setStockNote] = useState('');
+  const [isSavingStock, setIsSavingStock] = useState(false);
+  const stockSubmitRef = useRef(false);
+
   const fetchProducts = async () => {
     setIsFetching(true);
     setLoadError(false);
     try {
       const { data, error } = await supabase
         .from('products')
-        .select('id, name, price, stock, status, image_url, sold, added_by, is_promoted, created_at')
+        .select('id, name, price, stock, status, image_url, sold, is_promoted, created_at, shops(shop_name)')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      setProducts((data as unknown as Product[]) ?? []);
+      setProducts(
+        (data ?? []).map((row: any) => ({
+          id: String(row.id),
+          name: row.name,
+          price: row.price,
+          stock: row.stock,
+          status: row.status,
+          image_url: row.image_url,
+          sold: row.sold,
+          shop_name: row.shops?.shop_name || 'ไม่พบร้านค้า',
+          is_promoted: row.is_promoted,
+          created_at: row.created_at,
+        }))
+      );
     } catch {
       setProducts([]);
       setLoadError(true);
@@ -60,14 +92,26 @@ export default function AdminProductsScreen() {
   const setStatus = async (product: Product, status: string) => {
     setBusyId(product.id);
     try {
-      const { error } = await supabase.from('products').update({ status }).eq('id', product.id);
+      const { data, error } = await supabase.from('products').update({ status }).eq('id', product.id).select('id');
       if (error) throw error;
+      if (!data || data.length === 0) {
+        throw new Error('ไม่สำเร็จ — อาจไม่มีสิทธิ์หรือสินค้าถูกลบไปแล้ว');
+      }
       setProducts((prev) => prev.map((p) => (p.id === product.id ? { ...p, status: status as Product['status'] } : p)));
-    } catch {
-      Alert.alert('ผิดพลาด', 'ไม่สามารถอัปเดตสถานะได้');
+    } catch (err) {
+      Alert.alert('ผิดพลาด', err instanceof Error ? err.message : 'ไม่สามารถอัปเดตสถานะได้');
     } finally {
       setBusyId(null);
     }
+  };
+
+  /** Reject (and un-approving back to pending) hide the product from buyers / stop sales, so
+   * require an explicit confirm — unlike approving, which is low-risk. */
+  const confirmAndSetStatus = (product: Product, status: string, confirmMessage: string) => {
+    Alert.alert('ยืนยันการดำเนินการ', confirmMessage, [
+      { text: 'ยกเลิก', style: 'cancel' },
+      { text: 'ยืนยัน', style: 'destructive', onPress: () => setStatus(product, status) },
+    ]);
   };
 
   const togglePromoted = async (product: Product) => {
@@ -89,6 +133,43 @@ export default function AdminProductsScreen() {
       Alert.alert('ผิดพลาด', 'ไม่สามารถอัปเดตสินค้าโปรโมชั่นได้');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const openStockModal = (product: Product) => {
+    setStockTarget(product);
+    setStockDelta('');
+    setStockNote('');
+    setStockModalVisible(true);
+  };
+
+  const confirmStockAdjust = async () => {
+    if (!stockTarget || stockSubmitRef.current) return;
+    const delta = Number(stockDelta);
+    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 100000) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกจำนวนที่ต้องการปรับเป็นจำนวนเต็ม (ไม่เป็น 0)');
+      return;
+    }
+    if (!stockNote.trim()) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณาระบุหมายเหตุการปรับสต็อก');
+      return;
+    }
+    stockSubmitRef.current = true;
+    setIsSavingStock(true);
+    try {
+      const { stock } = await adminAdjustStock({
+        p_product_id: Number(stockTarget.id),
+        p_delta: delta,
+        p_note: stockNote.trim(),
+      });
+      setProducts((prev) => prev.map((p) => (p.id === stockTarget.id ? { ...p, stock } : p)));
+      setStockModalVisible(false);
+      Alert.alert('สำเร็จ', `ปรับสต็อกเรียบร้อยแล้ว คงเหลือ ${stock} ชิ้น`);
+    } catch (err) {
+      Alert.alert('ข้อผิดพลาด', toThaiMessage(err));
+    } finally {
+      stockSubmitRef.current = false;
+      setIsSavingStock(false);
     }
   };
 
@@ -160,10 +241,12 @@ export default function AdminProductsScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text className="font-ibm-bold text-sm text-slate-800" numberOfLines={1}>{product.name}</Text>
-                    <Text className="font-ibm text-xs text-slate-400 mt-0.5">โดย: {product.added_by}</Text>
+                    <Text className="font-ibm text-xs text-slate-400 mt-0.5">ร้าน: {product.shop_name}</Text>
                     <View className="flex-row items-center mt-1">
                       <Text className="font-ibm-bold text-xs text-[#5b8c4d] mr-2">฿{Number(product.price).toLocaleString()}</Text>
-                      <Text className="font-ibm text-[10px] text-slate-400">คงเหลือ {product.stock}</Text>
+                      <TouchableOpacity onPress={() => openStockModal(product)} className="flex-row items-center">
+                        <Text className="font-ibm text-[10px] text-slate-400 underline">คงเหลือ {product.stock}</Text>
+                      </TouchableOpacity>
                     </View>
                   </View>
                   <TouchableOpacity onPress={() => togglePromoted(product)} disabled={busy} className="items-center px-2">
@@ -175,7 +258,9 @@ export default function AdminProductsScreen() {
                 {product.status === 'รออนุมัติ' && (
                   <View className="flex-row px-3.5 pb-3.5" style={{ gap: 8 }}>
                     <TouchableOpacity
-                      onPress={() => setStatus(product, 'ปฏิเสธ')}
+                      onPress={() =>
+                        confirmAndSetStatus(product, 'ปฏิเสธ', `ต้องการปฏิเสธสินค้า "${product.name}" ใช่หรือไม่? สินค้านี้จะไม่ถูกแสดงต่อผู้ซื้อ`)
+                      }
                       disabled={busy}
                       className="flex-1 bg-red-50 border border-red-100 py-2.5 rounded-xl items-center"
                     >
@@ -211,6 +296,54 @@ export default function AdminProductsScreen() {
           })
         )}
       </ScrollView>
+
+      <Modal visible={stockModalVisible} animationType="slide" transparent>
+        <View className="flex-1 bg-black/40 justify-end">
+          <View className="bg-white rounded-t-xl px-5 pt-6 pb-10">
+            <View className="flex-row items-center justify-between mb-5">
+              <Text className="font-ibm-bold text-base text-slate-800">
+                ปรับสต็อก{stockTarget ? `: ${stockTarget.name}` : ''}
+              </Text>
+              <TouchableOpacity onPress={() => setStockModalVisible(false)}>
+                <FontAwesome name="times" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            </View>
+
+            <Text className="font-ibm text-xs text-slate-400 mb-4">
+              คงเหลือปัจจุบัน {stockTarget?.stock ?? 0} ชิ้น — กรอกจำนวนที่ต้องการเพิ่ม (บวก) หรือลด (ลบ)
+            </Text>
+
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">จำนวนที่ปรับ</Text>
+            <TextInput
+              value={stockDelta}
+              onChangeText={setStockDelta}
+              placeholder="เช่น 10 หรือ -5"
+              placeholderTextColor="#94a3b8"
+              keyboardType="numbers-and-punctuation"
+              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-4"
+            />
+
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">หมายเหตุ</Text>
+            <TextInput
+              value={stockNote}
+              onChangeText={setStockNote}
+              placeholder="เช่น นับสต็อกใหม่, สินค้าชำรุด..."
+              placeholderTextColor="#94a3b8"
+              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-6"
+            />
+
+            <TouchableOpacity
+              onPress={confirmStockAdjust}
+              disabled={isSavingStock}
+              className={`py-4 rounded-xl items-center ${isSavingStock ? 'bg-slate-300' : 'bg-[#6b9649]'}`}
+            >
+              {isSavingStock ? <ActivityIndicator color="white" /> : (
+                <Text className="font-ibm-bold text-sm text-white">บันทึกการปรับสต็อก</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

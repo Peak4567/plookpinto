@@ -1,8 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { getSession } from '../../../../lib/session';
+import { useAuth } from '../../../../context/AuthContext';
+import { toThaiMessage } from '../../../../lib/errors';
+import { getMyShop } from '../../../../lib/api/seller';
 import { supabase } from '../../../../lib/supabase';
 import { parseIntStrict } from '../../../../lib/validate';
 
@@ -10,13 +12,14 @@ const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'ส�
 
 export default function EditShopScreen() {
   const router = useRouter();
-  const [userId, setUserId] = useState<string | null>(null);
+  const { status } = useAuth();
+  const [shopId, setShopId] = useState<number | null>(null);
 
   const [shopName, setShopName] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('');
-  const [age, setAge] = useState('');
+  const [age, setAge] = useState<number | null>(null);
   const [memberCount, setMemberCount] = useState('');
 
   const [isLoading, setIsLoading] = useState(true);
@@ -24,42 +27,26 @@ export default function EditShopScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (status !== 'signedIn') return;
       const fetchShop = async () => {
         try {
-          const session = await getSession();
-          if (!session) {
-            router.replace('/login');
-            return;
-          }
-          setUserId(session.userId);
-
-          const { data: shop, error } = await supabase
-            .from('shops')
-            .select('shop_name, category, description, address, age, member_count, status')
-            .eq('user_id', Number(session.userId))
-            .maybeSingle();
-
-          if (error) {
-            Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลร้านค้าได้');
-            router.back();
-            return;
-          }
-
-          if (!shop || shop.status !== 'approved') {
+          const shopInfo = await getMyShop();
+          if (!shopInfo || shopInfo.shop.status !== 'approved') {
             Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
             router.replace('/account/open-shop');
             return;
           }
 
-          setShopName(shop.shop_name || '');
-          setCategory(shop.category || '');
-          setDescription(shop.description || '');
-          setAddress(shop.address || '');
-          setAge(shop.age ? String(shop.age) : '');
-          setMemberCount(shop.member_count ? String(shop.member_count) : '');
+          setShopId(shopInfo.shop.id);
+          setShopName(shopInfo.shop.shop_name || '');
+          setCategory(shopInfo.shop.category || '');
+          setDescription(shopInfo.shop.description || '');
+          setAddress(shopInfo.shop.address || '');
+          setAge(shopInfo.shop.age ?? null);
+          setMemberCount(shopInfo.shop.member_count ? String(shopInfo.shop.member_count) : '');
         } catch (error) {
           console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
-          Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลร้านค้าได้');
+          Alert.alert('ผิดพลาด', toThaiMessage(error));
           router.back();
         } finally {
           setIsLoading(false);
@@ -68,46 +55,53 @@ export default function EditShopScreen() {
 
       setIsLoading(true);
       fetchShop();
-    }, [router])
+    }, [router, status])
   );
 
+  if (status === 'loading') {
+    return (
+      <View className="flex-1 bg-[#f8f9fa] items-center justify-center">
+        <ActivityIndicator size="small" color="#5b8c4d" />
+      </View>
+    );
+  }
+  if (status === 'signedOut') {
+    return <Redirect href="/login" />;
+  }
+
   const handleSave = async () => {
-    if (!userId) {
-      Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
+    if (!shopId) {
+      Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลร้านค้า กรุณาลองใหม่อีกครั้ง');
       return;
     }
     if (!shopName.trim()) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อร้านค้า');
       return;
     }
-    if (!address.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกที่อยู่ร้านค้า');
-      return;
-    }
-    const ageValue = parseIntStrict(age, { min: 18, max: 120 });
-    if (ageValue === null) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุให้ถูกต้อง (18-120 ปี)');
-      return;
-    }
-    const memberCountValue = parseIntStrict(memberCount, { min: 1, max: 10000 });
-    if (memberCountValue === null) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนสมาชิกให้ถูกต้อง (1-10000)');
-      return;
+    let memberCountValue: number | null = null;
+    if (memberCount.trim()) {
+      memberCountValue = parseIntStrict(memberCount, { min: 1, max: 10000 });
+      if (memberCountValue === null) {
+        Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนสมาชิกให้ถูกต้อง (1-10000)');
+        return;
+      }
     }
 
     setIsSaving(true);
     try {
+      // Note (D "shops" row): the owner's UPDATE grant covers shop_name/category/description/
+      // address/member_count only — `age` can only be set via `submit_shop_application` at
+      // application time, so it is intentionally not editable here.
       const { data, error } = await supabase
         .from('shops')
         .update({
           shop_name: shopName.trim(),
           category: category || null,
           description: description.trim() || null,
-          address: address.trim(),
-          age: ageValue,
+          address: address.trim() || null,
           member_count: memberCountValue,
         })
-        .eq('user_id', Number(userId))
+        .eq('id', shopId)
         .select('id');
 
       if (error || !data || data.length === 0) {
@@ -116,7 +110,7 @@ export default function EditShopScreen() {
 
       Alert.alert('สำเร็จ', 'แก้ไขข้อมูลร้านค้าเรียบร้อยแล้ว', [{ text: 'ตกลง', onPress: () => router.back() }]);
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถบันทึกข้อมูลได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsSaving(false);
     }
@@ -187,7 +181,7 @@ export default function EditShopScreen() {
             </View>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ที่อยู่ร้านค้า <Text className="text-red-500">*</Text></Text>
+              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ที่อยู่ร้านค้า</Text>
               <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
                 <TextInput
                   className="text-slate-800 font-ibm-bold text-sm p-0"
@@ -203,19 +197,13 @@ export default function EditShopScreen() {
 
             <View className="flex-row">
               <View className="flex-1 mr-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อายุ <Text className="text-red-500">*</Text></Text>
-                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
-                  <TextInput
-                    className="text-slate-800 font-ibm-bold text-sm h-11"
-                    placeholderTextColor="#a0aec0"
-                    value={age}
-                    onChangeText={setAge}
-                    keyboardType="number-pad"
-                  />
+                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อายุ</Text>
+                <View className="bg-slate-100 rounded-xl border border-slate-200 px-3 h-11 justify-center">
+                  <Text className="text-slate-500 font-ibm-bold text-sm">{age ? `${age} ปี` : 'ไม่ระบุ'}</Text>
                 </View>
               </View>
               <View className="flex-1 ml-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนสมาชิกร่วมทำ <Text className="text-red-500">*</Text></Text>
+                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนสมาชิกร่วมทำ</Text>
                 <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
                   <TextInput
                     className="text-slate-800 font-ibm-bold text-sm h-11"
@@ -227,6 +215,9 @@ export default function EditShopScreen() {
                 </View>
               </View>
             </View>
+            <Text className="text-[10px] font-ibm-bold text-slate-400 mt-1.5">
+              แก้ไขอายุได้เฉพาะตอนส่งใบสมัครเปิดร้านใหม่เท่านั้น
+            </Text>
           </View>
 
           <TouchableOpacity

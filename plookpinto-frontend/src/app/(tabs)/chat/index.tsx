@@ -1,6 +1,6 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect } from 'expo-router';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,7 +12,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { getSession } from '../../../lib/session';
+import { useAuth } from '../../../context/AuthContext';
+import { getPublicSettings } from '../../../lib/settings';
 import { supabase } from '../../../lib/supabase';
 
 const POLL_INTERVAL_MS = 4000;
@@ -35,15 +36,24 @@ function mergeMessages(prev: Message[], incoming: Message[]): Message[] {
 }
 
 export default function ChatScreen() {
+  const { status, profile } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(true);
+  const [aiChatEnabled, setAiChatEnabled] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
   const userIdRef = useRef<string | null>(null);
   const conversationIdRef = useRef<number | null>(null);
   const conversationPromiseRef = useRef<Promise<number | null> | null>(null);
+  const sendingRef = useRef(false);
+
+  useEffect(() => {
+    getPublicSettings()
+      .then((settings) => setAiChatEnabled(!!settings?.ai_chat_enabled))
+      .catch(() => setAiChatEnabled(false));
+  }, []);
 
   const getOrCreateConversationId = useCallback((userId: string): Promise<number | null> => {
     if (conversationIdRef.current) return Promise.resolve(conversationIdRef.current);
@@ -80,8 +90,8 @@ export default function ChatScreen() {
   }, []);
 
   const fetchMessages = useCallback(async () => {
-    const session = await getSession();
-    const currentUserId = session?.userId ?? null;
+    if (status === 'loading') return;
+    const currentUserId = profile ? String(profile.id) : null;
 
     if (currentUserId !== userIdRef.current) {
       // ผู้ใช้เปลี่ยน (ออกจากระบบ/เข้าใหม่) — ล้าง state เดิมทั้งหมด
@@ -114,7 +124,7 @@ export default function ChatScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [getOrCreateConversationId]);
+  }, [getOrCreateConversationId, status, profile]);
 
   useFocusEffect(
     useCallback(() => {
@@ -127,7 +137,9 @@ export default function ChatScreen() {
 
   const handleSend = async () => {
     const text = inputText.trim();
-    if (!text || !userIdRef.current || isSending) return;
+    // Guard via ref (set synchronously before any await): `isSending` state is stale on rapid taps.
+    if (!text || !userIdRef.current || sendingRef.current) return;
+    sendingRef.current = true;
 
     setInputText('');
     setIsSending(true);
@@ -148,6 +160,7 @@ export default function ChatScreen() {
       setInputText(text);
       Alert.alert('ส่งข้อความไม่สำเร็จ', 'กรุณาลองส่งข้อความอีกครั้ง');
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
   };
@@ -169,6 +182,15 @@ export default function ChatScreen() {
             <Text className="text-[10px] font-ibm-bold text-[#5b8c4d]">แอดมินจะตอบกลับเร็วที่สุด</Text>
           </View>
         </View>
+
+        {aiChatEnabled && (
+          <Link href="/ai-chat" asChild>
+            <TouchableOpacity className="flex-row items-center bg-[#e2edd9] rounded-full px-3 py-1.5">
+              <FontAwesome name="magic" size={13} color="#5b8c4d" />
+              <Text className="text-[11px] font-ibm-bold text-[#5b8c4d] ml-1.5">ถามผู้ช่วย AI</Text>
+            </TouchableOpacity>
+          </Link>
+        )}
       </View>
 
       {isLoading ? (

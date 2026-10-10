@@ -1,8 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { getSession } from '../../../../lib/session';
+import { useAuth } from '../../../../context/AuthContext';
+import { toThaiMessage } from '../../../../lib/errors';
+import { getMyShop } from '../../../../lib/api/seller';
 import { supabase } from '../../../../lib/supabase';
 import { isValidThaiPhone } from '../../../../lib/validate';
 
@@ -16,6 +18,7 @@ interface Member {
 
 export default function ShopMembersScreen() {
   const router = useRouter();
+  const { status } = useAuth();
   const [shopId, setShopId] = useState<number | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -27,37 +30,21 @@ export default function ShopMembersScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (status !== 'signedIn') return;
       const fetchAll = async () => {
         try {
-          const session = await getSession();
-          if (!session) {
-            setIsLoading(false);
-            router.replace('/login');
-            return;
-          }
-          const { data: shop, error: shopError } = await supabase
-            .from('shops')
-            .select('id, status')
-            .eq('user_id', Number(session.userId))
-            .maybeSingle();
-
-          if (shopError) {
-            setIsLoading(false);
-            Alert.alert('ผิดพลาด', 'ไม่สามารถตรวจสอบสถานะร้านค้าได้');
-            router.back();
-            return;
-          }
-          if (!shop || shop.status !== 'approved') {
+          const shopInfo = await getMyShop();
+          if (!shopInfo || shopInfo.shop.status !== 'approved') {
             setIsLoading(false);
             Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
             router.replace('/account/open-shop');
             return;
           }
-          setShopId(shop.id);
+          setShopId(shopInfo.shop.id);
           const { data: membersData, error: membersError } = await supabase
             .from('shop_members')
             .select('id, name, role, phone, created_at')
-            .eq('shop_id', shop.id)
+            .eq('shop_id', shopInfo.shop.id)
             .order('created_at', { ascending: false });
           if (membersError) {
             Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลสมาชิกร้านได้');
@@ -66,15 +53,26 @@ export default function ShopMembersScreen() {
           }
         } catch (error) {
           console.error('ดึงข้อมูลสมาชิกร้านล้มเหลว:', error);
-          Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลได้');
+          Alert.alert('ผิดพลาด', toThaiMessage(error));
         } finally {
           setIsLoading(false);
         }
       };
       setIsLoading(true);
       fetchAll();
-    }, [router])
+    }, [router, status])
   );
+
+  if (status === 'loading') {
+    return (
+      <View className="flex-1 bg-[#f8f9fa] items-center justify-center">
+        <ActivityIndicator size="small" color="#5b8c4d" />
+      </View>
+    );
+  }
+  if (status === 'signedOut') {
+    return <Redirect href="/login" />;
+  }
 
   const handleCloseModal = () => {
     if (isSaving) return;

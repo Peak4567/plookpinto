@@ -1,0 +1,35 @@
+# Supabase project config (V2)
+# Owner: BE-1 (supabase/DESIGN-V2.md ส่วน G.2)
+#
+# ไฟล์นี้กำหนดว่าแต่ละ Edge Function ต้องการ JWT ที่ถูกต้องก่อนเข้าถึงหรือไม่
+# (verify_jwt = false หมายถึงฟังก์ชันตรวจสอบสิทธิ์เองภายใน เช่น auth-flow
+# ตรวจรหัสผ่าน/OTP เอง, shipment-poll/admin-migrate ตรวจ secret header เอง)
+
+project_id = "ppuuyzsyroexgoluabon"
+
+[functions.auth-flow]
+verify_jwt = false
+
+[functions.admin-migrate]
+verify_jwt = false
+
+[functions.payment-qr]
+verify_jwt = true
+
+[functions.payment-slip-verify]
+verify_jwt = true
+
+[functions.admin-payment-config]
+verify_jwt = true
+
+[functions.shipment-track]
+verify_jwt = true
+
+[functions.shipment-poll]
+verify_jwt = false
+
+[functions.admin-shipping-config]
+verify_jwt = true
+
+[functions.ai-chat]
+verify_jwt = true

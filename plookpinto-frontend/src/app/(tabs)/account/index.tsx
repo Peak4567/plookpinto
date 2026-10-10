@@ -1,79 +1,27 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
-import { clearSession, getSession, setSessionLevel } from '../../../lib/session';
-import { supabase } from '../../../lib/supabase';
+import { useAuth } from '../../../context/AuthContext';
 
 export default function AccountScreen() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [currentUsername, setCurrentUsername] = useState('-');
-  const [displayName, setDisplayName] = useState('-');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [userLevel, setUserLevel] = useState('user');
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-  const retry = () => setReloadKey((k) => k + 1);
+  const { status, profile, refreshProfile, lastError } = useAuth();
+  const isLoggedIn = status === 'signedIn' && !!profile;
+  const currentUsername = profile?.username ?? '-';
+  const displayName = profile ? [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.username : '-';
+  const avatarUrl = profile?.avatar_url ?? '';
+  const userLevel = profile?.level ?? 'user';
+  // Set by AuthContext only for non-auth failures (network / 5xx); cleared on the next good load.
+  const loadError = lastError !== null;
+  const retry = () => {
+    void refreshProfile();
+  };
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-
-      const fetchUserDataFromDB = async () => {
-        setLoadError(false);
-
-        const session = await getSession();
-
-        if (!session) {
-          if (!active) return;
-          setIsLoggedIn(false);
-          setCurrentUsername('-');
-          setDisplayName('-');
-          setUserLevel('user');
-          return;
-        }
-
-        const { data: user, error } = await supabase
-          .from('users')
-          .select('id, username, level, first_name, last_name, avatar_url')
-          .eq('id', Number(session.userId))
-          .maybeSingle();
-
-        if (!active) return;
-
-        if (error) {
-          // เกิดปัญหาเชื่อมต่อ/เซิร์ฟเวอร์ - แสดงสถานะผิดพลาดและคงข้อมูลเดิมไว้ ไม่ถือว่าออกจากระบบ
-          setLoadError(true);
-          return;
-        }
-
-        if (!user) {
-          // บัญชีถูกลบจริง ๆ จากระบบ ให้เคลียร์เซสชัน
-          await clearSession();
-          setIsLoggedIn(false);
-          setCurrentUsername('-');
-          setDisplayName('-');
-          setUserLevel('user');
-          return;
-        }
-
-        setIsLoggedIn(true);
-        setCurrentUsername(user.username);
-        setUserLevel(user.level);
-        const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
-        setDisplayName(fullName || user.username);
-        setAvatarUrl(user.avatar_url || '');
-
-        await setSessionLevel(user.level);
-      };
-
-      fetchUserDataFromDB();
-
-      return () => {
-        active = false;
-      };
-    }, [reloadKey])
+      refreshProfile();
+    }, [refreshProfile])
   );
 
   const menuItems: { id: number; title: string; icon: any; href: string }[] = [
@@ -87,8 +35,8 @@ export default function AccountScreen() {
     { id: 1, title: 'ประวัติการซื้อ', icon: 'file-text-o' },
     { id: 2, title: 'ที่ต้องจัดส่ง', icon: 'archive', status: 'toShip' },
     { id: 3, title: 'ที่ต้องได้รับ', icon: 'truck', status: 'toReceive' },
-    { id: 4, title: 'ให้คะแนน', icon: 'star-o', status: 'toRate' },
-    { id: 5, title: 'อื่นๆ', icon: 'ellipsis-h', status: 'other' },
+    { id: 4, title: 'สำเร็จแล้ว', icon: 'check-circle-o', status: 'completed' },
+    { id: 5, title: 'ยกเลิก', icon: 'ban', status: 'cancelled' },
   ];
 
   return (

@@ -1,11 +1,12 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
-import { getSession } from '../../../../lib/session';
-import { supabase } from '../../../../lib/supabase';
+import { useAuth } from '../../../../context/AuthContext';
+import { getMyShop } from '../../../../lib/api/seller';
 
 export default function OpenShopRouterScreen() {
   const router = useRouter();
+  const { status } = useAuth();
   const [hasError, setHasError] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
 
@@ -13,25 +14,8 @@ export default function OpenShopRouterScreen() {
     setIsChecking(true);
     setHasError(false);
     try {
-      const session = await getSession();
-      if (!session) {
-        router.replace('/login');
-        return;
-      }
-
-      const { data: shop, error } = await supabase
-        .from('shops')
-        .select('status')
-        .eq('user_id', Number(session.userId))
-        .maybeSingle();
-
-      if (error) {
-        setHasError(true);
-        setIsChecking(false);
-        return;
-      }
-
-      if (shop?.status === 'approved') {
+      const shopInfo = await getMyShop();
+      if (shopInfo?.shop.status === 'approved') {
         router.replace('/account/open-shop/manage');
       } else {
         router.replace('/account/open-shop/apply');
@@ -45,6 +29,7 @@ export default function OpenShopRouterScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (status !== 'signedIn') return;
       let cancelled = false;
       (async () => {
         if (!cancelled) await decide();
@@ -52,8 +37,19 @@ export default function OpenShopRouterScreen() {
       return () => {
         cancelled = true;
       };
-    }, [decide])
+    }, [decide, status])
   );
+
+  if (status === 'loading') {
+    return (
+      <View className="flex-1 bg-[#f8f9fa] items-center justify-center">
+        <ActivityIndicator size="small" color="#5b8c4d" />
+      </View>
+    );
+  }
+  if (status === 'signedOut') {
+    return <Redirect href="/login" />;
+  }
 
   if (hasError) {
     return (

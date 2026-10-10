@@ -16,6 +16,7 @@ import BottomNavigation from '../../../components/BottomNavigation';
 import Header from '../../../components/Header';
 import { useCart } from '../../../context/CartContext';
 import { openProductDetail } from '../../../lib/navigation';
+import { getPublicSettings } from '../../../lib/settings';
 import { supabase } from '../../../lib/supabase';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -42,13 +43,17 @@ const MOCK_ADS: Ad[] = [
   { id: 3, image_url: 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?w=800&q=80' },
 ];
 
-const QUICK_ICONS = [
+const QUICK_ICONS: { icon: string; label: string; route: string | null }[] = [
   { icon: 'tags',        label: 'ดีลเด็ด',  route: null },
   { icon: 'truck',       label: 'ส่งฟรี',    route: null },
   { icon: 'leaf',        label: 'สินค้าสด',  route: null },
   { icon: 'play-circle', label: 'วิดีโอ',    route: '/(tabs)/video' },
   { icon: 'th-large',   label: 'หมวดหมู่',  route: null },
 ];
+
+/** F.2 home entry point for the AI shopping assistant, shown only when the admin has
+ * `system_settings.ai_chat_enabled = true` (E.2 `get_public_settings`). */
+const AI_CHAT_QUICK_ICON = { icon: 'magic', label: 'ถามผู้ช่วย AI', route: '/ai-chat' };
 
 const CATEGORIES = [
   { icon: 'leaf',             label: 'ผัก' },
@@ -113,6 +118,15 @@ export default function HomeScreen() {
   const bannerRef = useRef<FlatList<Ad>>(null);
   const autoScrollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdown = useCountdown();
+  const [aiChatEnabled, setAiChatEnabled] = useState(false);
+
+  useEffect(() => {
+    getPublicSettings()
+      .then((settings) => setAiChatEnabled(!!settings?.ai_chat_enabled))
+      .catch(() => setAiChatEnabled(false));
+  }, []);
+
+  const quickIcons = aiChatEnabled ? [...QUICK_ICONS, AI_CHAT_QUICK_ICON] : QUICK_ICONS;
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -236,18 +250,18 @@ export default function HomeScreen() {
         </View>
 
         {/* ── Quick Icons ── */}
-        <View className="bg-white px-4 py-3 flex-row justify-between">
-          {QUICK_ICONS.map((item) => (
+        <View className="bg-white px-4 py-3 flex-row flex-wrap">
+          {quickIcons.map((item) => (
             <TouchableOpacity
               key={item.label}
-              className="items-center"
+              className="items-center mb-2"
               style={{ width: (SCREEN_WIDTH - 32) / 5 }}
               onPress={() => item.route && router.push(item.route as any)}
             >
               <View className="mb-1">
                 <FontAwesome name={item.icon as any} size={18} color="#5b8c4d" />
               </View>
-              <Text className="font-ibm text-slate-500" style={{ fontSize: 10 }}>{item.label}</Text>
+              <Text className="font-ibm text-slate-500 text-center" style={{ fontSize: 10 }}>{item.label}</Text>
             </TouchableOpacity>
           ))}
         </View>

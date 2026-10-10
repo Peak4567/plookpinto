@@ -41,3 +41,8 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Android signing keys (never commit)
+*.keystore
+!plookpinto-frontend/android/app/debug.keystore
+keystore.properties

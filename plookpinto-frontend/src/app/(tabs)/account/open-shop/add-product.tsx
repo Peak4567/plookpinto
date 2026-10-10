@@ -1,87 +1,90 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { getSession } from '../../../../lib/session';
-import { MAX_IMAGE_BYTES, supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { useAuth } from '../../../../context/AuthContext';
+import { toThaiMessage } from '../../../../lib/errors';
+import { prepareImage } from '../../../../lib/image';
+import { getMyShop } from '../../../../lib/api/seller';
+import { getPublicSettings } from '../../../../lib/settings';
+import { supabase, uploadPublicFile } from '../../../../lib/supabase';
 import { firstParam, parseIntStrict, parseMoney } from '../../../../lib/validate';
 
 type PickedAsset = { uri: string; mimeType?: string | null };
 
 export default function AddEditProductScreen() {
   const router = useRouter();
+  const { status } = useAuth();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = firstParam(params.id);
   const isEditing = !!id;
 
-  const [username, setUsername] = useState('');
+  const [shopId, setShopId] = useState<number | null>(null);
   const [name, setName] = useState('');
-  const [price, setPrice] = useState('');
-  const [salePrice, setSalePrice] = useState('');
-  const [stock, setStock] = useState('');
+  const [priceText, setPriceText] = useState('');
+  const [salePriceText, setSalePriceText] = useState('');
+  const [stockText, setStockText] = useState('');
+  const [currentStock, setCurrentStock] = useState<number | null>(null);
+  const [description, setDescription] = useState('');
   const [imageAsset, setImageAsset] = useState<PickedAsset | null>(null);
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
+  const [imageHint, setImageHint] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  // Synchronous guard: state updates are async, so a fast double tap could otherwise submit twice.
+  const submitRef = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
+      if (status !== 'signedIn') return;
       let isActive = true;
 
       const load = async () => {
         setIsLoading(true);
         try {
-          const session = await getSession();
-          if (!session) {
-            if (isActive) router.replace('/login');
-            return;
+          const settings = await getPublicSettings();
+          if (isActive && settings?.image_limit?.enabled) {
+            setImageHint(
+              `รูปสินค้าจะถูกบีบอัดอัตโนมัติ ไม่เกิน ${settings.image_limit.max_kb} KB (ด้านยาวไม่เกิน ${settings.image_limit.max_dimension}px)`
+            );
           }
-          if (!isActive) return;
-          setUsername(session.username);
 
-          const { data: shop, error: shopError } = await supabase
-            .from('shops')
-            .select('id, status')
-            .eq('user_id', Number(session.userId))
-            .maybeSingle();
-
+          const shopInfo = await getMyShop();
           if (!isActive) return;
-          if (shopError) {
-            Alert.alert('ผิดพลาด', 'ไม่สามารถตรวจสอบสถานะร้านค้าได้');
-            router.back();
-            return;
-          }
-          if (!shop || shop.status !== 'approved') {
+          if (!shopInfo || shopInfo.shop.status !== 'approved') {
             Alert.alert('แจ้งเตือน', 'คุณยังไม่มีร้านค้าที่ได้รับการอนุมัติ');
             router.replace('/account/open-shop');
             return;
           }
+          setShopId(shopInfo.shop.id);
 
           if (isEditing) {
             const { data: product, error: productError } = await supabase
               .from('products')
-              .select('id, name, price, sale_price, stock, image_url, added_by')
+              .select('id, name, price, sale_price, stock, image_url, description, shop_id')
               .eq('id', id)
+              .eq('shop_id', shopInfo.shop.id)
               .maybeSingle();
 
             if (!isActive) return;
-            if (productError || !product || product.added_by !== session.username) {
+            if (productError || !product) {
               Alert.alert('ไม่พบสินค้า', 'ไม่พบสินค้านี้ในระบบ หรือคุณไม่มีสิทธิ์แก้ไข', [
                 { text: 'ตกลง', onPress: () => router.back() },
               ]);
               return;
             }
             setName(product.name || '');
-            setPrice(String(product.price ?? ''));
-            setSalePrice(product.sale_price ? String(product.sale_price) : '');
-            setStock(String(product.stock ?? ''));
+            setPriceText(String(product.price ?? ''));
+            setSalePriceText(product.sale_price ? String(product.sale_price) : '');
+            setCurrentStock(product.stock ?? 0);
+            setDescription(product.description || '');
             setExistingImageUrl(product.image_url || null);
           }
         } catch (error) {
           console.error('ดึงข้อมูลสินค้าล้มเหลว:', error);
           if (isActive) {
-            Alert.alert('ผิดพลาด', 'ไม่สามารถดึงข้อมูลได้');
+            Alert.alert('ผิดพลาด', toThaiMessage(error));
             router.back();
           }
         } finally {
@@ -93,15 +96,26 @@ export default function AddEditProductScreen() {
       return () => {
         isActive = false;
       };
-    }, [id, isEditing, router])
+    }, [id, isEditing, router, status])
   );
+
+  if (status === 'loading') {
+    return (
+      <View className="flex-1 bg-[#f8f9fa] items-center justify-center">
+        <ActivityIndicator size="small" color="#5b8c4d" />
+      </View>
+    );
+  }
+  if (status === 'signedOut') {
+    return <Redirect href="/login" />;
+  }
 
   const pickFromLibrary = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.6,
+      quality: 0.9,
     });
     if (!result.canceled) {
       const asset = result.assets[0];
@@ -118,7 +132,7 @@ export default function AddEditProductScreen() {
     const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.6,
+      quality: 0.9,
     });
     if (!result.canceled) {
       const asset = result.assets[0];
@@ -135,72 +149,87 @@ export default function AddEditProductScreen() {
   };
 
   const handleSubmit = async () => {
+    if (submitRef.current) return;
+    if (!shopId) {
+      Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลร้านค้า กรุณาลองใหม่อีกครั้ง');
+      return;
+    }
     if (!name.trim()) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อสินค้า');
       return;
     }
-    const priceValue = parseMoney(price, { max: 1_000_000 });
+    const priceValue = parseMoney(priceText, { max: 1_000_000 });
     if (priceValue === null) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกราคาสินค้าให้ถูกต้อง');
       return;
     }
-    const stockValue = parseIntStrict(stock, { min: 0, max: 100000 });
-    if (stockValue === null) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนคงเหลือให้ถูกต้อง (0-100000)');
-      return;
-    }
     let salePriceValue: number | null = null;
-    if (salePrice.trim()) {
-      salePriceValue = parseMoney(salePrice, { max: 1_000_000 });
+    if (salePriceText.trim()) {
+      salePriceValue = parseMoney(salePriceText, { max: 1_000_000 });
       if (salePriceValue === null || salePriceValue >= priceValue) {
         Alert.alert('แจ้งเตือน', 'ราคาส่วนลดต้องน้อยกว่าราคาปกติ');
         return;
       }
     }
-    if (!username) {
-      Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
-      return;
+    let stockValue = 0;
+    if (!isEditing) {
+      const parsedStock = parseIntStrict(stockText, { min: 0, max: 100000 });
+      if (parsedStock === null) {
+        Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนคงเหลือให้ถูกต้อง (0-100000)');
+        return;
+      }
+      stockValue = parsedStock;
     }
     if (!isEditing && !imageAsset) {
       Alert.alert('แจ้งเตือน', 'กรุณาแนบรูปภาพสินค้า');
       return;
     }
 
+    submitRef.current = true;
     setIsSaving(true);
     try {
       let imageUrl: string | undefined;
+      let imagePath: string | undefined;
       if (imageAsset) {
-        imageUrl = await uploadLocalFile(imageAsset.uri, 'products', imageAsset.mimeType, {
-          maxBytes: MAX_IMAGE_BYTES,
-        });
+        const prepared = await prepareImage(imageAsset.uri, 'product');
+        const uploaded = await uploadPublicFile(prepared.uri, 'product-images', 'products', prepared.mimeType);
+        imageUrl = uploaded.publicUrl;
+        imagePath = uploaded.path;
       }
 
       if (isEditing) {
+        // Note (D.4/C.4): sellers do NOT have an UPDATE grant on `stock` or `status` — stock only
+        // changes via `seller_adjust_stock`, and `status` is reset to "รออนุมัติ" automatically by
+        // the server trigger when any of these columns change, so it must not be sent here.
         const updates: Record<string, unknown> = {
           name: name.trim(),
           price: priceValue,
           sale_price: salePriceValue,
-          stock: stockValue,
-          status: 'รออนุมัติ',
+          description: description.trim() || null,
         };
-        if (imageUrl) updates.image_url = imageUrl;
+        if (imageUrl) {
+          updates.image_url = imageUrl;
+          updates.image_path = imagePath;
+        }
 
         const { data, error } = await supabase
           .from('products')
           .update(updates)
           .eq('id', id)
-          .eq('added_by', username)
+          .eq('shop_id', shopId)
           .select('id');
         if (error || !data || data.length === 0) throw new Error('บันทึกสินค้าไม่สำเร็จ');
       } else {
+        // Insert without `added_by`/`status`/`shop_id` — the `app.products_before_write` trigger
+        // sets all three from the caller's own approved shop (C.4).
         const { error } = await supabase.from('products').insert({
           name: name.trim(),
           price: priceValue,
           sale_price: salePriceValue,
           stock: stockValue,
-          status: 'รออนุมัติ',
-          added_by: username,
           image_url: imageUrl || null,
+          image_path: imagePath || null,
+          description: description.trim() || null,
         });
         if (error) throw new Error('บันทึกสินค้าไม่สำเร็จ');
       }
@@ -209,8 +238,9 @@ export default function AddEditProductScreen() {
         { text: 'ตกลง', onPress: () => router.back() },
       ]);
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถบันทึกสินค้าได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
+      submitRef.current = false;
       setIsSaving(false);
     }
   };
@@ -239,7 +269,7 @@ export default function AddEditProductScreen() {
           <View className="bg-white rounded-xl border border-slate-200 p-4">
             <TouchableOpacity
               onPress={handlePickImage}
-              className="bg-[#f5f6f4] rounded-xl border border-dashed border-slate-300 overflow-hidden mb-4"
+              className="bg-[#f5f6f4] rounded-xl border border-dashed border-slate-300 overflow-hidden mb-2"
             >
               {displayImage ? (
                 <Image source={{ uri: displayImage }} style={{ width: '100%', height: 180 }} resizeMode="cover" />
@@ -250,6 +280,9 @@ export default function AddEditProductScreen() {
                 </View>
               )}
             </TouchableOpacity>
+            {imageHint && (
+              <Text className="text-[10px] font-ibm-bold text-slate-400 mb-4">{imageHint}</Text>
+            )}
 
             <View className="mb-4">
               <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ชื่อสินค้า <Text className="text-red-500">*</Text></Text>
@@ -272,26 +305,43 @@ export default function AddEditProductScreen() {
                     className="text-slate-800 font-ibm-bold text-sm h-11"
                     placeholder="0"
                     placeholderTextColor="#a0aec0"
-                    value={price}
-                    onChangeText={setPrice}
+                    value={priceText}
+                    onChangeText={setPriceText}
                     keyboardType="decimal-pad"
                   />
                 </View>
               </View>
               <View className="flex-1 ml-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนคงเหลือ <Text className="text-red-500">*</Text></Text>
-                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
-                  <TextInput
-                    className="text-slate-800 font-ibm-bold text-sm h-11"
-                    placeholder="0"
-                    placeholderTextColor="#a0aec0"
-                    value={stock}
-                    onChangeText={setStock}
-                    keyboardType="number-pad"
-                  />
-                </View>
+                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">
+                  จำนวนคงเหลือ {!isEditing && <Text className="text-red-500">*</Text>}
+                </Text>
+                {isEditing ? (
+                  <TouchableOpacity
+                    onPress={() => router.push({ pathname: '/product-stock/[id]', params: { id: String(id) } })}
+                    className="bg-slate-100 rounded-xl border border-slate-200 px-3 h-11 flex-row items-center justify-between"
+                  >
+                    <Text className="text-slate-700 font-ibm-bold text-sm">{currentStock ?? 0}</Text>
+                    <Text className="text-[10px] font-ibm-bold text-[#5b8c4d]">ปรับสต็อก</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                    <TextInput
+                      className="text-slate-800 font-ibm-bold text-sm h-11"
+                      placeholder="0"
+                      placeholderTextColor="#a0aec0"
+                      value={stockText}
+                      onChangeText={setStockText}
+                      keyboardType="number-pad"
+                    />
+                  </View>
+                )}
               </View>
             </View>
+            {isEditing && (
+              <Text className="text-[10px] font-ibm-bold text-slate-400 mt-1.5">
+                การปรับจำนวนสต็อกต้องทำที่หน้า "สินค้าคงเหลือ" เพื่อบันทึกลงบันทึกการตัดสต็อก
+              </Text>
+            )}
 
             <View className="mt-4">
               <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ราคาส่วนลด (ไม่บังคับ)</Text>
@@ -300,14 +350,30 @@ export default function AddEditProductScreen() {
                   className="text-slate-800 font-ibm-bold text-sm h-11"
                   placeholder="เว้นว่างไว้หากไม่มีส่วนลด"
                   placeholderTextColor="#a0aec0"
-                  value={salePrice}
-                  onChangeText={setSalePrice}
+                  value={salePriceText}
+                  onChangeText={setSalePriceText}
                   keyboardType="decimal-pad"
                 />
               </View>
               <Text className="text-[10px] font-ibm-bold text-slate-400 mt-1.5">
                 ถ้าใส่ไว้ ลูกค้าจะเห็นราคาปกติขีดฆ่าคู่กับราคาส่วนลดนี้
               </Text>
+            </View>
+
+            <View className="mt-4">
+              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">รายละเอียดสินค้า (ไม่บังคับ)</Text>
+              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
+                <TextInput
+                  className="text-slate-800 font-ibm-bold text-sm p-0"
+                  placeholder="อธิบายสินค้าของคุณ เช่น แหล่งที่มา วิธีปลูก"
+                  placeholderTextColor="#a0aec0"
+                  value={description}
+                  onChangeText={setDescription}
+                  multiline
+                  numberOfLines={3}
+                  textAlignVertical="top"
+                />
+              </View>
             </View>
           </View>
 

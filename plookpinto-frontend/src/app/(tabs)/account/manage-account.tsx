@@ -1,7 +1,7 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,107 +14,51 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { getSession, saveSession } from '../../../lib/session';
-import { MAX_IMAGE_BYTES, supabase, uploadLocalFile } from '../../../lib/supabase';
-import { isValidEmail, isValidThaiPhone } from '../../../lib/validate';
+import { useAuth } from '../../../context/AuthContext';
+import { toThaiMessage } from '../../../lib/errors';
+import { prepareImage } from '../../../lib/image';
+import { supabase, uploadPublicFile } from '../../../lib/supabase';
+import { isValidThaiPhone } from '../../../lib/validate';
 
 export default function ManageAccountScreen() {
   const router = useRouter();
+  const { status, profile, refreshProfile, lastError } = useAuth();
 
-  const [userId, setUserId] = useState<string | null>(null);
-  const [username, setUsername] = useState('กำลังโหลด...');
-  const [userLevel, setUserLevel] = useState('');
-
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
+  const [firstName, setFirstName] = useState(profile?.first_name ?? '');
+  const [lastName, setLastName] = useState(profile?.last_name ?? '');
+  const [phone, setPhone] = useState(profile?.phone ?? '');
   const [pickedAvatarUri, setPickedAvatarUri] = useState<string | null>(null);
-  const [pickedAvatarMime, setPickedAvatarMime] = useState<string | null>(null);
 
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
+  const savingRef = useRef(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      const fetchUserData = async () => {
-        try {
-          const session = await getSession();
-
-          if (!session) {
-            setUsername('ผู้ใช้งาน');
-            setUserLevel('');
-            setIsLoading(false);
-            return;
-          }
-
-          setUsername(session.username);
-
-          const { data: user, error } = await supabase
-            .from('users')
-            .select('id, username, level, first_name, last_name, email, phone, avatar_url')
-            .eq('id', Number(session.userId))
-            .maybeSingle();
-
-          if (user && !error) {
-            setUserId(String(user.id));
-            setUsername(user.username);
-            setUserLevel(user.level || '');
-            setFirstName(user.first_name || '');
-            setLastName(user.last_name || '');
-            setEmail(user.email || '');
-            setPhone(user.phone || '');
-            setAvatarUrl(user.avatar_url || '');
-          } else if (error) {
-            setLoadFailed(true);
-          } else {
-            setUserLevel('');
-          }
-        } catch (error) {
-          console.error('ดึงข้อมูลล้มเหลว:', error);
-          setLoadFailed(true);
-        } finally {
-          setIsLoading(false);
-        }
-      };
-
-      setIsLoading(true);
-      setLoadFailed(false);
-      fetchUserData();
-    }, [reloadKey])
-  );
-
-  const retryLoad = () => setReloadKey((k) => k + 1);
+  useEffect(() => {
+    if (!profile) return;
+    setFirstName(profile.first_name ?? '');
+    setLastName(profile.last_name ?? '');
+    setPhone(profile.phone ?? '');
+  }, [profile]);
 
   const pickAvatar = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.6,
+      quality: 0.9,
     });
     if (!result.canceled) {
       setPickedAvatarUri(result.assets[0].uri);
-      setPickedAvatarMime(result.assets[0].mimeType ?? null);
     }
   };
 
   const handleUpdateProfile = async () => {
-    if (!userId) {
+    if (savingRef.current) return;
+    if (!profile) {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
       return;
     }
     if (!firstName.trim() || !lastName.trim()) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อและนามสกุลด้วยครับ');
-      return;
-    }
-
-    const trimmedEmail = email.trim();
-    if (trimmedEmail && !isValidEmail(trimmedEmail)) {
-      Alert.alert('แจ้งเตือน', 'รูปแบบอีเมลไม่ถูกต้อง');
       return;
     }
 
@@ -124,46 +68,41 @@ export default function ManageAccountScreen() {
       return;
     }
 
+    savingRef.current = true;
     setIsSaving(true);
     try {
-      let newAvatarUrl = avatarUrl;
+      let newAvatarUrl = profile.avatar_url ?? null;
 
       if (pickedAvatarUri) {
-        newAvatarUrl = await uploadLocalFile(pickedAvatarUri, 'avatars', pickedAvatarMime, {
-          maxBytes: MAX_IMAGE_BYTES,
-        });
+        // F.1/F.2: avatar upload goes through the admin-configurable compressor then the new
+        // public-media bucket (public-media/<uid>/avatars/<uuid>.jpg), not the legacy
+        // `uploadLocalFile`.
+        const prepared = await prepareImage(pickedAvatarUri, 'avatar');
+        const { publicUrl } = await uploadPublicFile(prepared.uri, 'public-media', 'avatars', prepared.mimeType);
+        newAvatarUrl = publicUrl;
       }
 
-      const { data: updated, error } = await supabase
+      // RLS (D): buyers may update their own first_name/last_name/phone/avatar_url directly —
+      // email stays read-only here (changing it requires the admin, per F.2).
+      const { error } = await supabase
         .from('users')
         .update({
           first_name: firstName.trim(),
           last_name: lastName.trim(),
-          email: trimmedEmail || null,
           phone: trimmedPhone || null,
-          avatar_url: newAvatarUrl || null,
+          avatar_url: newAvatarUrl,
         })
-        .eq('id', userId)
-        .select('id, username')
-        .maybeSingle();
+        .eq('id', profile.id);
 
-      if (error) {
-        throw new Error(error.code === '23505' ? 'อีเมลนี้ถูกใช้งานโดยผู้ใช้อื่นแล้ว' : error.message);
-      }
+      if (error) throw new Error(error.message);
 
-      if (!updated) {
-        throw new Error('บันทึกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
-      }
-
-      await saveSession({ id: updated.id, username: updated.username, level: userLevel || null });
-
-      setAvatarUrl(newAvatarUrl);
       setPickedAvatarUri(null);
-      setPickedAvatarMime(null);
+      await refreshProfile();
       Alert.alert('สำเร็จ', 'อัปเดตข้อมูลบัญชีเรียบร้อยแล้วครับ');
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถบันทึกข้อมูลได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -196,8 +135,9 @@ export default function ManageAccountScreen() {
     }
   };
 
-  const roleDisplay = getRoleDisplay(userLevel);
-  const displayAvatarUri = pickedAvatarUri || avatarUrl;
+  const username = profile?.username ?? 'ผู้ใช้งาน';
+  const roleDisplay = getRoleDisplay(profile?.level ?? '');
+  const displayAvatarUri = pickedAvatarUri || profile?.avatar_url || '';
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
@@ -245,25 +185,39 @@ export default function ManageAccountScreen() {
           <Text className="text-xs font-ibm-bold text-slate-400 mt-1">ผู้ใช้งานระบบ Plook Pinto</Text>
         </View>
 
-        {isLoading ? (
-          <View className="items-center mt-10">
-            <ActivityIndicator size="small" color="#5b8c4d" />
-          </View>
+        {!profile ? (
+          status === 'signedOut' ? (
+            <View className="items-center mt-10 px-8">
+              <FontAwesome name="user-circle-o" size={40} color="#cbd5e1" />
+              <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">
+                กรุณาเข้าสู่ระบบเพื่อจัดการข้อมูลบัญชี
+              </Text>
+              <TouchableOpacity
+                onPress={() => router.push('/login' as any)}
+                className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+              >
+                <Text className="font-ibm-bold text-white text-sm">เข้าสู่ระบบ</Text>
+              </TouchableOpacity>
+            </View>
+          ) : lastError ? (
+            <View className="items-center mt-10 px-8">
+              <Text className="font-ibm-bold text-slate-500 text-sm text-center">
+                โหลดข้อมูลบัญชีไม่สำเร็จ กรุณาลองใหม่
+              </Text>
+              <TouchableOpacity
+                onPress={() => void refreshProfile()}
+                className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+              >
+                <Text className="font-ibm-bold text-white text-sm">ลองใหม่</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View className="items-center mt-10">
+              <ActivityIndicator size="small" color="#5b8c4d" />
+            </View>
+          )
         ) : (
           <View className="mx-4 mt-6 bg-white rounded-xl border border-slate-200 p-4">
-            {loadFailed && (
-              <View className="bg-red-50 border border-red-200 rounded-xl p-3.5 flex-row items-center justify-between mb-4">
-                <View className="flex-1 flex-row items-center mr-2">
-                  <FontAwesome name="exclamation-circle" size={16} color="#dc2626" />
-                  <Text className="text-xs font-ibm-bold text-red-600 ml-2 flex-1">
-                    ไม่พบข้อมูลบัญชี กรุณาลองใหม่
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={retryLoad} className="bg-red-100 rounded-lg px-3 py-1.5">
-                  <Text className="text-xs font-ibm-bold text-red-600">ลองใหม่</Text>
-                </TouchableOpacity>
-              </View>
-            )}
             <Text className="text-sm font-ibm-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">
               ข้อมูลส่วนตัว
             </Text>
@@ -315,18 +269,13 @@ export default function ManageAccountScreen() {
 
             <View className="mb-4">
               <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อีเมล</Text>
-              <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-1">
-                <FontAwesome name="envelope-o" size={15} color="#5b8c4d" />
-                <TextInput
-                  className="flex-1 text-slate-800 font-ibm-bold text-sm h-9 ml-2.5 p-0"
-                  placeholder="กรอกอีเมลของคุณ"
-                  placeholderTextColor="#a0aec0"
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
+              <View className="bg-slate-100 rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-2.5">
+                <FontAwesome name="envelope-o" size={15} color="#94a3b8" />
+                <Text className="flex-1 text-slate-500 font-ibm-bold text-sm ml-2.5">
+                  {profile.email || 'ไม่มีอีเมล'}
+                </Text>
               </View>
+              <Text className="text-[10px] font-ibm text-slate-400 mt-1">เปลี่ยนอีเมลติดต่อผู้ดูแลระบบ</Text>
             </View>
 
             <View className="mb-4">
@@ -346,10 +295,8 @@ export default function ManageAccountScreen() {
 
             <TouchableOpacity
               onPress={handleUpdateProfile}
-              disabled={isSaving || loadFailed}
-              className={`rounded-xl py-3 items-center justify-center ${
-                loadFailed ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
-              }`}
+              disabled={isSaving}
+              className="rounded-xl py-3 items-center justify-center bg-[#6b9649] active:bg-[#587d3c]"
             >
               {isSaving ? (
                 <ActivityIndicator size="small" color="#ffffff" />

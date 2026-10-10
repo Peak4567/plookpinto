@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Image, Linking, Modal, Text, TouchableOpacity, View } from 'react-native';
-import * as Updates from 'expo-updates';
 import { compareVersions, fetchVersionPolicy, getInstalledVersion, VersionPolicy } from '../lib/version';
 
 const DISMISSED_VERSION_KEY = 'plookpinto_dismissed_update';
@@ -28,26 +27,6 @@ async function openStore(storeUrl: string | null) {
   } catch {
     // nothing more we can do
   }
-}
-
-/** Small non-blocking banner shown when an OTA update has already been downloaded
- * and is waiting for a reload. Only rendered when expo-updates is actually enabled. */
-function OtaUpdateBanner() {
-  const { isUpdatePending } = Updates.useUpdates();
-
-  if (!Updates.isEnabled || !isUpdatePending) return null;
-
-  return (
-    <TouchableOpacity
-      onPress={() => Updates.reloadAsync()}
-      accessibilityRole="button"
-      accessibilityLabel="มีอัปเดตใหม่ แตะเพื่อโหลดใหม่"
-      className="absolute left-0 right-0 bottom-0 bg-[#5b8c4d] px-4 py-3 flex-row items-center justify-center"
-      style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
-    >
-      <Text className="font-ibm-bold text-xs text-white text-center">มีอัปเดตใหม่ แตะเพื่อโหลดใหม่</Text>
-    </TouchableOpacity>
-  );
 }
 
 function ForceUpdateScreen({ policy, onOpenStore }: { policy: VersionPolicy; onOpenStore: () => void }) {
@@ -191,7 +170,6 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
           onDismiss={handleSoftDismiss}
         />
       )}
-      <OtaUpdateBanner />
     </View>
   );
 }

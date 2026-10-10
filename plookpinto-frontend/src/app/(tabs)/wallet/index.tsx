@@ -2,60 +2,63 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useAuth } from '../../../context/AuthContext';
 import { formatDateTime } from '../../../lib/format';
-import { getSession } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
+
+// ref_type labels per supabase/DESIGN-V2.md C.5 `wallet_transactions.ref_type`.
+const REF_TYPE_FALLBACK_LABEL: Record<string, string> = {
+  order: 'ชำระค่าสินค้า',
+  refund: 'คืนเงิน',
+  topup: 'เติมเงิน',
+  admin: 'ปรับปรุงโดยผู้ดูแลระบบ',
+  legacy: 'รายการเดิม',
+};
 
 interface Transaction {
   id: number;
   amount: string;
   type: 'credit' | 'debit';
   reason: string;
+  ref_type: string | null;
   created_at: string;
 }
 
 export default function WalletScreen() {
   const router = useRouter();
-  const [balance, setBalance] = useState(0);
+  const { status, profile, refreshProfile, lastError } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+
+  const isLoggedIn = status === 'signedIn';
+  const balance = profile?.wallet_balance ?? 0;
 
   useFocusEffect(
     useCallback(() => {
       let isActive = true;
       const fetchWallet = async () => {
+        // Auth still bootstrapping: keep the spinner. Do NOT fall through to the "signed out"
+        // branch (the finally below would otherwise clear isLoading and flash the login prompt).
+        if (status === 'loading') return;
         setIsLoading(true);
         setHasError(false);
         try {
-          const session = await getSession();
+          if (status !== 'signedIn' || !profile) return;
+          await refreshProfile();
+          const { data: txs, error: txError } = await supabase
+            .from('wallet_transactions')
+            .select('id, amount, type, reason, ref_type, created_at')
+            .eq('user_id', profile.id)
+            .order('created_at', { ascending: false })
+            .limit(50);
           if (!isActive) return;
-          if (!session) {
-            setIsLoggedIn(false);
-            setIsLoading(false);
-            return;
-          }
-          setIsLoggedIn(true);
-          const [{ data: user, error: userError }, { data: txs, error: txError }] = await Promise.all([
-            supabase.from('users').select('wallet_balance').eq('id', session.userId).maybeSingle(),
-            supabase
-              .from('wallet_transactions')
-              .select('id, amount, type, reason, created_at')
-              .eq('user_id', session.userId)
-              .order('created_at', { ascending: false })
-              .limit(50),
-          ]);
-          if (!isActive) return;
-          if (userError || txError || !user) {
+          if (txError) {
             setHasError(true);
             return;
           }
-          setBalance(Number(user.wallet_balance));
-          setTransactions(
-            (txs || []).map((t) => ({ ...t, created_at: formatDateTime(t.created_at) }))
-          );
+          setTransactions((txs || []).map((t) => ({ ...t, created_at: formatDateTime(t.created_at) })));
         } catch (error) {
           console.error('ดึงข้อมูลกระเป๋าเงินล้มเหลว:', error);
           if (isActive) setHasError(true);
@@ -68,11 +71,12 @@ export default function WalletScreen() {
       return () => {
         isActive = false;
       };
-    }, [reloadKey])
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [reloadKey, status, profile?.id])
   );
 
   const notReady = () =>
-    Alert.alert('ยังไม่เปิดให้บริการ', 'ระบบธนาคาร/ช่องทางเติม-ถอนเงินจริงยังไม่เปิดใช้งานในขณะนี้ครับ กรุณาติดต่อแอดมินเพื่อเติมเงินเข้ากระเป๋า');
+    Alert.alert('ยังไม่เปิดให้บริการ', 'ระบบถอนเงินจริงยังไม่เปิดใช้งานในขณะนี้ครับ กรุณาติดต่อแอดมิน');
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
@@ -89,7 +93,20 @@ export default function WalletScreen() {
         <View className="w-10" />
       </View>
 
-      {isLoading ? (
+      {status === 'loading' && lastError ? (
+        <View className="flex-1 items-center justify-center px-8">
+          <FontAwesome name="exclamation-circle" size={40} color="#cbd5e1" />
+          <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">
+            โหลดข้อมูลบัญชีไม่สำเร็จ กรุณาลองใหม่
+          </Text>
+          <TouchableOpacity
+            onPress={() => void refreshProfile()}
+            className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+          >
+            <Text className="font-ibm-bold text-white text-sm">ลองใหม่</Text>
+          </TouchableOpacity>
+        </View>
+      ) : isLoading || status === 'loading' ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color="#5b8c4d" />
         </View>
@@ -177,7 +194,7 @@ export default function WalletScreen() {
                     </View>
                     <View className="ml-3 flex-1">
                       <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={1}>
-                        {tx.reason}
+                        {tx.reason || (tx.ref_type ? REF_TYPE_FALLBACK_LABEL[tx.ref_type] : null) || 'รายการกระเป๋าเงิน'}
                       </Text>
                       <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">{tx.created_at}</Text>
                     </View>

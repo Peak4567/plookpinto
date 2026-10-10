@@ -1,30 +1,37 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { getSession } from '../../../../lib/session';
-import { supabase, uploadLocalFile, MAX_IMAGE_BYTES } from '../../../../lib/supabase';
+import { useAuth } from '../../../../context/AuthContext';
+import { toThaiMessage } from '../../../../lib/errors';
+import { prepareImage } from '../../../../lib/image';
+import { getMyShop, submitShopApplication } from '../../../../lib/api/seller';
+import { uploadPrivateFile } from '../../../../lib/supabase';
 import { parseIntStrict } from '../../../../lib/validate';
+import type { MyShop, ShopDocumentInput } from '../../../../types/api';
 
 const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'สมุนไพร', 'ไข่/นม', 'ต้นกล้า', 'ปุ๋ย', 'เครื่องมือ', 'แปรรูป', 'อื่นๆ'];
 
-type ShopStatus = 'pending' | 'approved' | 'rejected';
-
+type DocType = ShopDocumentInput['doc_type'];
 type PickedAsset = { uri: string; mimeType?: string | null };
 
 function DocumentPicker({
   label,
   hint,
   required,
-  uri,
+  localUri,
+  hasExisting,
   onPick,
+  disabled,
 }: {
   label: string;
   hint: string;
   required: boolean;
-  uri: string | null;
+  localUri: string | null;
+  hasExisting: boolean;
   onPick: () => void;
+  disabled: boolean;
 }) {
   return (
     <View className="mb-4">
@@ -33,10 +40,16 @@ function DocumentPicker({
       </Text>
       <TouchableOpacity
         onPress={onPick}
+        disabled={disabled}
         className="bg-[#f5f6f4] rounded-xl border border-dashed border-slate-300 overflow-hidden"
       >
-        {uri ? (
-          <Image source={{ uri }} style={{ width: '100%', height: 160 }} resizeMode="cover" />
+        {localUri ? (
+          <Image source={{ uri: localUri }} style={{ width: '100%', height: 160 }} resizeMode="cover" />
+        ) : hasExisting ? (
+          <View className="items-center justify-center py-6">
+            <FontAwesome name="check-circle" size={26} color="#5b8c4d" />
+            <Text className="text-xs font-ibm-bold text-[#5b8c4d] mt-2">อัปโหลดไว้แล้ว (แตะเพื่อเปลี่ยนไฟล์)</Text>
+          </View>
         ) : (
           <View className="items-center justify-center py-6">
             <FontAwesome name="id-card-o" size={26} color="#b1c2a3" />
@@ -51,7 +64,7 @@ function DocumentPicker({
 
 export default function ApplyShopScreen() {
   const router = useRouter();
-  const [userId, setUserId] = useState<string | null>(null);
+  const { status } = useAuth();
 
   const [shopName, setShopName] = useState('');
   const [category, setCategory] = useState('');
@@ -64,11 +77,13 @@ export default function ApplyShopScreen() {
   const [farmerRegAsset, setFarmerRegAsset] = useState<PickedAsset | null>(null);
   const [selfieAsset, setSelfieAsset] = useState<PickedAsset | null>(null);
 
-  const [existingIdCardUrl, setExistingIdCardUrl] = useState<string | null>(null);
-  const [existingSelfieUrl, setExistingSelfieUrl] = useState<string | null>(null);
-  const [existingFarmerRegUrl, setExistingFarmerRegUrl] = useState<string | null>(null);
+  const [existingDocs, setExistingDocs] = useState<Record<DocType, string | null>>({
+    id_card: null,
+    selfie: null,
+    farmer_registration: null,
+  });
 
-  const [status, setStatus] = useState<ShopStatus | null>(null);
+  const [shopStatus, setShopStatus] = useState<MyShop['status'] | null>(null);
   const [rejectReason, setRejectReason] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoadError, setHasLoadError] = useState(false);
@@ -78,45 +93,31 @@ export default function ApplyShopScreen() {
     setIsLoading(true);
     setHasLoadError(false);
     try {
-      const session = await getSession();
-      if (!session) {
-        router.replace('/login');
+      const info = await getMyShop();
+      if (!info) {
+        setShopStatus(null);
         return;
       }
-      setUserId(session.userId);
-
-      const { data: shop, error } = await supabase
-        .from('shops')
-        .select(
-          'shop_name, category, description, address, age, member_count, status, reason, id_card_url, selfie_url, farmer_registration_url'
-        )
-        .eq('user_id', Number(session.userId))
-        .maybeSingle();
-
-      if (error) {
-        setHasLoadError(true);
+      if (info.shop.status === 'approved') {
+        router.replace('/account/open-shop/manage');
         return;
       }
+      setShopName(info.shop.shop_name || '');
+      setCategory(info.shop.category || '');
+      setDescription(info.shop.description || '');
+      setAddress(info.shop.address || '');
+      setAge(info.shop.age ? String(info.shop.age) : '');
+      setMemberCount(info.shop.member_count ? String(info.shop.member_count) : '');
+      setShopStatus(info.shop.status);
+      setRejectReason(info.shop.reason || undefined);
 
-      if (shop) {
-        if (shop.status === 'approved') {
-          router.replace('/account/open-shop/manage');
-          return;
+      const docsByType: Record<DocType, string | null> = { id_card: null, selfie: null, farmer_registration: null };
+      for (const doc of info.documents) {
+        if (doc.doc_type === 'id_card' || doc.doc_type === 'selfie' || doc.doc_type === 'farmer_registration') {
+          docsByType[doc.doc_type] = doc.storage_path;
         }
-        setShopName(shop.shop_name || '');
-        setCategory(shop.category || '');
-        setDescription(shop.description || '');
-        setAddress(shop.address || '');
-        setAge(shop.age ? String(shop.age) : '');
-        setMemberCount(shop.member_count ? String(shop.member_count) : '');
-        setStatus(shop.status);
-        setRejectReason(shop.reason || undefined);
-        setExistingIdCardUrl(shop.id_card_url || null);
-        setExistingSelfieUrl(shop.selfie_url || null);
-        setExistingFarmerRegUrl(shop.farmer_registration_url || null);
-      } else {
-        setStatus(null);
       }
+      setExistingDocs(docsByType);
     } catch (error) {
       console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
       setHasLoadError(true);
@@ -127,14 +128,25 @@ export default function ApplyShopScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      fetchShop();
-    }, [fetchShop])
+      if (status === 'signedIn') fetchShop();
+    }, [fetchShop, status])
   );
+
+  if (status === 'loading') {
+    return (
+      <View className="flex-1 bg-[#f8f9fa] items-center justify-center">
+        <ActivityIndicator size="small" color="#5b8c4d" />
+      </View>
+    );
+  }
+  if (status === 'signedOut') {
+    return <Redirect href="/login" />;
+  }
 
   const pickDocument = async (setter: (asset: PickedAsset) => void) => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      quality: 0.6,
+      quality: 0.8,
     });
     if (!result.canceled) {
       const asset = result.assets[0];
@@ -143,93 +155,84 @@ export default function ApplyShopScreen() {
   };
 
   const handleSubmit = async () => {
-    if (status === 'pending') {
-      return;
-    }
-    if (!userId) {
-      Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
-      return;
-    }
+    if (shopStatus === 'pending') return;
     if (!shopName.trim()) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อร้านค้า');
       return;
     }
-    if (!idCardAsset && !existingIdCardUrl) {
+    if (!idCardAsset && !existingDocs.id_card) {
       Alert.alert('แจ้งเตือน', 'กรุณาแนบสำเนาบัตรประชาชน (จำเป็นสำหรับการยืนยันตัวตน)');
       return;
     }
-    if (!selfieAsset && !existingSelfieUrl) {
+    if (!selfieAsset && !existingDocs.selfie) {
       Alert.alert('แจ้งเตือน', 'กรุณาแนบภาพถ่ายหน้าตัวเอง (จำเป็นสำหรับการยืนยันตัวตน)');
       return;
     }
-    if (!address.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกที่อยู่ร้านค้า');
-      return;
+    let ageValue: number | null = null;
+    if (age.trim()) {
+      ageValue = parseIntStrict(age, { min: 18, max: 120 });
+      if (ageValue === null) {
+        Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุให้ถูกต้อง (18-120 ปี)');
+        return;
+      }
     }
-    const ageValue = parseIntStrict(age, { min: 18, max: 120 });
-    if (ageValue === null) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุให้ถูกต้อง (18-120 ปี)');
-      return;
-    }
-    let memberCountValue = 1;
+    let memberCountValue: number | null = null;
     if (memberCount.trim()) {
-      const parsed = parseIntStrict(memberCount, { min: 1, max: 10000 });
-      if (parsed === null) {
+      memberCountValue = parseIntStrict(memberCount, { min: 1, max: 10000 });
+      if (memberCountValue === null) {
         Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนสมาชิกให้ถูกต้อง (1-10000)');
         return;
       }
-      memberCountValue = parsed;
     }
 
     setIsSubmitting(true);
     try {
-      const [idCardUrl, selfieUrl, farmerRegUrl] = await Promise.all([
-        idCardAsset
-          ? uploadLocalFile(idCardAsset.uri, 'shops', idCardAsset.mimeType, { maxBytes: MAX_IMAGE_BYTES })
-          : Promise.resolve(existingIdCardUrl),
-        selfieAsset
-          ? uploadLocalFile(selfieAsset.uri, 'shops', selfieAsset.mimeType, { maxBytes: MAX_IMAGE_BYTES })
-          : Promise.resolve(existingSelfieUrl),
-        farmerRegAsset
-          ? uploadLocalFile(farmerRegAsset.uri, 'shops', farmerRegAsset.mimeType, { maxBytes: MAX_IMAGE_BYTES })
-          : Promise.resolve(existingFarmerRegUrl),
+      const uploadDoc = async (
+        asset: PickedAsset | null,
+        existingPath: string | null
+      ): Promise<string | null> => {
+        if (!asset) return existingPath;
+        const prepared = await prepareImage(asset.uri, 'document');
+        const { path } = await uploadPrivateFile(prepared.uri, 'shop-docs', prepared.mimeType);
+        return path;
+      };
+
+      const [idCardPath, selfiePath, farmerRegPath] = await Promise.all([
+        uploadDoc(idCardAsset, existingDocs.id_card),
+        uploadDoc(selfieAsset, existingDocs.selfie),
+        uploadDoc(farmerRegAsset, existingDocs.farmer_registration),
       ]);
 
-      const { error } = await supabase.from('shops').upsert(
-        {
-          user_id: Number(userId),
+      const documents: ShopDocumentInput[] = [];
+      if (idCardPath) documents.push({ doc_type: 'id_card', storage_path: idCardPath });
+      if (selfiePath) documents.push({ doc_type: 'selfie', storage_path: selfiePath });
+      if (farmerRegPath) documents.push({ doc_type: 'farmer_registration', storage_path: farmerRegPath });
+
+      await submitShopApplication({
+        p_shop: {
           shop_name: shopName.trim(),
-          category: category || null,
-          description: description.trim() || null,
-          address: address.trim(),
-          age: ageValue,
-          member_count: memberCountValue,
-          id_card_url: idCardUrl,
-          selfie_url: selfieUrl,
-          farmer_registration_url: farmerRegUrl,
-          status: 'pending',
-          reason: null,
+          category: category || undefined,
+          description: description.trim() || undefined,
+          address: address.trim() || undefined,
+          age: ageValue ?? undefined,
+          member_count: memberCountValue ?? undefined,
         },
-        { onConflict: 'user_id' }
-      );
+        p_documents: documents,
+      });
 
-      if (error) {
-        throw new Error('ส่งใบสมัครไม่สำเร็จ');
-      }
-
-      setStatus('pending');
+      setShopStatus('pending');
       setRejectReason(undefined);
       Alert.alert('ส่งใบสมัครสำเร็จ', 'ทีมงานจะตรวจสอบเอกสารและแจ้งผลกลับไปครับ', [
         { text: 'ตกลง', onPress: () => (router.canGoBack() ? router.back() : router.replace('/account')) },
       ]);
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถส่งใบสมัครได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const showForm = status === null || status === 'rejected';
+  const showForm = shopStatus === null || shopStatus === 'rejected';
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
@@ -260,7 +263,7 @@ export default function ApplyShopScreen() {
       ) : (
         <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
 
-          {status === 'pending' && (
+          {shopStatus === 'pending' && (
             <View className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4 flex-row items-center">
               <FontAwesome name="clock-o" size={18} color="#d97706" />
               <Text className="text-xs font-ibm-bold text-amber-700 ml-2.5 flex-1">
@@ -268,7 +271,7 @@ export default function ApplyShopScreen() {
               </Text>
             </View>
           )}
-          {status === 'rejected' && (
+          {shopStatus === 'rejected' && (
             <View className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4">
               <View className="flex-row items-center">
                 <FontAwesome name="times-circle" size={18} color="#dc2626" />
@@ -337,7 +340,7 @@ export default function ApplyShopScreen() {
             </View>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ที่อยู่ร้านค้า <Text className="text-red-500">*</Text></Text>
+              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ที่อยู่ร้านค้า</Text>
               <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
                 <TextInput
                   className="text-slate-800 font-ibm-bold text-sm p-0"
@@ -355,7 +358,7 @@ export default function ApplyShopScreen() {
 
             <View className="flex-row">
               <View className="flex-1 mr-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อายุ <Text className="text-red-500">*</Text></Text>
+                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อายุ</Text>
                 <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
                   <TextInput
                     className="text-slate-800 font-ibm-bold text-sm h-11"
@@ -390,46 +393,52 @@ export default function ApplyShopScreen() {
               เอกสารยืนยันตัวตน
             </Text>
             <Text className="text-[11px] font-ibm-bold text-slate-400 mt-2 mb-3">
-              จำเป็นสำหรับการเปิดร้านค้าออนไลน์ เพื่อยืนยันตัวตนผู้ขายและป้องกันการฉ้อโกง
+              จำเป็นสำหรับการเปิดร้านค้าออนไลน์ เพื่อยืนยันตัวตนผู้ขายและป้องกันการฉ้อโกง ไฟล์เอกสารจะถูกเก็บเป็นความลับ
             </Text>
 
             <DocumentPicker
               label="ภาพถ่ายหน้าตัวเอง"
               hint="ถ่ายรูปหน้าตรงให้เห็นใบหน้าชัดเจนเพื่อยืนยันตัวตน"
               required
-              uri={selfieAsset?.uri || existingSelfieUrl}
-              onPick={() => showForm && pickDocument(setSelfieAsset)}
+              localUri={selfieAsset?.uri ?? null}
+              hasExisting={!!existingDocs.selfie}
+              onPick={() => pickDocument(setSelfieAsset)}
+              disabled={!showForm}
             />
             <DocumentPicker
               label="สำเนาบัตรประชาชน"
               hint="ถ่ายรูปหรือแนบไฟล์บัตรประชาชนให้เห็นข้อมูลชัดเจน"
               required
-              uri={idCardAsset?.uri || existingIdCardUrl}
-              onPick={() => showForm && pickDocument(setIdCardAsset)}
+              localUri={idCardAsset?.uri ?? null}
+              hasExisting={!!existingDocs.id_card}
+              onPick={() => pickDocument(setIdCardAsset)}
+              disabled={!showForm}
             />
             <DocumentPicker
               label="ทะเบียนเกษตรกร / เอกสารรับรองแหล่งผลิต"
               hint="แนบได้ถ้ามี ช่วยให้ร้านค้าของคุณน่าเชื่อถือมากขึ้น"
               required={false}
-              uri={farmerRegAsset?.uri || existingFarmerRegUrl}
-              onPick={() => showForm && pickDocument(setFarmerRegAsset)}
+              localUri={farmerRegAsset?.uri ?? null}
+              hasExisting={!!existingDocs.farmer_registration}
+              onPick={() => pickDocument(setFarmerRegAsset)}
+              disabled={!showForm}
             />
           </View>
 
           <TouchableOpacity
             onPress={handleSubmit}
-            disabled={isSubmitting || status === 'pending'}
+            disabled={isSubmitting || shopStatus === 'pending'}
             className={`rounded-xl py-3.5 items-center justify-center ${
-              status === 'pending' ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+              shopStatus === 'pending' ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
             }`}
           >
             {isSubmitting ? (
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
               <Text className="text-base font-ibm-bold text-white">
-                {status === 'pending'
+                {shopStatus === 'pending'
                   ? 'รอการตรวจสอบ'
-                  : status === 'rejected'
+                  : shopStatus === 'rejected'
                   ? 'ส่งใบสมัครใหม่'
                   : 'ส่งใบสมัครเปิดร้านค้า'}
               </Text>

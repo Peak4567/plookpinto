@@ -2,8 +2,8 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React from 'react';
 import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useAuth } from '../../../context/AuthContext';
 import { useCart } from '../../../context/CartContext';
-import { clearSession } from '../../../lib/session';
 
 type SettingsItem = { id: string; title: string; icon: any; href?: string };
 
@@ -65,6 +65,7 @@ function SettingsGroup({ items, notReady }: { items: SettingsItem[]; notReady: (
 export default function SettingsScreen() {
   const router = useRouter();
   const { clearCart } = useCart();
+  const { signOut } = useAuth();
 
   const notReady = (title: string) => Alert.alert(title, 'ฟีเจอร์นี้กำลังอยู่ระหว่างการพัฒนาครับ');
 
@@ -75,7 +76,7 @@ export default function SettingsScreen() {
         text: 'เปลี่ยนบัญชี',
         onPress: async () => {
           clearCart();
-          await clearSession();
+          await signOut();
           router.replace('/login');
         },
       },
@@ -90,11 +91,30 @@ export default function SettingsScreen() {
         style: 'destructive',
         onPress: async () => {
           clearCart();
-          await clearSession();
+          await signOut();
           router.replace('/home');
         },
       },
     ]);
+  };
+
+  const handleLogoutEverywhere = () => {
+    Alert.alert(
+      'ออกจากระบบทุกอุปกรณ์',
+      'คุณต้องการออกจากระบบในทุกอุปกรณ์ที่เข้าสู่ระบบไว้หรือไม่? (รวมถึงอุปกรณ์เครื่องนี้ด้วย)',
+      [
+        { text: 'ยกเลิก', style: 'cancel' },
+        {
+          text: 'ออกจากระบบทุกอุปกรณ์',
+          style: 'destructive',
+          onPress: async () => {
+            clearCart();
+            await signOut({ everywhere: true });
+            router.replace('/home');
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -124,9 +144,15 @@ export default function SettingsScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleLogout}
-            className="flex-row items-center justify-center p-3.5 active:bg-red-50"
+            className="flex-row items-center justify-center p-3.5 border-b border-slate-100 active:bg-red-50"
           >
             <Text className="text-xs font-ibm-bold text-red-500">ออกจากระบบ</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleLogoutEverywhere}
+            className="flex-row items-center justify-center p-3.5 active:bg-red-50"
+          >
+            <Text className="text-xs font-ibm-bold text-red-500">ออกจากระบบทุกอุปกรณ์</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

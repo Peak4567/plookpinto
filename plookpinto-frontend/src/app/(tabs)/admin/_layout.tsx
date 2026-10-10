@@ -1,29 +1,23 @@
 import { Redirect, Stack } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
-import { fetchCurrentUserLevel } from '../../../lib/session';
+import React from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { useAuth } from '../../../context/AuthContext';
 
+/** F.2: gate on `useAuth().profile.level === 'admin'` instead of the legacy `session.ts`
+ * `fetchCurrentUserLevel()` check — `AuthContext` already re-validates on foreground (B.4), so a
+ * suspended/demoted admin is kicked out without needing its own polling here. */
 export default function AdminLayout() {
-  const [checking, setChecking] = useState(true);
-  const [hasError, setHasError] = useState(false);
-  const [hasSession, setHasSession] = useState(false);
-  const [level, setLevel] = useState<string | null>(null);
+  const { status, profile } = useAuth();
 
-  const check = useCallback(async () => {
-    setChecking(true);
-    setHasError(false);
-    const result = await fetchCurrentUserLevel();
-    setHasSession(!!result.session);
-    setLevel(result.level);
-    setHasError(result.error);
-    setChecking(false);
-  }, []);
+  if (status === 'signedOut') {
+    return <Redirect href="/login" />;
+  }
 
-  useEffect(() => {
-    check();
-  }, [check]);
-
-  if (checking) {
+  // status === 'loading', or status === 'signedIn' but `profile` hasn't landed yet (e.g. right
+  // after `setSessionFromFlow`/`refreshProfile` kicks off): keep showing the spinner instead of
+  // bouncing to /login — redirecting here on a momentarily-null profile would log an admin out
+  // of their own session on every foreground refresh race.
+  if (status === 'loading' || !profile) {
     return (
       <View className="flex-1 items-center justify-center bg-white">
         <ActivityIndicator color="#5b8c4d" size="large" />
@@ -31,27 +25,7 @@ export default function AdminLayout() {
     );
   }
 
-  if (hasError) {
-    return (
-      <View className="flex-1 items-center justify-center bg-white px-6">
-        <Text className="font-ibm-bold text-slate-700 text-base text-center mb-4">
-          ไม่สามารถตรวจสอบสิทธิ์ได้
-        </Text>
-        <TouchableOpacity
-          onPress={check}
-          className="bg-[#5b8c4d] rounded-xl px-6 py-2.5 active:bg-[#4a733e]"
-        >
-          <Text className="font-ibm-bold text-white">ลองอีกครั้ง</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  if (!hasSession) {
-    return <Redirect href="/login" />;
-  }
-
-  if (level !== 'admin') {
+  if (profile.level !== 'admin') {
     return <Redirect href="/account" />;
   }
 

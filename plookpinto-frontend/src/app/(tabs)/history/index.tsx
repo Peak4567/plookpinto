@@ -1,39 +1,48 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { formatDateTime } from '../../../lib/format';
 import { getSession } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
+import type { OrderStatus } from '../../../types/api';
 
 const TABS = [
   { id: 'all', title: 'ทั้งหมด' },
-  { id: 'toShip', title: 'ที่ต้องจัดส่ง' },
-  { id: 'toReceive', title: 'ที่ต้องได้รับ' },
+  { id: 'awaiting_payment', title: 'รอชำระเงิน' },
+  { id: 'paid', title: 'รอจัดส่ง' },
+  { id: 'shipped', title: 'กำลังจัดส่ง' },
   { id: 'completed', title: 'สำเร็จ' },
   { id: 'cancelled', title: 'ยกเลิก' },
+  { id: 'refunded', title: 'คืนเงินแล้ว' },
 ];
 
-// status param ค่าเก่าจากหน้าบัญชี (pending/toRate/other) แมปไปยังแท็บจริงที่ยังมีอยู่
+// status param ค่าเก่าจากหน้าบัญชี (pending/toShip/toReceive/toRate/other) แมปไปยังแท็บจริงที่ยังมีอยู่ (E.4 OrderStatus)
 const LEGACY_STATUS_PARAM: Record<string, string> = {
-  pending: 'all',
+  pending: 'awaiting_payment',
+  toShip: 'paid',
+  toReceive: 'shipped',
   toRate: 'completed',
   other: 'cancelled',
 };
 
-// สถานะจริงจากระบบ (paid/shipped/completed/cancelled) แมปเข้ากับแท็บฝั่งผู้ซื้อ
-const STATUS_TO_TAB: Record<string, string> = {
-  paid: 'toShip',
-  shipped: 'toReceive',
-  completed: 'completed',
-  cancelled: 'cancelled',
-};
-const STATUS_LABEL: Record<string, string> = {
+const STATUS_LABEL: Record<OrderStatus, string> = {
+  awaiting_payment: 'รอชำระเงิน',
   paid: 'รอจัดส่ง',
   shipped: 'กำลังจัดส่ง',
-  completed: 'สำเร็จแล้ว',
-  cancelled: 'ยกเลิกแล้ว',
+  completed: 'สำเร็จ',
+  cancelled: 'ยกเลิก',
+  refunded: 'คืนเงินแล้ว',
+};
+
+const STATUS_COLOR: Record<OrderStatus, string> = {
+  awaiting_payment: 'text-amber-600',
+  paid: 'text-sky-600',
+  shipped: 'text-sky-600',
+  completed: 'text-[#5b8c4d]',
+  cancelled: 'text-red-500',
+  refunded: 'text-slate-500',
 };
 
 function normalizeTab(status?: string): string {
@@ -56,7 +65,9 @@ interface Order {
   order_no: string;
   total_amount: string;
   discount_amount: string;
-  status: string;
+  refunded_amount: string;
+  status: OrderStatus;
+  payment_method: 'wallet' | 'promptpay';
   created_at: string;
   items: OrderItem[];
 }
@@ -70,6 +81,7 @@ export default function OrderHistoryScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const userIdRef = useRef<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -87,7 +99,10 @@ export default function OrderHistoryScreen() {
           const currentUserId = session?.userId ?? null;
           if (!isActive) return;
 
-          if (currentUserId !== userId) {
+          // Compare against the ref, not the `userId` state: the focus effect's closure is only
+          // re-created on reloadKey change, so `userId` here would be stale (B.4 account switch).
+          if (currentUserId !== userIdRef.current) {
+            userIdRef.current = currentUserId;
             setOrders([]);
             setUserId(currentUserId);
           }
@@ -99,7 +114,9 @@ export default function OrderHistoryScreen() {
 
           const { data, error } = await supabase
             .from('orders')
-            .select('id, order_no, subtotal, discount_amount, promo_code, total_amount, status, created_at, order_items(*)')
+            .select(
+              'id, order_no, subtotal, discount_amount, refunded_amount, promo_code, total_amount, status, payment_method, created_at, order_items(*)'
+            )
             .eq('user_id', currentUserId)
             .order('created_at', { ascending: false });
 
@@ -126,7 +143,7 @@ export default function OrderHistoryScreen() {
     }, [reloadKey])
   );
 
-  const filtered = orders.filter((order) => activeTab === 'all' || STATUS_TO_TAB[order.status] === activeTab);
+  const filtered = orders.filter((order) => activeTab === 'all' || order.status === activeTab);
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
@@ -200,7 +217,11 @@ export default function OrderHistoryScreen() {
               <TouchableOpacity
                 key={order.id}
                 activeOpacity={0.8}
-                onPress={() => router.push(`/order/track/${order.id}` as any)}
+                onPress={() =>
+                  router.push(
+                    (order.status === 'awaiting_payment' ? `/order/pay/${order.id}` : `/order/track/${order.id}`) as any
+                  )
+                }
                 className="mx-4 mb-4 bg-white rounded-xl border border-slate-200 p-4"
               >
                 <View className="flex-row justify-between items-center border-b border-slate-100 pb-2 mb-3">
@@ -208,7 +229,7 @@ export default function OrderHistoryScreen() {
                     <FontAwesome name="shopping-basket" size={14} color="#5b8c4d" />
                     <Text className="text-xs font-ibm-bold text-slate-800 ml-2">{order.order_no}</Text>
                   </View>
-                  <Text className={`text-[11px] font-ibm-bold ${order.status === 'completed' ? 'text-[#5b8c4d]' : order.status === 'cancelled' ? 'text-red-500' : 'text-orange-500'}`}>
+                  <Text className={`text-[11px] font-ibm-bold ${STATUS_COLOR[order.status] || 'text-orange-500'}`}>
                     {STATUS_LABEL[order.status] || order.status}
                   </Text>
                 </View>
@@ -240,12 +261,17 @@ export default function OrderHistoryScreen() {
                   </View>
                 </View>
 
-                {(order.status === 'shipped' || order.status === 'completed') && (
+                {order.status === 'awaiting_payment' ? (
+                  <View className="flex-row items-center justify-center bg-amber-50 rounded-xl py-2 mt-3">
+                    <FontAwesome name="qrcode" size={12} color="#d97706" />
+                    <Text className="text-[11px] font-ibm-bold text-amber-600 ml-1.5">ไปชำระเงิน</Text>
+                  </View>
+                ) : order.status === 'shipped' || order.status === 'completed' ? (
                   <View className="flex-row items-center justify-center bg-[#f1f5f2] rounded-xl py-2 mt-3">
                     <FontAwesome name="map-marker" size={12} color="#5b8c4d" />
                     <Text className="text-[11px] font-ibm-bold text-[#5b8c4d] ml-1.5">ดูเส้นทางจัดส่ง</Text>
                   </View>
-                )}
+                ) : null}
               </TouchableOpacity>
             ))
           )}

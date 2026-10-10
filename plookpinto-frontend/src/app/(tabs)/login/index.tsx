@@ -1,49 +1,71 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { saveSession } from '../../../lib/session';
-import { supabase } from '../../../lib/supabase';
+import { authLoginStart } from '../../../lib/api/auth';
+import { ApiError } from '../../../lib/api/core';
+import { toThaiMessage } from '../../../lib/errors';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const [account, setAccount] = useState(''); 
+  const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-  const [loading, setLoading] = useState(false); 
+  const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
 
   const handleLogin = async () => {
-    if (!account.trim() || !password.trim()) {
+    if (submittingRef.current) return;
+    const identifier = account.trim();
+    if (!identifier || !password.trim()) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อบัญชีและรหัสผ่านให้ครบถ้วนครับ');
       return;
     }
-    
+
+    submittingRef.current = true;
+    setLoading(true);
     try {
-      setLoading(true);
+      // B.4 Login: password verified server-side, then an email OTP step elevates the session
+      // (login_complete via `login/verify-otp`). `auth-flow` never returns a session by itself.
+      const result = await authLoginStart({ identifier, password });
 
-      const { data: user, error } = await supabase.rpc('login_user', {
-        p_username: account.trim(),
-        p_password: password,
-      });
-
-      if (error) {
-        throw new Error(error.message);
-      }
-
-      if (!user?.id) {
-        Alert.alert('ล้มเหลว', 'ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง');
+      if (result.step === 'add_email') {
+        router.push({ pathname: '/login/add-email', params: { challenge_id: result.challenge_id } });
         return;
       }
 
-      await saveSession({ id: user.id, username: user.username, level: user.level ?? null });
-
       setPassword('');
-      router.replace('/account');
-      Alert.alert('สำเร็จ', 'เข้าสู่ระบบเรียบร้อยแล้วครับ!');
-
-    } catch (error: any) {
-      Alert.alert('ล้มเหลว', error.message || 'ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง');
+      router.push({
+        pathname: '/login/verify-otp',
+        params: {
+          mode: 'login',
+          challenge_id: result.challenge_id,
+          email: result.email,
+          masked_email: result.masked_email,
+        },
+      });
+    } catch (error) {
+      // MUST-FIX #2: `EMAIL_NOT_CONFIRMED` means the user never finished the signup OTP step —
+      // auth-flow/index.ts attaches `{email, masked_email}` in `error.extra` so we can send them
+      // straight to the signup verification screen (which can also resend) instead of a dead end.
+      if (error instanceof ApiError && error.code === 'EMAIL_NOT_CONFIRMED' && error.extra?.email) {
+        router.push({
+          pathname: '/login/verify-otp',
+          params: {
+            mode: 'signup',
+            email: String(error.extra.email),
+            masked_email: String(error.extra.masked_email ?? error.extra.email),
+            // `login_start` doesn't send a fresh OTP for this case (it only reports the pending
+            // confirmation) — let the user resend immediately instead of waiting out the normal
+            // 60s cooldown meant for "we just sent you a code".
+            otp_sent: 'false',
+          },
+        });
+        return;
+      }
+      Alert.alert('ล้มเหลว', toThaiMessage(error));
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
@@ -71,8 +93,8 @@ export default function LoginScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView 
-        className="flex-1" 
+      <ScrollView
+        className="flex-1"
         contentContainerStyle={{ paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
       >
@@ -93,14 +115,15 @@ export default function LoginScreen() {
             <View className="flex-1 px-3 py-1">
               <TextInput
                 className="text-slate-800 font-ibm-bold text-sm h-6 p-0"
-                placeholder="กรอกชื่อบัญชี"
+                placeholder="กรอกชื่อบัญชีหรืออีเมล"
                 placeholderTextColor="#a0aec0"
                 value={account}
                 onChangeText={setAccount}
                 autoCapitalize="none"
+                autoCorrect={false}
                 editable={!loading}
               />
-              <Text className="text-[10px] text-slate-400 font-ibm">ชื่อผู้ใช้งานในระบบ</Text>
+              <Text className="text-[10px] text-slate-400 font-ibm">ชื่อผู้ใช้งานหรืออีเมลในระบบ</Text>
             </View>
           </View>
 
@@ -121,7 +144,7 @@ export default function LoginScreen() {
               />
               <Text className="text-[10px] text-slate-400 font-ibm">รหัสผ่านของบัญชีคุณ</Text>
             </View>
-            <TouchableOpacity 
+            <TouchableOpacity
               className="w-12 h-12 items-center justify-center"
               onPress={() => setIsPasswordVisible(!isPasswordVisible)}
             >
@@ -129,7 +152,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             className="bg-[#6b9649] rounded-xl py-3 items-center justify-center active:bg-[#587d3c]"
             onPress={handleLogin}
             disabled={loading}
@@ -172,7 +195,7 @@ export default function LoginScreen() {
               <Text className="text-xs font-ibm-bold text-[#5b8c4d]">ลืมรหัสผ่าน?</Text>
             </TouchableOpacity>
           </Link>
-          
+
           <View className="flex-row items-center">
             <Text className="text-xs font-ibm-bold text-slate-500">ยังไม่มีบัญชี? </Text>
             <Link href="/register" asChild>
