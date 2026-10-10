@@ -463,6 +463,49 @@ select latest_version, min_supported_version from public.system_settings where i
 
 ---
 
+## 3.9 หลังติดตั้งฝั่ง server เสร็จ ต้องทำอะไรต่อ (Post-deploy checklist)
+
+ทำตามลำดับ ถ้าข้อไหนไม่ผ่าน ให้หยุดแก้ก่อนไปข้อถัดไป (อ้างอิงข้อ 13 ประกอบ)
+
+- [ ] **1. Smoke test บน staging/production ทันทีหลัง deploy**
+  - [ ] เรียกทั้ง 9 Edge Functions โดยไม่ใส่ auth แล้วได้ envelope error ไม่ใช่ 404 ตามเช็กในขั้น 3 (เช่น `auth-flow` ได้ 401 `INVALID_CREDENTIALS`, `shipment-poll` และ `ai-chat` ถูกปฏิเสธ)
+  - [ ] รันเช็กหลัง expand ในขั้น 2 (ข้อ "ตรวจสอบหลัง expand ครบ 2.1–2.10") ทุกข้อให้ผลตรงที่คาดไว้
+- [ ] **2. บัญชีแอดมินแรกใช้งานได้**
+  - [ ] สมัคร/ล็อกอินด้วยรหัสผ่าน + OTP อีเมล 6 หลัก ได้สำเร็จ
+  - [ ] ตรวจระดับบัญชีด้วยอีเมลของแอดมิน:
+    ```sql
+    select id, username, level, status, auth_user_id is not null as linked
+    from public.users where lower(email) = lower('<อีเมลแอดมิน>');
+    ```
+    คาดหวัง `level = 'admin'`, `status = 'active'`, `linked = true` (ถ้ายังไม่ใช่ admin ให้ตั้งด้วย SQL Editor ทีละคำสั่ง ตามกฎเหล็กข้อ 2)
+- [ ] **3. ตั้งค่าครั้งแรกในหน้าแอดมิน** (รายละเอียดหน้าจอในข้อ 4)
+  - [ ] `admin/payment-settings` (ป้าย "ตั้งค่าการชำระเงิน"): ตั้งผู้รับพร้อมเพย์, เลือก slip provider, ใส่ API key, เปิด PromptPay แล้วกด "ทดสอบ"
+  - [ ] `admin/shipping`: ใส่ API key ไปรษณีย์ไทย, เปิดเจ้าที่ต้องการ แล้วกด "ทดสอบ" ด้วยเลขพัสดุจริง
+  - [ ] `admin/settings`: ตั้งค่ารูปภาพ (image limit) แล้วตรวจ bucket ตามข้อ 4
+  - [ ] `admin/ai`: ตั้งโมเดลเป็น `claude-haiku-5-5` และวงเงินรายวัน/รายนาที
+  - [ ] เปิด `ai_chat_enabled` ใน `admin/settings` **หลังตั้ง `ANTHROPIC_API_KEY` แล้วเท่านั้น** (ขั้น 3.2) และทดสอบแชตจริง 1 ข้อความ
+- [ ] **4. End-to-end test ด้วยบัญชีจริง** (ใช้ build ที่ชี้ backend เป้าหมาย)
+  - [ ] สมัคร → รับ OTP อีเมล → ล็อกอินได้
+  - [ ] สมัครผู้ขาย → แอดมินอนุมัติ → เปิดเอกสารยืนยันตัวตนผ่าน signed URL ได้
+  - [ ] ผู้ขายเพิ่มสินค้า และรูปที่เกิน image limit ถูกปฏิเสธ
+  - [ ] ผู้ซื้อสั่งด้วย wallet และด้วย PromptPay: สแกน QR ด้วยแอปธนาคารจริง → อัปโหลดสลิป → สถานะ `paid`
+  - [ ] ผู้ขายกรอกเลขพัสดุ → ผู้ซื้อเห็นการติดตาม
+  - [ ] ผู้ซื้อขอคืนเงิน → แอดมินอนุมัติ → เงินเข้า wallet และสต็อกกลับคืน
+  - [ ] แชต AI ตอบจากสินค้าจริงในระบบ
+  - [ ] ลืมรหัสผ่านด้วย OTP อีเมล ตั้งรหัสใหม่ได้
+- [ ] **5. Code: เปิด PR จาก `feature/secure-platform-v2` เข้า `main`** และ merge **เฉพาะหลังข้อ 1–4 ผ่านทั้งหมด** (ก่อนหน้านั้นแอปจะล็อกอินกับ backend เก่าไม่ได้)
+  - ลิงก์เปิด PR: https://github.com/Peak4567/plookpinto/pull/new/feature/secure-platform-v2
+- [ ] **6. Build และปล่อยแอป Android** ตาม `RELEASE-ANDROID.md` (ขั้น 6 ในข้อ 3) แล้วตั้ง `latest_version` ตามข้อ 10 (ยังไม่ตั้ง `min_supported_version`)
+- [ ] **7. Cutover และ contract**
+  - [ ] ขั้น 7 (`min_supported_version` + `cutover_rls`) ทำเมื่อแอป V2 ขึ้น Play Store แล้วและผู้ใช้ส่วนใหญ่อัปเดตแล้วเท่านั้น
+  - [ ] ขั้น 8 (contract, manual) ทำอย่างน้อย 1 รีลีสหลังขั้น 7
+- [ ] **8. งานดูแลต่อเนื่อง**
+  - [ ] ตรวจ cron (ข้อ 5), `audit_log` และ Edge logs (ข้อ 6), backup (ข้อ 7) ตามรอบ
+  - [ ] หมุน secret ที่เคยถูกแชร์หรือ commit (ข้อ 9)
+  - [ ] หมุนรหัสผ่านแอดมินและรหัสฐานข้อมูล แล้วลบ `plookpinto_db_backup_*.sql` ออกจาก git history เพราะมี password hash (ข้อ 13.7)
+
+---
+
 ## 4. การดูแลประจำวัน (หน้าจอแอดมิน)
 
 | หน้าจอ (แอป) | ทำอะไร | Backend ที่เรียก |
@@ -819,6 +862,7 @@ where action = 'auth.login_failed' and at > now() - interval '1 day' order by at
 - [ ] dry run ผ่าน และตรวจรายการ `skipped` แล้ว
 
 **ก่อนขั้น 6 (ปล่อยแอป)**
+- [ ] หลัง deploy server ทำ post-deploy checklist ใน 3.9 ครบทุกข้อ (ก่อน merge PR)
 - [ ] ทดสอบ flow บน Internal testing: สมัคร, OTP, ล็อกอินด้วย username และอีเมล, ลืมรหัส, ผู้ใช้เก่าที่ต้องเพิ่มอีเมล
 - [ ] ทดสอบซื้อด้วย wallet, ซื้อด้วย PromptPay (QR สแกนด้วยแอปธนาคารจริง ยอดตรงกัน), ยืนยันสลิป, คืนเงิน, ติดตามพัสดุ
 - [ ] `ai_chat_enabled` ยังเป็น `false`

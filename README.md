@@ -17,6 +17,8 @@
 - [`supabase/DESIGN-V2.md`](./supabase/DESIGN-V2.md) — สเปกและสัญญา API ฉบับเต็มของ V2 (แหล่งอ้างอิงหลัก)
 - [`supabase/tests/README.md`](./supabase/tests/README.md) — วิธีรันชุดทดสอบ migration (PGlite) และ Edge Functions ในเครื่อง
 
+หลังติดตั้งหลังบ้านเสร็จ ดู SETUP-BACKEND.md หัวข้อ 3.9
+
 ## วิธีรันแอปสำหรับพัฒนา
 
 ต้องมี Node.js ตามที่ `plookpinto-frontend/package.json` ระบุ
