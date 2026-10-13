@@ -3,20 +3,34 @@ import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rout
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { formatDateTime } from '../../../lib/format';
+import { ORDER_STATUS_COLOR, formatThaiDateShort, orderStatusLabel } from '../../../lib/labels';
 import { getSession } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
-import type { OrderStatus } from '../../../types/api';
+import type { FulfillmentMethod, OrderStatus, PaymentMethod } from '../../../types/api';
 
 const TABS = [
   { id: 'all', title: 'ทั้งหมด' },
   { id: 'awaiting_payment', title: 'รอชำระเงิน' },
-  { id: 'paid', title: 'รอจัดส่ง' },
+  // F2: covers both shipping orders awaiting dispatch and pickup orders being prepared at the school.
+  { id: 'paid', title: 'ที่ต้องได้รับ' },
+  { id: 'ready_for_pickup', title: 'พร้อมรับ' },
   { id: 'shipped', title: 'กำลังจัดส่ง' },
   { id: 'completed', title: 'สำเร็จ' },
   { id: 'cancelled', title: 'ยกเลิก' },
   { id: 'refunded', title: 'คืนเงินแล้ว' },
 ];
+
+/** Tab → statuses it shows. "สำเร็จ" includes `picked_up` (pickup orders' terminal success state). */
+const TAB_STATUSES: Record<string, OrderStatus[]> = {
+  completed: ['completed', 'picked_up'],
+};
+
+function matchesTab(status: OrderStatus, tab: string): boolean {
+  if (tab === 'all') return true;
+  const mapped = TAB_STATUSES[tab];
+  return mapped ? mapped.includes(status) : status === tab;
+}
 
 // status param ค่าเก่าจากหน้าบัญชี (pending/toShip/toReceive/toRate/other) แมปไปยังแท็บจริงที่ยังมีอยู่ (E.4 OrderStatus)
 const LEGACY_STATUS_PARAM: Record<string, string> = {
@@ -25,24 +39,6 @@ const LEGACY_STATUS_PARAM: Record<string, string> = {
   toReceive: 'shipped',
   toRate: 'completed',
   other: 'cancelled',
-};
-
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  awaiting_payment: 'รอชำระเงิน',
-  paid: 'รอจัดส่ง',
-  shipped: 'กำลังจัดส่ง',
-  completed: 'สำเร็จ',
-  cancelled: 'ยกเลิก',
-  refunded: 'คืนเงินแล้ว',
-};
-
-const STATUS_COLOR: Record<OrderStatus, string> = {
-  awaiting_payment: 'text-amber-600',
-  paid: 'text-sky-600',
-  shipped: 'text-sky-600',
-  completed: 'text-[#5b8c4d]',
-  cancelled: 'text-red-500',
-  refunded: 'text-slate-500',
 };
 
 function normalizeTab(status?: string): string {
@@ -67,7 +63,9 @@ interface Order {
   discount_amount: string;
   refunded_amount: string;
   status: OrderStatus;
-  payment_method: 'wallet' | 'promptpay';
+  payment_method: PaymentMethod;
+  fulfillment_method: FulfillmentMethod;
+  pickup_date: string | null;
   created_at: string;
   items: OrderItem[];
 }
@@ -115,7 +113,7 @@ export default function OrderHistoryScreen() {
           const { data, error } = await supabase
             .from('orders')
             .select(
-              'id, order_no, subtotal, discount_amount, refunded_amount, promo_code, total_amount, status, payment_method, created_at, order_items(*)'
+              'id, order_no, subtotal, discount_amount, refunded_amount, promo_code, total_amount, status, payment_method, fulfillment_method, pickup_date, created_at, order_items(*)'
             )
             .eq('user_id', currentUserId)
             .order('created_at', { ascending: false });
@@ -143,7 +141,7 @@ export default function OrderHistoryScreen() {
     }, [reloadKey])
   );
 
-  const filtered = orders.filter((order) => activeTab === 'all' || order.status === activeTab);
+  const filtered = orders.filter((order) => matchesTab(order.status, activeTab));
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
@@ -229,10 +227,19 @@ export default function OrderHistoryScreen() {
                     <FontAwesome name="shopping-basket" size={14} color="#5b8c4d" />
                     <Text className="text-xs font-ibm-bold text-slate-800 ml-2">{order.order_no}</Text>
                   </View>
-                  <Text className={`text-[11px] font-ibm-bold ${STATUS_COLOR[order.status] || 'text-orange-500'}`}>
-                    {STATUS_LABEL[order.status] || order.status}
+                  <Text className={`text-[11px] font-ibm-bold ${ORDER_STATUS_COLOR[order.status] || 'text-orange-500'}`}>
+                    {orderStatusLabel(order.status, order.fulfillment_method)}
                   </Text>
                 </View>
+
+                {order.fulfillment_method === 'pickup' ? (
+                  <View className="self-start flex-row items-center bg-[#eef4ea] rounded-full px-2.5 py-1 mb-3">
+                    <FontAwesome name="map-marker" size={10} color="#365c2c" />
+                    <Text className="text-[10px] font-ibm-bold text-[#365c2c] ml-1.5">
+                      รับที่โรงเรียน · {order.pickup_date ? formatThaiDateShort(order.pickup_date) : 'รอกำหนดวัน'}
+                    </Text>
+                  </View>
+                ) : null}
 
                 {order.items.map((item) => (
                   <View key={item.id} className="flex-row items-center justify-between mb-3">

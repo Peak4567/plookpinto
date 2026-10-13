@@ -21,6 +21,7 @@ import type {
   ShipmentTrackOutput,
 } from '../../types/api';
 
+/** V3: `p_coupon_code` (one coupon per order) and `p_fulfillment_method` ('shipping' | 'pickup') are optional. */
 export function createOrderV2(input: CreateOrderV2Input): Promise<CreateOrderV2Output> {
   return callRpc<CreateOrderV2Output>('create_order_v2', { ...input });
 }

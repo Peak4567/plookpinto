@@ -18,6 +18,7 @@ import { supabase } from '../lib/supabase';
 import { ApiError, callRpc } from '../lib/api/core';
 import { purgeLegacySessionKeys } from '../lib/secureStorage';
 import { getCachedProfile, setCachedProfile } from '../lib/session';
+import { unregisterCurrentDevice } from '../lib/push';
 import { clearPersistedCart } from './CartContext';
 import type { Profile } from '../types/api';
 
@@ -181,6 +182,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setLastError(null);
     setStatus('signedOut');
+    // E.3: detach this device's push token while the session is still valid (best effort).
+    // F5: race against a 3 s timeout so a slow/offline network can never block sign-out.
+    try {
+      await Promise.race([
+        unregisterCurrentDevice(),
+        new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+      ]);
+    } catch {
+      // never block sign-out on push cleanup
+    }
     try {
       await supabase.auth.signOut({ scope: opts?.everywhere ? 'global' : 'local' });
     } catch {

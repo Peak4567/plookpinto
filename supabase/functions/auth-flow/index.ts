@@ -127,6 +127,63 @@ function amrHasOtp(claims: Record<string, unknown>): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// V3 (BE-2): consent helpers — เอกสารกฎหมาย (ข้อกำหนด / นโยบายความเป็นส่วนตัว)
+// ---------------------------------------------------------------------------
+const CONSENT_REQUIRED_MSG = "กรุณายอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัวก่อนดำเนินการ";
+const CONSENT_OUTDATED_MSG = "เอกสารมีการอัปเดต กรุณาอ่านและยอมรับเวอร์ชันล่าสุด";
+
+interface LegalVersions {
+  terms: number;
+  privacy: number;
+  seller_mou: number;
+}
+
+// เวอร์ชันปัจจุบันจาก DB (ไม่เชื่อค่าที่ client ส่งมา)
+async function getCurrentLegalVersions(): Promise<LegalVersions> {
+  const svc = serviceClient();
+  const { data, error } = await svc.rpc("svc_get_current_legal_versions");
+  const row = data as Partial<LegalVersions> | null;
+  if (error || !row || typeof row.terms !== "number" || typeof row.privacy !== "number") {
+    console.error("svc_get_current_legal_versions error:", error?.message);
+    throw new AppError("INTERNAL", 500, "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง");
+  }
+  return {
+    terms: row.terms,
+    privacy: row.privacy,
+    seller_mou: typeof row.seller_mou === "number" ? row.seller_mou : 0,
+  };
+}
+
+// อ่านเวอร์ชันที่ผู้ใช้ยอมรับจาก body — ไม่ครบ/ไม่ใช่จำนวนเต็มบวก ⇒ CONSENT_REQUIRED
+function readAcceptedVersions(body: Body): { terms: number; privacy: number } {
+  const isVersion = (v: unknown): v is number =>
+    typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 999_999_999;
+  const terms = body.accepted_terms_version;
+  const privacy = body.accepted_privacy_version;
+  if (!isVersion(terms) || !isVersion(privacy)) {
+    throw new AppError("CONSENT_REQUIRED", 400, CONSENT_REQUIRED_MSG);
+  }
+  return { terms, privacy };
+}
+
+// เวอร์ชันที่ยอมรับต้องตรงกับเวอร์ชันปัจจุบันทั้งสองฉบับ ไม่เช่นนั้น ⇒ CONSENT_OUTDATED (409)
+function assertAcceptedCurrent(
+  accepted: { terms: number; privacy: number },
+  current: LegalVersions,
+): void {
+  if (accepted.terms !== current.terms || accepted.privacy !== current.privacy) {
+    throw new AppError("CONSENT_OUTDATED", 409, CONSENT_OUTDATED_MSG, {
+      current: { terms: current.terms, privacy: current.privacy },
+    });
+  }
+}
+
+// ip ส่งเข้า inet ของ DB เฉพาะรูปแบบที่ถูกต้องเท่านั้น (ไม่ทำให้ signup พังเพราะ header แปลก ๆ)
+function ipForDb(ip: string | null): string | null {
+  return ip && /^[0-9a-fA-F:.]{2,45}$/.test(ip) ? ip : null;
+}
+
+// ---------------------------------------------------------------------------
 // register
 // ---------------------------------------------------------------------------
 async function doRegister(body: Body, ip: string | null): Promise<unknown> {
@@ -138,6 +195,10 @@ async function doRegister(body: Body, ip: string | null): Promise<unknown> {
 
   await assertLimit(`register:ip:${ip ?? "unknown"}`, 3600, 10, { failClosed: true });
   await assertLimit(`register:email:${emailInput}`, 3600, 3, { failClosed: true });
+
+  // V3 (BE-2): ต้องยอมรับเอกสารเวอร์ชันปัจจุบัน — ขั้นนี้ยังไม่บันทึกอะไร (บันทึกตอน signup_complete)
+  const accepted = readAcceptedVersions(body);
+  assertAcceptedCurrent(accepted, await getCurrentLegalVersions());
 
   const svc = serviceClient();
 
@@ -207,7 +268,7 @@ async function doRegister(body: Body, ip: string | null): Promise<unknown> {
 // ---------------------------------------------------------------------------
 // signup_complete
 // ---------------------------------------------------------------------------
-async function doSignupComplete(req: Request, ip: string | null): Promise<unknown> {
+async function doSignupComplete(req: Request, body: Body, ip: string | null): Promise<unknown> {
   const jwt = bearer(req);
   if (!jwt) throw new AppError("NOT_AUTHENTICATED", 401, "กรุณาเข้าสู่ระบบ");
 
@@ -276,6 +337,37 @@ async function doSignupComplete(req: Request, ip: string | null): Promise<unknow
 
   if (!sessionId) {
     throw new AppError("NOT_AUTHENTICATED", 401, "เซสชันไม่ถูกต้อง");
+  }
+
+  // V3 (BE-2): ตรวจการยอมรับเอกสารอีกครั้งก่อนผูกเซสชัน (client metadata ไม่ถูกเชื่อถือ)
+  // ถ้าขั้นนี้ล้มเหลว จะไม่มีการผูกเซสชันเกิดขึ้น
+  const accepted = readAcceptedVersions(body);
+  const currentLegal = await getCurrentLegalVersions();
+  assertAcceptedCurrent(accepted, currentLegal);
+
+  const userAgentRaw = req.headers.get("user-agent");
+  const { error: consentError } = await svc.rpc("svc_record_consents", {
+    p_user_id: userRow.id,
+    p_items: [
+      { doc_type: "terms", version: accepted.terms },
+      { doc_type: "privacy", version: accepted.privacy },
+    ],
+    p_source: "signup",
+    p_ip: ipForDb(ip),
+    p_user_agent: userAgentRaw ? userAgentRaw.slice(0, 200) : null,
+  });
+  if (consentError) {
+    const msg = consentError.message ?? "";
+    if (msg.includes("CONSENT_OUTDATED")) {
+      throw new AppError("CONSENT_OUTDATED", 409, CONSENT_OUTDATED_MSG, {
+        current: { terms: currentLegal.terms, privacy: currentLegal.privacy },
+      });
+    }
+    if (msg.includes("CONSENT_REQUIRED")) {
+      throw new AppError("CONSENT_REQUIRED", 400, CONSENT_REQUIRED_MSG);
+    }
+    console.error("signup_complete record consents error:", msg);
+    throw new AppError("INTERNAL", 500, "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง");
   }
 
   // บันทึกว่าเซสชันนี้ผ่าน 2FA แล้ว ผ่าน RPC service-only (private schema ไม่
@@ -490,7 +582,7 @@ async function doLegacySetEmail(body: Body, ip: string | null): Promise<unknown>
     p_patch: { status: "otp_sent", last_otp_sent_at: new Date().toISOString(), otp_sends: 1 },
   });
 
-  await audit({ actorKind: "user", action: "auth.legacy_email_set", entityType: "auth_user", entityId: ch.auth_user_id, ip, details: { email: emailInput } });
+  await audit({ actorKind: "user", action: "auth.legacy_email_set", entityType: "auth_user", entityId: ch.auth_user_id, ip, details: { email: maskEmail(emailInput) } });
 
   return { step: "otp", challenge_id: ch.id, email: emailInput, masked_email: maskEmail(emailInput) };
 }
@@ -779,7 +871,7 @@ Deno.serve(handler(async (req: Request): Promise<Response> => {
     case "register":
       return ok(await doRegister(body, ip));
     case "signup_complete":
-      return ok(await doSignupComplete(req, ip));
+      return ok(await doSignupComplete(req, body, ip));
     case "login_start":
       return ok(await doLoginStart(body, ip));
     case "legacy_set_email":

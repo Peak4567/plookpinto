@@ -116,6 +116,14 @@ export default function ManageAccountScreen() {
         fullText: 'ผู้ดูแลระบบ (Admin)',
         iconColor: '#fbbf24'
       };
+    } else if (level === 'staff') {
+      return {
+        badgeText: 'เจ้าหน้าที่',
+        badgeBg: 'bg-blue-100 border-blue-300',
+        badgeTextColor: 'text-blue-600',
+        fullText: 'เจ้าหน้าที่หน้างาน (Staff)',
+        iconColor: '#3b82f6'
+      };
     } else if (level === 'user') {
       return {
         badgeText: 'ผู้ใช้ทั่วไป',

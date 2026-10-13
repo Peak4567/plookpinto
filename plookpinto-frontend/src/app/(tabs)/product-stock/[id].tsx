@@ -26,6 +26,7 @@ const REASON_LABEL_TH: Record<StockReason, string> = {
   order_reserve: 'ตัดสต็อกจากคำสั่งซื้อ',
   order_release: 'คืนสต็อกจากคำสั่งซื้อที่ยกเลิก',
   refund_restock: 'คืนสต็อกจากการคืนเงิน',
+  qc_reject: 'ตีกลับจากการตรวจรับ (QC)',
 };
 
 export default function ProductStockLedgerScreen() {

@@ -1,4 +1,4 @@
-# คู่มือฝั่งหลังบ้าน PlookPinto V2 (สำหรับ Peak4567)
+# คู่มือฝั่งหลังบ้าน PlookPinto V2 + V3 (สำหรับ Peak4567)
 
 เอกสารนี้เขียนถึงเจ้าของโปรเจกต์ Supabase และบัญชี Expo / Google Play (**Peak4567**)
 ผู้ที่จะ deploy และดูแลฐานข้อมูลต่อจากนี้ ทุกคำสั่งในเอกสารต้องทำโดยเจ้าของบัญชีเท่านั้น
@@ -8,14 +8,18 @@
 | Supabase project ref (production) | `ppuuyzsyroexgoluabon` |
 | Supabase URL | `https://ppuuyzsyroexgoluabon.supabase.co` |
 | Android package | `com.peak.plookpinto` |
-| Branch ที่อ้างอิง | `feature/secure-platform-v2` |
-| วันที่เขียนเอกสาร | 2026-10-10 |
+| Branch ที่อ้างอิง | `feature/secure-platform-v2` (V2) · `feature/school-ops-v3` (V3 ต่อจาก V2) |
+| วันที่เขียนเอกสาร | 2026-10-10 (V2) · อัปเดตสำหรับ V3 เมื่อ 2026-10-13 |
 
-> **สถานะสำคัญ:** โค้ด V2 ทั้งหมด (migration, Edge Functions, แอป) ถูกเขียนและทดสอบเฉพาะในเครื่อง
+> **สถานะสำคัญ:** โค้ด V2 และ V3 ทั้งหมด (migration, Edge Functions, แอป) ถูกเขียนและทดสอบเฉพาะในเครื่อง
 > ด้วย PGlite harness (ดู `supabase/tests/README.md`) **ยังไม่เคยรันกับ Supabase จริง** ทุกจุดที่ยังไม่ได้ยืนยัน
 > รวบรวมไว้ในข้อ 13 (VERIFY / risk list) ให้ตรวจก่อนปล่อยใช้จริง
 
-อ่านประกอบ: `supabase/DESIGN-V2.md` (สเปกและสัญญา API ฉบับเต็ม) · `RELEASE-ANDROID.md` (สร้าง AAB และขึ้น Play Store) · `README.md` (ภาพรวมโมโนรีโป)
+> **V3 (ระบบปฏิบัติการโรงเรียน / รับสินค้าที่ประตู 7):** ส่วนที่เพิ่มใน V3 อยู่ที่ขั้น 2.13 (migration), ขั้น 3.4b (Edge Functions และ secret ใหม่),
+> ข้อ 3.10 (ตั้งค่าครั้งแรกของแอดมิน), ข้อ 4–5 (หน้าจอและ cron ที่เพิ่ม), ข้อ 11.10–11.16 (data dictionary), ข้อ 12.1 (RLS), และข้อ 13.9 (VERIFY ของ V3)
+> แบบสเปกฉบับเต็มอยู่ที่ `supabase/DESIGN-V3.md`
+
+อ่านประกอบ: `supabase/DESIGN-V2.md` (สเปกและสัญญา API ฉบับเต็มของ V2) · `supabase/DESIGN-V3.md` (สเปกของ V3) · `RELEASE-ANDROID.md` (สร้าง AAB และขึ้น Play Store) · `README.md` (ภาพรวมโมโนรีโป)
 
 ---
 
@@ -73,6 +77,7 @@
 | Anthropic API key | Edge Function secret (env) | `ANTHROPIC_API_KEY` | Peak4567 ผ่าน CLI/Dashboard |
 | Cron → Edge shared secret | Edge secret **และ** Vault (ค่าเดียวกัน) | `CRON_SECRET` / Vault `plk.cron.secret` | Peak4567 |
 | Secret สำหรับรัน `admin-migrate` ครั้งแรก | Edge secret | `MIGRATION_SECRET` | Peak4567 (ลบทิ้งหลัง migrate เสร็จ) |
+| Firebase service account (JSON ทั้งไฟล์) สำหรับส่ง FCM (V3) | Edge secret | `FCM_SERVICE_ACCOUNT` | Peak4567 (ขั้น 3.4b; ไม่มีค่า = ไม่ส่ง push แต่ไม่ error) |
 | URL โปรเจกต์ที่ pg_cron ใช้เรียก Edge | Vault | `plk.project_url` | Peak4567 |
 | API key ผู้ให้บริการตรวจสลิป | Vault | `plk.slip.slipok.api_key`, `plk.slip.easyslip.api_key` | แอดมินในแอป (หน้า `admin/payment-settings`) |
 | API key ขนส่ง (ไปรษณีย์ไทย ฯลฯ) | Vault | `plk.carrier.<code>.api_key` | แอดมินในแอป (หน้า `admin/shipping`) |
@@ -90,8 +95,8 @@
 |---|---|---|---|
 | 0 | สร้าง **staging project** และทดสอบทั้งลำดับ | ทิ้งได้ | ไม่มี |
 | 1 | รัน **hotfix** `20261010000100_emergency_hotfix.sql` (และ `20261005000000_app_version_policy.sql` ถ้ายังไม่เคยรัน) | ไม่แนะนำ (ย้อนกลับ = เปิดช่องโหว่เดิม) | ตั้งใจ: ลืมรหัสผ่านและเติมเงินปลอมในแอปเก่าจะใช้ไม่ได้ |
-| 2 | **expand**: `0200`, `0300`, `0400`, `0500`, `0600`, `0700`, `0800`, `1000`, `1100`, `1200` ตามลำดับ | ไม่มี rollback อัตโนมัติ ดูหมายเหตุในขั้น 2 | ปลอดภัย (เพิ่มของใหม่ เปลี่ยนเฉพาะ CHECK ที่ขยาย) |
-| 3 | deploy Edge Functions 9 ตัว + ตั้ง secret + ตั้ง Vault | ลบ function/secret ได้ | ไม่มี |
+| 2 | **expand**: `0200`, `0300`, `0400`, `0500`, `0600`, `0700`, `0800`, `1000`, `1100`, `1200` ตามลำดับ · V3 ขั้น 2.13 (ไฟล์ `20261013…`, M1 รันเดี่ยวก่อนเสมอ) | ไม่มี rollback อัตโนมัติ ดูหมายเหตุในขั้น 2 | ปลอดภัย (เพิ่มของใหม่ เปลี่ยนเฉพาะ CHECK ที่ขยาย) |
+| 3 | deploy Edge Functions 9 ตัว + V3 อีก 2 ตัว (ขั้น 3.4b) + ตั้ง secret (รวม `FCM_SERVICE_ACCOUNT`) + ตั้ง Vault | ลบ function/secret ได้ | ไม่มี |
 | 4 | ตั้งค่า Auth ใน Dashboard (OTP, JWT, SMTP, rate limit) | ย้อนได้ | ไม่มี (แต่ต้องทำก่อน V2 login ได้) |
 | 5 | `admin-migrate`: `users` → `documents` → `backfill_check` | ไม่มี (ทำซ้ำได้) | ไม่มี |
 | 6 | ปล่อยแอป **V2 เข้า Play Store** (ดู `RELEASE-ANDROID.md`) | Halt rollout ได้ | ไม่มี |
@@ -250,6 +255,80 @@ where n.nspname = 'app' and p.proname in ('wallet_apply', 'apply_refund', 'write
 
 ---
 
+### ขั้น 2.13 — Migration V3 (ระบบปฏิบัติการโรงเรียน / รับสินค้าที่ประตู 7)
+
+สเปกเต็มอยู่ที่ `supabase/DESIGN-V3.md` ข้อ F.1 ไฟล์ทั้งหมดอยู่ใน `supabase/migrations/` และรันหลังขั้น 2.12 ตามลำดับนี้
+
+| ลำดับ | ไฟล์ | เนื้อหาหลัก |
+|---|---|---|
+| 2.13.1 | `20261013000100_staff_role_enum.sql` | เพิ่มค่า `staff` ใน enum `user_level` — **รันไฟล์นี้เพียงไฟล์เดียวก่อน (ดูด้านล่าง)** |
+| 2.13.2 | `20261013000200_legal_consent.sql` | เอกสารกฎหมาย `legal_documents` (seed ฉบับร่าง + MOU ค่าทดสอบ), ความยินยอม `user_consents`, RPC ยอมรับเอกสาร |
+| 2.13.3 | `20261013000300_account_deletion.sql` | คำขอลบบัญชี `account_deletion_requests`, ฟังก์ชัน anonymize |
+| 2.13.4 | `20261013000400_settings_v3.sql` | คอลัมน์ใหม่ใน `system_settings` (เวลาตัดรอบ, จุดรับ, วันหยุด ฯลฯ), `closed_dates`, RPC ตั้งระดับผู้ใช้ (รองรับ staff) |
+| 2.13.5 | `20261013000500_push_outbox.sql` | `push_tokens`, `notification_outbox` (คิวแจ้งเตือน) |
+| 2.13.6 | `20261013000600_coupons.sql` | คูปอง `coupons`, การคืนเงินแบบคูปอง (`refund_method = 'coupon'`) |
+| 2.13.7 | `20261013000700_pickup_core.sql` | คอลัมน์รับสินค้าใน `orders`, `pickup_events`, การจัดวันรับอัตโนมัติ |
+| 2.13.8 | `20261013000710_checkout_v3.sql` | `create_order_v2` เวอร์ชันใหม่ (pickup, คูปอง, ตรวจความยินยอม) |
+| 2.13.9 | `20261013000720_sales_v3.sql` | รายการและยอดขายของร้าน/แอดมิน รองรับสถานะใหม่ |
+| 2.13.10 | `20261013000800_orders_integration.sql` | การคืนเงิน, ยกเลิก, พัสดุ ปรับให้รองรับการรับสินค้า |
+| 2.13.11 | `20261013000900_pickup_staff_ops.sql` | RPC ของเจ้าหน้าที่ (`staff_*`) และฟังก์ชัน `svc_*` ที่ cron เรียกตอนปิดวันรับและตอนส่งแจ้งเตือนก่อนรับ |
+| 2.13.12 | `20261013001000_qc.sql` | ตรวจรับสินค้า `qc_criteria`, `qc_records` |
+| 2.13.13 | `20261013001100_finance_kri.sql` | กระทบยอดรายวัน `payment_reconciliations` และ KRI |
+| 2.13.14 | `20261013001200_cron_jobs_v3.sql` | pg_cron 4 งานของ V3 (ดูข้อ 5) |
+
+**ขั้นที่ 1 — M1 รันเดี่ยว (ห้ามรวมกับไฟล์อื่น)**
+1. เปิด `20261013000100_staff_role_enum.sql` คัดลอกทั้งไฟล์ (มีคำสั่ง `alter type` บรรทัดเดียว ไม่มี `begin/commit`) วางใน SQL Editor แล้วกด Run
+2. รอให้ Run สำเร็จ แล้วตรวจด้วย query นี้ (ต้องเห็น `staff` ในรายการ):
+   ```sql
+   select enum_range(null::public.user_level);
+   ```
+3. **commit ก่อนไปไฟล์ถัดไป** — ค่า enum ที่เพิ่งเพิ่มใน transaction เดียวกันจะยังใช้ไม่ได้ ไฟล์ 2.13.2 เป็นต้นไปใช้ค่า `staff` ในฟังก์ชัน จึงต้องรัน M1 ให้จบก่อนเสมอ
+4. บันทึกวันที่และผู้รัน M1 ไว้ใน log การ deploy แล้วจึงไปขั้นที่ 2
+
+**ขั้นที่ 2 — ไฟล์ 2.13.2 ถึง 2.13.14**
+- คัดลอกทีละไฟล์ตั้งแต่ `begin;` ถึง `commit;` ตามลำดับตารางข้างบน (ทุกไฟล์ยกเว้น M1 มี `begin/commit` และรันซ้ำได้)
+- ถ้า pg_cron / pg_net / vault ยังไม่เปิด ไฟล์ `20261013001200_cron_jobs_v3.sql` จะพิมพ์ WARNING แล้วข้ามงาน cron โดยไม่ทำให้ไฟล์ล้ม ให้เปิด extension จาก Dashboard แล้วรันไฟล์นี้ซ้ำ
+- อย่ารัน `20261010000900_cutover_rls.sql` ระหว่างขั้นนี้ (ยังเป็นขั้น 7 เช่นเดิม) ตารางใหม่ของ V3 เปิด RLS ตั้งแต่ไฟล์สร้างตารางแล้ว จึงไม่ต้องรอขั้น 7
+
+**ก่อนรันขั้น 2.13.2 — ผลต่อแอป V2 ที่ผู้ใช้ใช้อยู่ (สำคัญ)**
+- ผู้ใช้เดิมทุกคนยังไม่มีแถวใน `user_consents` จึงถือว่ายังไม่ยอมรับ `terms`/`privacy` เวอร์ชันปัจจุบัน ผลคือ `create_order_v2` และ `submit_shop_application` จะตอบ `CONSENT_REQUIRED` จนกว่าผู้ใช้จะยอมรับในแอปที่มีหน้ายอมรับ (`ConsentGate`)
+- `auth-flow` ที่ deploy ใหม่ (ขั้น 3.4b) ต้องได้รับ `accepted_terms_version` และ `accepted_privacy_version` ตอนสมัคร แอป V2 รุ่นเดิมจะสมัครสมาชิกไม่ได้
+- ดังนั้นต้องมีแอป V3 พร้อมขึ้น Play Store (หรืออย่างน้อย Internal testing ที่ทีมใช้จริง) **ก่อนหรือพร้อมกับ** การรัน 2.13.2 และ deploy `auth-flow` ใหม่ (VERIFY ข้อ 13.9 #13)
+
+**ตรวจสอบหลังขั้น 2.13 (คาดหวังตามที่ระบุ)**
+```sql
+-- 1) ตาราง V3 ใหม่ทุกตารางต้องเปิด RLS แล้ว (คาดหวัง 0 แถว)
+select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind = 'r'
+  and c.relname in ('legal_documents','user_consents','account_deletion_requests','closed_dates',
+                    'push_tokens','notification_outbox','coupons','pickup_events',
+                    'qc_criteria','qc_records','payment_reconciliations')
+  and not c.relrowsecurity;
+
+-- 2) เอกสารเริ่มต้น 3 แถว: terms v1, privacy v1 (ฉบับร่าง), seller_mou v1 (ค่าทดสอบ)
+select doc_type, version, title from public.legal_documents order by doc_type, version;
+
+-- 3) งาน pg_cron ของ V3 (คาดหวัง 4 แถว active = true)
+select jobname, schedule, active from cron.job
+where jobname in ('plk_close_pickup_day','plk_pickup_reminders','plk_push_dispatch','plk_cleanup_v3')
+order by jobname;
+
+-- 4) ค่าเริ่มต้นของการรับสินค้า (คาดหวังตามค่าในข้อ 3.10 (b) และ (f))
+select pickup_enabled, shipping_enabled, order_cutoff_time, pickup_start_time, pickup_deadline_time,
+       weekends_closed, daily_order_cap, refund_window_hours, coupon_valid_days
+from public.system_settings where id = 1;
+```
+
+**ทดสอบในเครื่อง (PGlite ไม่ใช่ Supabase จริง)** ทำได้ก่อนรันบน staging
+```bash
+cd supabase/tests/pglite
+npm install
+node run.mjs --second-pass --smoke
+```
+คาดหวัง: `All migration files are idempotent (second pass OK)` และตาราง `Smoke summary` ทุกไฟล์เป็น `OK` (ดูความหมายของคอลัมน์ `passed` ใน `supabase/tests/README.md`)
+
+---
+
 ### ขั้น 3 — Edge Functions, secrets, และ Vault
 
 **3.1 ติดตั้งและผูกโปรเจกต์ (ทำบนเครื่องของ Peak4567)**
@@ -310,6 +389,44 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST ".../functions/v1/ai-chat" -d '
 ```
 
 **Rollback:** `supabase functions delete <name>` หรือ deploy เวอร์ชันก่อนหน้าใหม่ (ไม่มีผลกับข้อมูล)
+
+---
+
+**3.4b Edge Functions ของ V3** (ทำหลังขั้น 2.13 เสร็จ)
+
+| Function | verify_jwt | หน้าที่ |
+|---|---|---|
+| `auth-flow` (deploy ใหม่) | false | สมัครสมาชิกต้องส่ง `accepted_terms_version` และ `accepted_privacy_version` (ไม่ครบ ⇒ `CONSENT_REQUIRED`, ไม่ตรงเวอร์ชันปัจจุบัน ⇒ `CONSENT_OUTDATED`) |
+| `push-dispatch` (ใหม่) | false (ตรวจ header `x-cron-secret` เอง) | ส่งแจ้งเตือน FCM จากคิว `notification_outbox` เรียกโดย pg_cron `plk_push_dispatch` ทุกนาที |
+| `admin-account-cleanup` (ใหม่) | **true** (+ ต้องเป็นแอดมิน) | หลังแอดมินอนุมัติคำขอลบบัญชี: ลบไฟล์ `shop-docs/` และ `refunds/` ใน `private-docs` แล้วลบ `auth.users` (เรียกซ้ำได้) |
+
+```bash
+supabase functions deploy auth-flow
+supabase functions deploy push-dispatch
+supabase functions deploy admin-account-cleanup
+```
+- `config.toml` กำหนด `push-dispatch` = `verify_jwt false` และ `admin-account-cleanup` = `verify_jwt true` อยู่แล้ว ถ้า CLI ไม่อ่านค่านี้ ให้ใส่ `--no-verify-jwt` **เฉพาะ `push-dispatch`** เท่านั้น ห้ามใส่ให้ `admin-account-cleanup`
+
+**ตรวจสอบ**
+```bash
+# push-dispatch ต้องปฏิเสธเมื่อไม่มี x-cron-secret (คาดหวัง 401 หรือ 403)
+curl -s -o /dev/null -w "%{http_code}\n" -X POST ".../functions/v1/push-dispatch" -H "Content-Type: application/json" -d '{}'
+
+# admin-account-cleanup ต้องปฏิเสธเมื่อไม่มี JWT (คาดหวัง 401)
+curl -s -o /dev/null -w "%{http_code}\n" -X POST ".../functions/v1/admin-account-cleanup" -H "Content-Type: application/json" -d '{}'
+```
+
+**Secret ใหม่: `FCM_SERVICE_ACCOUNT`** (ค่าได้มาจาก Firebase ตามข้อ 3.10 (g))
+- เก็บเป็น **Edge secret** ไม่ใช่ Vault ค่าคือ JSON ทั้งไฟล์ของ service account (มี `project_id`, `client_email`, `private_key`) เหมือนกลุ่มเดียวกับ `ANTHROPIC_API_KEY`
+- Git Bash / bash:
+  ```bash
+  supabase secrets set FCM_SERVICE_ACCOUNT="$(cat <path-ของ-service-account.json>)"
+  ```
+- Windows PowerShell: การส่ง JSON ที่มีเครื่องหมาย `"` ผ่าน argument อาจถูกตัดค่า ให้ใช้ไฟล์ `.env` ชั่วคราว **นอก repo** ที่มีบรรทัดเดียวคือ `FCM_SERVICE_ACCOUNT=<JSON บรรทัดเดียว>` แล้วรัน `supabase secrets set --env-file <path-ของไฟล์นั้น>` และ**ลบไฟล์นั้นทันที** (VERIFY ว่า CLI รับค่านี้ถูกต้องโดยดูจากผลทดสอบแจ้งเตือนในข้อ 3.10 (g))
+- ตรวจว่าตั้งแล้วด้วย `supabase secrets list` (จะเห็นแค่ชื่อ ไม่เห็นค่า)
+- **ไม่ตั้งค่า = ไม่ error:** `push-dispatch` ตอบ `configured:false` และไม่แตะคิว แถวจะค้างเป็น `queued` และหมดอายุเองหลัง 3 วัน (`svc_outbox_cleanup`)
+- ห้าม commit, ห้ามวางในแชต, ห้าม log ค่านี้ (ฟังก์ชันไม่ log อยู่แล้ว แต่ต้องไม่คัดลอกลงที่อื่น)
+- ลบไฟล์ service account ที่ดาวน์โหลดมาจากเครื่องหลังตั้งค่าเสร็จ
 
 ---
 
@@ -503,6 +620,51 @@ select latest_version, min_supported_version from public.system_settings where i
   - [ ] ตรวจ cron (ข้อ 5), `audit_log` และ Edge logs (ข้อ 6), backup (ข้อ 7) ตามรอบ
   - [ ] หมุน secret ที่เคยถูกแชร์หรือ commit (ข้อ 9)
   - [ ] หมุนรหัสผ่านแอดมินและรหัสฐานข้อมูล แล้วลบ `plookpinto_db_backup_*.sql` ออกจาก git history เพราะมี password hash (ข้อ 13.7)
+- [ ] **9. ตั้งค่าครั้งแรกของ V3 (แอดมิน)** — ทำทุกข้อในข้อ 3.10 ก่อนเปิดให้ผู้ใช้จริงสั่งซื้อ (โดยเฉพาะเอกสารกฎหมายฉบับจริงและ MOU ก่อนเปิดรับร้านค้า)
+
+---
+
+### 3.10 ตั้งค่าครั้งแรกของ V3 (แอดมิน) — ทำก่อนเปิดรับออเดอร์จริง
+
+ทำตามลำดับ ทำในแอปด้วยบัญชีแอดมินที่ผ่าน 2FA แล้ว ยกเว้นข้อ (g) ที่ต้องทำใน Firebase / Google Cloud
+
+- [ ] **(a) เอกสารกฎหมาย** — เมนู **แอดมิน › ข้อกำหนด & นโยบาย (PDPA)** (route `admin/legal`)
+  - ระบบ seed ไว้เป็นเวอร์ชัน 1 ทั้ง 3 ประเภท: `terms` และ `privacy` เป็น **ฉบับร่าง** (ชื่อขึ้นต้นด้วย "ฉบับร่าง –" และเนื้อหาระบุ "รอผู้ดูแลตรวจ") ส่วน `seller_mou` เป็น **ค่าทดสอบ (placeholder)** ชื่อ "MOU (ค่าทดสอบ)"
+  - อัปโหลดไฟล์ `.md` ฉบับจริงของ `terms`, `privacy` และ `seller_mou` (ไม่เกิน 200 KB ต่อฉบับ) โดยฉบับจริงควรผ่านผู้บริหารโครงการหรือที่ปรึกษากฎหมายก่อน (ดูข้อ 13.9 #2)
+  - **MOU ผู้ขายฉบับจริงต้องอัปโหลดก่อนเปิดรับสมัครร้านค้า** — ห้ามเปิดรับสมัครร้านก่อนหน้านั้นเด็ดขาด
+  - ประวัติเอกสารแก้ไขหรือลบไม่ได้ (append-only) การเผยแพร่ `terms` หรือ `privacy` เวอร์ชันใหม่ทำให้ผู้ใช้ทุกคนที่ยังไม่ยอมรับเวอร์ชันนั้นต้องอ่านและยอมรับก่อนสั่งซื้อ (`ConsentGate`) จึงเผยแพร่เฉพาะเมื่อตั้งใจ
+  - MOU เวอร์ชันใหม่ **ไม่ล็อก**ร้านที่เปิดอยู่แล้ว (ดู `mou_version` ของแต่ละร้านได้ในหน้าอนุมัติร้าน)
+- [ ] **(b) ตั้งค่าการรับสินค้า** — เมนู **แอดมิน › ตั้งค่าระบบหลัก** (`admin/settings`) ชื่อช่องบนหน้าจออาจต่างจากชื่อคอลัมน์เล็กน้อย
+
+  | ค่า (ชื่อคอลัมน์) | ค่าเริ่มต้นในฐานข้อมูล | หมายเหตุ / ค่าที่แนะนำ |
+  |---|---|---|
+  | `order_cutoff_time` เวลาตัดรอบ | 20:00 | เวลาไทย (Asia/Bangkok) จ่ายเงินตั้งแต่เวลานี้เป็นต้นไปในวันทำการ จะได้วันรับเป็นวันทำการถัดไปอีก 1 วัน (ดู DESIGN-V3 A8; เวลาที่ใช้คือเวลายืนยันการชำระเงิน ไม่ใช่เวลาโอนในสลิป ดูข้อ 13.9 #7) |
+  | `pickup_start_time` เริ่มรับสินค้า | 15:30 | |
+  | `pickup_deadline_time` ปิดรับสินค้า | 17:30 | ต้องมากกว่าเวลาเริ่ม หลังเวลานี้ระบบจะเปลี่ยนสินค้าที่ยังไม่รับเป็น `unclaimed` และเลื่อนออเดอร์ที่ยังไม่พร้อมไปวันถัดไป (cron `plk_close_pickup_day`) |
+  | `pickup_reminder_minutes` แจ้งเตือนก่อนรับ | 15 | 1–120 นาที |
+  | `pickup_location_text` จุดรับ | ประตู 7 โรงเรียนชลประทานวิทยา | ไม่เกิน 120 ตัวอักษร |
+  | `daily_order_cap` จำกัดออเดอร์ต่อวัน | NULL (ไม่จำกัด) | ช่วง soft launch แนะนำ **30** (ไม่เกิน 5000) |
+  | `weekends_closed` ปิดเสาร์–อาทิตย์ | true | |
+  | `pickup_max_advance_days` จองล่วงหน้าสูงสุด (วัน) | 14 | 1–60 ถ้าไม่มีวันว่างภายในช่วงนี้ ระบบไม่ให้สั่งสินค้ารับเอง (`PICKUP_FULL`) |
+  | `pickup_enabled` / `shipping_enabled` | true / true | ต้องเปิดอย่างน้อยหนึ่งช่องทาง |
+  | `orders_paused` + `orders_paused_message` | false | หยุดรับออเดอร์ใหม่ชั่วคราว (ออเดอร์เดิมยังดำเนินต่อ, แอดมินยังสั่งได้) |
+
+- [ ] **(c) วันหยุดโรงเรียน** — เมนู **แอดมิน › วันหยุด / วันปิดรับสินค้า** (`admin/closed-dates`): เพิ่มวันหยุดทั้งภาคเรียนล่วงหน้า วันที่อยู่ในรายการจะไม่มีการจัดวันรับสินค้า (RPC `admin_set_closed_date`)
+- [ ] **(d) มอบสิทธิ์เจ้าหน้าที่** — เมนู **แอดมิน › จัดการรายชื่อผู้ใช้งาน** (`admin/users`) ตั้งระดับ `staff` ให้นักเรียนผู้ปฏิบัติงานและฝ่ายโภชนาการ (RPC `admin_set_user_level`)
+  - ทุกคนต้องมีบัญชีและอีเมลของตัวเอง พร้อม OTP ของตัวเอง **ห้ามใช้บัญชีร่วมกัน** (ตามนโยบาย A1)
+  - เจ้าหน้าที่ใช้ได้เฉพาะ RPC ของ `staff_*` (จัดของ, ทำเครื่องหมายพร้อมรับ, ส่งมอบด้วยรหัส, QC) และจะเห็นชื่อ-นามสกุลผู้ซื้อกับรายการสินค้าของออเดอร์รับสินค้า แต่ไม่เห็นเบอร์โทรหรือที่อยู่ (ดูข้อ 13.9 #9)
+- [ ] **(e) เกณฑ์ตรวจรับสินค้า (QC)** — เมนู **แอดมิน › เกณฑ์ตรวจรับสินค้า (QC)** (`admin/qc-criteria`): ระบบเตรียม 5 หมวด (ผักใบ, ผลไม้, เนื้อสัตว์/อาหารทะเล, ไข่/นม, ทั่วไป) ชื่อเกณฑ์เป็นข้อความตัวอย่าง "เกณฑ์ตัวอย่าง — แอดมินแก้ไข" ให้แก้เป็นเกณฑ์จริงทุกหมวด (และแนบรูปตัวอย่างถ้ามี)
+- [ ] **(f) การคืนเงินและคูปอง** — เมนู **แอดมิน › ตั้งค่าระบบหลัก**
+  - `refund_window_hours` ระยะเวลาขอเคลมหลังรับสินค้า (ค่าเริ่มต้น **24 ชั่วโมง**) นับจาก `picked_up_at` สำหรับออเดอร์รับเอง และจาก `completed_at` สำหรับออเดอร์จัดส่ง
+  - `coupon_valid_days` อายุคูปองที่ออกจากการคืนเงิน (ค่าเริ่มต้น **30 วัน**, 1–365)
+  - ช่อง `refund_window_days` เดิมเลิกใช้แล้ว (คงไว้เพื่อความเข้ากันได้)
+- [ ] **(g) แจ้งเตือน push (Android เท่านั้นในรอบนี้)**
+  1. ใน Firebase console ใช้โปรเจกต์เดียวกับแอป (หรือสร้างใหม่) เพิ่มแอป Android ด้วย package `com.peak.plookpinto` แล้วดาวน์โหลด `google-services.json` ตามขั้นตอนใน `RELEASE-ANDROID.md` หัวข้อ 2.2
+  2. Project settings → **Service accounts** → **Generate new private key** จะได้ไฟล์ JSON ค่านี้คือ `FCM_SERVICE_ACCOUNT` ให้ตั้งเป็น Edge secret ตามขั้น 3.4b (เก็บไฟล์ต้นฉบับนอก repo แล้วลบจากเครื่องหลังตั้งค่าเสร็จ)
+  3. ตรวจใน Google Cloud ของโปรเจกต์นั้นว่าเปิด **Firebase Cloud Messaging API (V1)** แล้ว (VERIFY)
+  4. Build แอป Android ใหม่ (ห้ามทดสอบ push ด้วย Expo Go) แล้วติดตั้งบนเครื่องจริง อนุญาตสิทธิ์การแจ้งเตือนเมื่อแอปถาม
+  5. ทดสอบ: ให้เจ้าหน้าที่ทดสอบกด "พร้อมรับ" กับออเดอร์ทดสอบ (`staff_mark_ready`) แล้วตรวจว่าการแจ้งเตือนเข้าเครื่องภายในไม่กี่นาที (cron ทุกนาที) และตรวจ `notification_outbox` ว่าสถานะเป็น `sent`
+- [ ] **(h) Soft launch** — ทำรายการทดสอบตามข้อ 13.9 #11 ให้ผ่านก่อนเปิดให้ผู้ใช้จริง
 
 ---
 
@@ -516,11 +678,25 @@ select latest_version, min_supported_version from public.system_settings where i
 | `admin/ai` | เลือกโมเดล (`claude-haiku-5-5` ค่าเริ่มต้น หรือ `claude-sonnet-5-5`), จำนวนข้อความต่อวัน/ต่อนาที, system prompt เพิ่มเติม | ตาราง `ai_settings` (RLS admin) |
 | `admin/settings` | เปิด/ปิดแชต AI (`ai_chat_enabled`), ค่ารูปภาพ (เปิด/ปิด, ขนาดสูงสุด KB, ด้านยาวสูงสุด, คุณภาพ JPEG), เวลาชำระเงิน, วงเงินเติมเงิน, อายุคืนเงิน | ตาราง `system_settings` |
 | `admin/refunds`, `admin/orders`, `admin/sales` | คืนเงิน, ยกเลิก/ปิดออเดอร์, ยอดขายรวม | RPC ตามข้อ 11 |
+| **V3:** `admin/legal` (ข้อกำหนด & นโยบาย PDPA) | อัปโหลดเอกสาร `.md` เป็นเวอร์ชันใหม่ ดูประวัติและเวอร์ชันปัจจุบัน | `admin_publish_legal_document`, `admin_list_legal_versions` |
+| **V3:** `admin/users` (จัดการรายชื่อผู้ใช้งาน) | กำหนดระดับ `user` / `staff` / `admin` | `admin_set_user_level` |
+| **V3:** `admin/closed-dates` (วันหยุด / วันปิดรับสินค้า) | เพิ่มหรือลบวันที่ไม่มีรอบรับสินค้า | `admin_set_closed_date`, `admin_remove_closed_date` |
+| **V3:** `admin/qc-criteria` (เกณฑ์ตรวจรับสินค้า) | แก้หมวดหมู่และเกณฑ์ QC | `admin_upsert_qc_criteria` |
+| **V3:** `admin/qc-reports` (รายงานตีกลับสินค้า) | อัตราตีกลับรายร้าน รูปถ่าย และ shortfall ที่ต้องรับทราบ | `admin_list_qc_records`, `admin_qc_shop_stats`, `admin_ack_qc_shortfall` |
+| **V3:** `admin/deletion-requests` (คำขอลบบัญชี) | อนุมัติ/ปฏิเสธคำขอ แล้วกดล้างไฟล์และบัญชีหลังอนุมัติ | `admin_list_deletion_requests`, `admin_process_deletion`, Edge `admin-account-cleanup` |
+| **V3:** `admin/coupons` (คูปอง) | ออกคูปองให้ผู้ใช้ ดูสถานะ และยกเลิกคูปอง | `admin_issue_coupon`, `admin_list_coupons`, `admin_void_coupon` |
+| **V3:** `admin/reconciliation` (กระทบยอดรายวัน) | เทียบยอดชำระในระบบกับยอดเงินเข้าบัญชีตาม statement ของธนาคาร | `admin_get_daily_payments`, `admin_save_reconciliation`, `admin_list_reconciliations` |
+| **V3:** `admin/kri` (ตัวชี้วัด KRI) | เวลาส่งมอบ สินค้าไม่ถูกรับ และอัตราตีกลับ QC | `admin_kri_dashboard` |
+| **V3:** `admin/settings` (ดูข้อ 3.10 (b) และ (f)) | เวลาตัดรอบ จุดรับ จำกัดออเดอร์ต่อวัน หยุดรับออเดอร์ชั่วคราว คืนเงิน/คูปอง | ตาราง `system_settings` (V3 เพิ่มคอลัมน์) |
 
 **เช็กลิสต์ที่ต้องทำซ้ำ**
 - ทุกเดือน: ตรวจ `audit_log` ย้อนหลัง 30 วัน (ข้อ 6), ตรวจยอด `ai_usage_daily`, ตรวจ `shipments` ที่ค้างนานกว่า 14 วัน
 - หลังแก้ค่ารูปภาพ: ตรวจ bucket จริงด้วย `select id, file_size_limit from storage.buckets where id = 'product-images';` ถ้าค่าไม่เปลี่ยน แปลว่า trigger `app.apply_image_limit` ไม่มีสิทธิ์แก้ `storage.buckets` (จะมี WARNING ในผลรัน) ให้ปรับผ่าน Storage API แทน (VERIFY)
 - การเปิด `ai_chat_enabled` จะเริ่มเรียก Anthropic ที่คิดเงินจริง ตั้งวงเงินรายวันก่อนเปิดทุกครั้ง
+- **V3 — ทุกวันทำการหลังปิดรับสินค้า (17:30):** ดูรายการ `shortfall` ที่ยังไม่รับทราบใน `admin/qc-reports`, ดูออเดอร์สถานะ `unclaimed` ใน `admin/orders`, และกระทบยอดวันนั้นใน `admin/reconciliation` (กรอกยอดเงินเข้าตาม statement แล้วบันทึก)
+- **V3 — ทุกสัปดาห์:** ตรวจ `admin/kri` (เวลาส่งมอบ, อัตรารับไม่ทัน, อัตราตีกลับ QC) และคำขอลบบัญชีค้างใน `admin/deletion-requests` (กรอบเวลาการตอบกลับ — VERIFY ข้อ 13.9 #15)
+- **V3 — ก่อนวันหยุดยาว:** เพิ่มวันหยุดใน `admin/closed-dates` ล่วงหน้า และถ้าต้องหยุดรับออเดอร์ใหม่ ให้เปิด `orders_paused` (ออเดอร์เดิมยังดำเนินต่อ)
+- **V3 — ก่อนปิดภาคเรียน:** ตรวจว่า `daily_order_cap` และวันหยุดรายปี/ภาคเรียนถูกต้อง
 
 ---
 
@@ -532,6 +708,10 @@ select latest_version, min_supported_version from public.system_settings where i
 | `plk_poll_shipments` | `0 */2 * * *` (ทุก 2 ชั่วโมง) | เรียก Edge `shipment-poll` ผ่าน `net.http_post` พร้อม header `x-cron-secret` | **ข้ามรอบถ้ายังไม่มี Vault `plk.project_url` และ `plk.cron.secret`** (มี NOTICE) |
 | `plk_cleanup_auth` | `17 3 * * *` (03:17 ทุกวัน) | ลบ challenge เก่ากว่า 1 วัน, แถว 2FA session ที่ session หายไปแล้ว, rate limit เก่ากว่า 2 วัน | |
 | `plk_cleanup_ai` | `27 3 * * *` (03:27 ทุกวัน) | ลบห้องแชต AI ที่ไม่มีข้อความใหม่เกิน 90 วัน | |
+| **V3** `plk_close_pickup_day` | `*/5 * * * *` (ทุก 5 นาที) | `svc_close_pickup_day()`: หลัง 17:30 เปลี่ยนออเดอร์ `ready_for_pickup` ที่ไม่ถูกรับเป็น `unclaimed` และเลื่อนออเดอร์ `paid` ที่ยังไม่พร้อมไปวันรับถัดไป | ไฟล์ `20261013001200_cron_jobs_v3.sql` |
+| **V3** `plk_pickup_reminders` | `*/5 * * * *` (ทุก 5 นาที) | `svc_enqueue_pickup_reminders()`: ใส่คิวแจ้งเตือนให้ผู้ซื้อที่ยังไม่กด "ถึงแล้ว" ตามเวลา `pickup_reminder_minutes` ก่อนปิดรับ | |
+| **V3** `plk_push_dispatch` | `* * * * *` (ทุกนาที) | เรียก Edge `push-dispatch` ผ่าน `net.http_post` พร้อม header `x-cron-secret` (ค่าเดียวกับ Vault `plk.cron.secret`) | ข้ามรอบถ้ายังไม่มี Vault `plk.project_url` / `plk.cron.secret` (มี NOTICE) |
+| **V3** `plk_cleanup_v3` | `37 3 * * *` (03:37 UTC = 10:37 น. เวลาไทย) | `svc_outbox_cleanup()`: จัดการคิวแจ้งเตือนที่ค้างเกินกำหนด (แถว `queued` เกิน 3 วันหมดอายุ) และทำความสะอาดคิวเก่า | |
 
 ```sql
 -- ดูสถานะงาน
@@ -542,6 +722,8 @@ order by start_time desc limit 20;
 ```
 - หยุดชั่วคราว: `select cron.unschedule('plk_poll_shipments');` เปิดกลับโดยรัน `20261010001000_cron_jobs.sql` ซ้ำ
 - ตัวเลขเวลาเป็น UTC ของ Postgres ไม่ใช่เวลาไทย
+- งาน V3 ทั้งหมดตั้งตารางเวลาเป็น UTC และให้ฟังก์ชันแปลงเป็นเวลาไทย (Asia/Bangkok) เองภายใน จึงไม่ต้องคำนวณเวลาไทยในตารางงาน (ดู DESIGN-V3 ข้อ D.1)
+- ตรวจผลรันของงาน V3 ด้วย `select jobname, status, return_message, start_time from cron.job_run_details where jobname like 'plk\_%' order by start_time desc limit 20;`
 
 ---
 
@@ -621,6 +803,7 @@ where action = 'auth.login_failed' and at > now() - interval '1 day' order by at
 | `MIGRATION_SECRET` | หลัง migrate เสร็จ **ลบทิ้ง**: `supabase secrets unset MIGRATION_SECRET` ถ้าต้องใช้อีกให้สร้างใหม่ | ไม่มี |
 | API key ตรวจสลิป (SlipOK/EasySlip) | สร้าง key ใหม่ที่ผู้ให้บริการ → ใส่ใหม่ในหน้า `admin/payment-settings` → ทดสอบ → revoke เดิม | การตรวจสลิปล้มชั่วคราว ระบบจะให้ `manual_review` / `UPSTREAM_ERROR` ไม่ตัดเงินผิด |
 | API key ขนส่ง | เหมือนข้างบน ผ่าน `admin/shipping` | การติดตามพัสดุใช้แคชเดิมได้ชั่วคราว |
+| `FCM_SERVICE_ACCOUNT` (V3) | สร้าง private key ใหม่ของ service account ใน Firebase/Google Cloud → `supabase secrets set FCM_SERVICE_ACCOUNT=…` (ตามขั้น 3.4b) → ส่งการแจ้งเตือนทดสอบ 1 รายการ → ลบ key เดิมใน Google Cloud (IAM → Service accounts → Keys) | การแจ้งเตือนหยุดชั่วคราวระหว่างตั้งค่า (แถวค้างเป็น `queued` และส่งต่อเมื่อมีค่าใหม่) ไม่กระทบคำสั่งซื้อ |
 | DB password | Dashboard → Settings → Database → Reset password แล้วอัปเดตทุกที่ที่ใช้ connection string (รวม `pg_dump`) | ไม่กระทบแอป (แอปใช้ API key) |
 | Upload keystore Android | ดู `RELEASE-ANDROID.md` (ไม่ใช่การหมุนปกติ) | — |
 
@@ -743,6 +926,90 @@ where action = 'auth.login_failed' and at > now() - interval '1 day' order by at
 
 ---
 
+### 11.10 V3 — เอกสารกฎหมายและความยินยอม
+
+| ตาราง | วัตถุประสงค์ | คอลัมน์สำคัญ |
+|---|---|---|
+| `legal_documents` [ใหม่ V3] | เอกสารกฎหมายแบบเพิ่มได้อย่างเดียว (append-only) ฉบับปัจจุบันของแต่ละประเภทคือเวอร์ชันสูงสุด | `doc_type` (`terms` / `privacy` / `seller_mou`), `version` (ไม่ซ้ำคู่กับ `doc_type`), `title`, `content_md` (≤ 200 KB), `content_sha256`, `published_at`, `published_by` (NULL = seed) — trigger ห้าม UPDATE/DELETE |
+| `user_consents` [ใหม่ V3] | หลักฐานการยอมรับเอกสารของผู้ใช้ (PDPA) เก็บไว้แม้ลบบัญชีแล้ว | `user_id`, `doc_type`, `version`, `content_sha256` (แฮชของข้อความที่ยอมรับ), `accepted_at`, `source` (`signup` / `reaccept` / `shop_apply` / `privacy_screen`), `ip` และ `user_agent` (เฉพาะทางที่ผ่าน Edge) |
+| `shops` [เดิม + V3] | บันทึกการยอมรับ MOU ของร้าน | `mou_version`, `mou_accepted_at` |
+
+- ฟังก์ชันภายใน: `app.current_legal_version`, `app.consents_ok`, `app.pending_consents`, `app.record_consents`
+- RPC ของแอป: `get_current_legal_documents`, `get_legal_document`, `accept_legal_documents`, `get_my_consents`; ของแอดมิน: `admin_list_legal_versions`, `admin_publish_legal_document`
+- service only: `svc_get_current_legal_versions`, `svc_record_consents`
+
+### 11.11 V3 — การลบบัญชี
+
+| ตาราง | วัตถุประสงค์ | คอลัมน์สำคัญ |
+|---|---|---|
+| `account_deletion_requests` [ใหม่ V3] | คำขอลบบัญชี (`pending` → `approved` / `rejected` / `cancelled`) | `id` (uuid), `user_id`, `auth_user_id`, `status`, `reason`, `blockers` (jsonb), `requested_at`, `decided_by`, `decided_at`, `admin_note`, `anonymized_at`, `cleanup_done_at` |
+| `users` [เดิม + V3] | เพิ่ม `deleted_at`; `status` รับค่า `deleted` เพิ่ม | หลังอนุมัติ ระบบลบข้อมูลส่วนตัวใน `users` (ชื่อ, อีเมล, เบอร์, ที่อยู่, รูป) แต่คงแถวไว้เพื่อความสัมพันธ์ของข้อมูล |
+
+- การเก็บไว้ (ไม่ลบ): `orders`, `payments`, `wallet_transactions`, `refund_requests`, `audit_log`, `user_consents` (ลบเฉพาะข้อมูลส่วนบุคคลภายในเอกสารเหล่านี้)
+- เงื่อนไขที่ขัดขวางการลบ (`blockers`): ออเดอร์ที่ยังไม่จบ (`awaiting_payment`, `paid`, `ready_for_pickup`, `unclaimed`, `shipped`), คำขอคืนเงินที่ค้างอยู่, ร้านที่ `approved`/`pending`, และยอด wallet ที่ยังไม่เป็นศูนย์ตอนอนุมัติ (`WALLET_NOT_EMPTY`)
+- RPC ของแอป: `request_account_deletion`, `cancel_account_deletion_request`, `get_my_deletion_request`; ของแอดมิน: `admin_list_deletion_requests`, `admin_process_deletion`
+- service only: `svc_mark_deletion_cleanup_done` (ใช้โดย Edge `admin-account-cleanup`)
+
+### 11.12 V3 — การรับสินค้า (pickup), คำสั่งซื้อ และการตั้งค่า
+
+| ตาราง | วัตถุประสงค์ | คอลัมน์สำคัญ |
+|---|---|---|
+| `orders` [เดิม + V3 เพิ่มคอลัมน์] | รับเอง (`pickup`) หรือจัดส่ง (`shipping`) | `fulfillment_method` (ค่าเริ่มต้น `shipping`), `pickup_date`, `pickup_code` (4 หลัก ไม่ซ้ำต่อวันรับ), `ready_at`, `arrived_at`, `picked_up_at`, `unclaimed_at`, `handed_over_by`, `postponed_count`, `coupon_id`, `coupon_discount_amount` |
+| `orders.status` [เดิม + V3] | สถานะใหม่ของการรับเอง | เพิ่ม `ready_for_pickup`, `picked_up` (สำเร็จของออเดอร์รับเอง), `unclaimed` (ไม่มารับ) — รวมเป็น 9 สถานะ (`awaiting_payment, paid, shipped, completed, cancelled, refunded, ready_for_pickup, picked_up, unclaimed`) |
+| `orders.payment_method` [เดิม + V3] | เพิ่มค่า `free` (ยอดชำระเป็น 0) | |
+| `pickup_events` [ใหม่ V3] | บันทึกเหตุการณ์ของการรับสินค้า เป็น log เพิ่มได้อย่างเดียว | `order_id`, `event` (`assigned`, `ready`, `arrived`, `picked_up`, `unclaimed`, `postponed`, `auto_postponed`, `admin_set`, `handover_failed`), `pickup_date`, `from_date`, `to_date`, `actor_user_id` (NULL = ระบบ), `reason` |
+| `system_settings` [เดิม + V3] | เพิ่มคอลัมน์การรับสินค้า การคืนเงิน คูปอง และการหยุดรับออเดอร์ (ค่าอยู่ในข้อ 3.10 (b), (f)) | `pickup_enabled`, `shipping_enabled`, `order_cutoff_time`, `pickup_start_time`, `pickup_deadline_time`, `pickup_reminder_minutes`, `pickup_location_text`, `daily_order_cap`, `weekends_closed`, `pickup_max_advance_days`, `orders_paused`, `orders_paused_message`, `refund_window_hours`, `coupon_valid_days` — `refund_window_days` เลิกใช้ |
+| `closed_dates` [ใหม่ V3] | วันที่ไม่เปิดรับสินค้า (วันหยุดโรงเรียน) | `closed_date` (pk), `reason`, `created_by` |
+
+- ฟังก์ชันภายใน: `app.next_pickup_slot`, `app.assign_pickup_slot` (ล็อกด้วย advisory lock), `app.gen_pickup_code`, `app.is_open_day`, `app.bkk_today`, `app.bkk_now_time`
+- RPC ของแอป: `preview_pickup_date` (ประมาณการ ไม่ผูกมัด), `create_order_v2`, `mark_order_arrived`, `list_closed_dates`, `list_my_coupons`
+- RPC ของเจ้าหน้าที่ (`staff_*`): `staff_list_pickup_orders`, `staff_pack_list`, `staff_mark_ready`, `staff_handover_order`, `staff_mark_unclaimed`, `staff_postpone_order`
+- RPC ของแอดมิน: `admin_set_pickup_date`, `admin_set_closed_date`, `admin_remove_closed_date`, `admin_set_user_level`
+- service only: `svc_mark_order_paid` (กำหนดวันรับตอนยืนยันการชำระ), `svc_close_pickup_day`, `svc_enqueue_pickup_reminders`, `svc_expire_stale_orders`
+
+### 11.13 V3 — การตรวจรับสินค้า (QC)
+
+| ตาราง | วัตถุประสงค์ | คอลัมน์สำคัญ |
+|---|---|---|
+| `qc_criteria` [ใหม่ V3] | เกณฑ์ตรวจรับสินค้าแยกตามหมวด | `category`, `title`, `description`, `example_image_url`, `sort_order`, `is_active` |
+| `qc_records` [ใหม่ V3] | บันทึกการตรวจรับแต่ละครั้งต่อสินค้า | `product_id`, `shop_id`, `accepted_qty`, `rejected_qty`, `reason` (`bruised`, `rotten`, `wrong_spec`, `short_weight`, `bad_temperature`, `packaging`, `expired`, `other`), `photo_paths` (1–5 รูปเมื่อมีการตีกลับ), `stock_deducted`, `shortfall_qty`, `shortfall_ack_at`, `shortfall_ack_by`, `recorded_by` |
+| `stock_movements` [เดิม + V3] | เพิ่มเหตุผล `qc_reject` (ตัดสต็อกตามจำนวนที่ตีกลับ ไม่เกินสต็อกคงเหลือ) | ส่วนที่เกินเก็บเป็น `shortfall_qty` ให้แอดมินตรวจ |
+
+- รูปถ่าย QC เก็บใน `private-docs` ที่ `<auth.uid()>/qc/`
+- RPC: `list_qc_criteria`, `admin_upsert_qc_criteria`, `staff_record_qc`, `staff_list_qc_records`, `admin_list_qc_records`, `admin_ack_qc_shortfall`, `admin_qc_shop_stats`
+
+### 11.14 V3 — การแจ้งเตือน (push)
+
+| ตาราง | วัตถุประสงค์ | คอลัมน์สำคัญ |
+|---|---|---|
+| `push_tokens` [ใหม่ V3] | โทเค็น FCM ของอุปกรณ์ (Android ในรอบนี้) ต่อผู้ใช้ | `user_id`, `token` (ไม่ซ้ำ), `platform` (`android` / `ios`), `last_seen_at` — เขียนผ่าน RPC เท่านั้น |
+| `notification_outbox` [ใหม่ V3] | คิวการแจ้งเตือนที่ `push-dispatch` จะส่งจริง | `user_id`, `kind` (`payment_confirmed`, `order_ready`, `pickup_reminder`, `pickup_postponed`, `refund_decided`, `shipment_update`, `coupon_issued`), `title`, `body` (ไม่มีรหัสรับของหรือยอดเงิน), `data` (jsonb ค่าเป็นข้อความทั้งหมด), `status` (`queued`, `sending`, `sent`, `failed`, `skipped`), `attempts`, `next_attempt_at`, `dedupe_key` |
+
+- RPC ของแอป: `register_push_token`, `unregister_push_token`
+- service only: `svc_outbox_claim`, `svc_outbox_report`, `svc_outbox_cleanup`
+- trigger บน `shipments` เพิ่มคิวแจ้งเตือนเมื่อพัสดุเปลี่ยนสถานะ
+
+### 11.15 V3 — คูปอง
+
+| ตาราง | วัตถุประสงค์ | คอลัมน์สำคัญ |
+|---|---|---|
+| `coupons` [ใหม่ V3] | คูปองจากการคืนเงิน/ชดเชย ใช้ได้ครั้งเดียวต่อออเดอร์ | `id` (uuid), `code` (ไม่ซ้ำโดยไม่สนตัวพิมพ์), `owner_user_id`, `amount` (> 0, ≤ 100,000), `expires_at`, `used_order_id`, `used_at`, `issued_by` (NULL = ระบบ), `refund_request_id`, `voided_at`, `void_reason` |
+| `refund_requests` [เดิม + V3] | `refund_method` เพิ่มค่า `coupon` | `wallet`, `manual_transfer`, `coupon` |
+
+- มูลค่าคูปองที่เกินยอดที่ต้องชำระจะหมดไป (ไม่ทอนเป็นเงินสด)
+- ฟังก์ชันภายใน: `app.issue_coupon`, `app.release_coupon` (คืนคูปองเมื่อออเดอร์ที่ยังไม่ชำระถูกยกเลิก — คูปองจากออเดอร์ที่จ่ายแล้วและถูกคืนเงินจะไม่คืน)
+- RPC ของแอดมิน: `admin_issue_coupon`, `admin_list_coupons`, `admin_void_coupon`, `admin_decide_refund`
+
+### 11.16 V3 — กระทบยอดรายวันและ KRI
+
+| ตาราง | วัตถุประสงค์ | คอลัมน์สำคัญ |
+|---|---|---|
+| `payment_reconciliations` [ใหม่ V3] | กระทบยอดรายวัน: ยอดในระบบ (การชำระเงินสำเร็จตามวันที่ยืนยันตามเวลาไทย) เทียบกับยอดเงินเข้าที่แอดมินกรอกจาก statement | `recon_date` (ไม่ซ้ำ), `system_total`, `system_count`, `bank_total`, `diff` (= bank − system), `note`, `recorded_by` |
+
+- ยอดกระทบ **ไม่รวม** การชำระด้วยกระเป๋าเงิน (wallet) เพราะเป็นการโอนภายในระบบ
+- RPC: `admin_get_daily_payments`, `admin_save_reconciliation`, `admin_list_reconciliations`, `admin_kri_dashboard`
+- นิยาม KRI: เวลาส่งมอบ = `picked_up_at − arrived_at` (เป้าหมาย ≤ 120 วินาที, เฉพาะออเดอร์ที่มี `arrived_at`); อัตราไม่รับ = `unclaimed` ÷ (`picked_up` + `unclaimed`) ต่อวันรับ (เป้าหมาย < 5%); อัตราตีกลับ QC = Σ`rejected` ÷ Σ(`accepted` + `rejected`)
+
 ## 12. RLS สรุป (หลังขั้น 7)
 
 ย่อจาก `DESIGN-V2.md` ข้อ D — **S** = อ่าน, **I** = เพิ่ม, **U** = แก้, **D** = ลบ, **–** = ไม่มีสิทธิ์โดยตรง (ผ่าน RPC หรือ Edge เท่านั้น)
@@ -783,6 +1050,27 @@ where action = 'auth.login_failed' and at > now() - interval '1 day' order by at
 - `app.wallet_apply`, `app.apply_refund`, `app.write_audit` (SECURITY DEFINER) ถูก revoke EXECUTE จาก `public`/`anon`/`authenticated` ตรวจด้วย query ข้อ 10 ในการตรวจสอบหลัง expand (ขั้น 2)
 
 ---
+
+### 12.1 RLS ของตาราง V3 (ตารางใหม่)
+
+ย่อจาก `supabase/DESIGN-V3.md` ข้อ B.13 — ตารางเหล่านี้เปิด RLS ตั้งแต่ไฟล์ที่สร้างตาราง (ไม่ต้องรอขั้น 7) ทุกการเขียนผ่าน RPC หรือ service เท่านั้นยกเว้นที่ระบุ
+
+| ตาราง | anon | ผู้ใช้ที่ยืนยันแล้ว | staff | แอดมิน |
+|---|---|---|---|---|
+| `legal_documents` | – | RPC เท่านั้น | RPC เท่านั้น | S + RPC |
+| `user_consents` | – | S ของตัวเอง | S ของตัวเอง | S ทั้งหมด |
+| `account_deletion_requests` | – | S ของตัวเอง | S ของตัวเอง | S ทั้งหมด |
+| `closed_dates` | S | S | S | S (เขียนผ่าน RPC) |
+| `push_tokens` | – | RPC เท่านั้น | RPC เท่านั้น | – |
+| `notification_outbox` | – | S ของตัวเอง | S ของตัวเอง | S ทั้งหมด |
+| `coupons` | – | S ของตัวเอง | S ของตัวเอง | S ทั้งหมด (เขียนผ่าน RPC) |
+| `pickup_events` | – | – | RPC เท่านั้น | S |
+| `qc_criteria` | – | S เฉพาะที่ `is_active` | S เฉพาะที่ `is_active` | S + RPC |
+| `qc_records` | – | S เฉพาะแถวของร้านตัวเอง (ผู้ขาย) | RPC เท่านั้น | S |
+| `payment_reconciliations` | – | – | – | S (เขียนผ่าน RPC) |
+
+- Storage: `private-docs/<auth.uid()>/qc/` — เจ้าหน้าที่อัปโหลดรูป QC ได้เฉพาะในโฟลเดอร์ของตัวเอง
+- service_role เรียก `svc_*` ได้ทั้งหมด ห้ามให้ anon/authenticated เรียก `svc_*` (มี test ตรวจใน `smoke_v3_12_security.sql`)
 
 ## 13. VERIFY / risk list (ยังไม่เคยยืนยันกับระบบจริง)
 
@@ -845,6 +1133,28 @@ where action = 'auth.login_failed' and at > now() - interval '1 day' order by at
 
 ---
 
+### 13.9 VERIFY ของ V3 (จาก `supabase/DESIGN-V3.md` ข้อ I — ตรวจก่อนเปิดรับจริง)
+
+1. **`ALTER TYPE … ADD VALUE`** ต้องรันเดี่ยวและ commit ก่อนไฟล์อื่น (ขั้น 2.13.1) — ยืนยันบน SQL Editor จริงด้วย `select enum_range(null::public.user_level);` (บน PGlite ผ่านแล้ว)
+2. **เนื้อหากฎหมาย** (เจ้าของโครงการ / ที่ปรึกษากฎหมายของโรงเรียน ไม่ใช่งานวิศวกรรม): ข้อความของ `terms` และ `privacy` ฉบับร่าง; ระยะเวลาเก็บรักษาข้อมูลออเดอร์ สลิป audit และหลักฐานความยินยอม เทียบกับสิทธิ์ขอให้ลบข้อมูลตาม PDPA; การเก็บ IP และ user agent ใน `user_consents`; ความรับผิดหากลูกค้าป่วยหลังรับประทานสินค้าที่ซื้อ (คำถามเปิดในแผนต้นทาง ตอนนี้เป็น placeholder ในร่างข้อกำหนด); การยินยอมของผู้ปกครองสำหรับนักเรียนที่เป็น staff; **MOU ฉบับจริง** ทั้งหมดนี้ต้องแก้ก่อนเปิดรับจริง
+   - Google Play กำหนดให้มีช่องทางขอลบบัญชี**นอกแอป** (หน้าเว็บหรืออีเมล) ที่ประกาศใน Data safety — การลบในแอปอย่างเดียวอาจไม่พอ (VERIFY)
+3. **การลบบัญชี:** SQL แตะตารางเก่าที่ชื่อคอลัมน์อาจต่างจาก dump เดิม (`conversations`, `messages`, `tickets`, `shop_followers`, `ai_chat_sessions`, `payment_slips`) ทุกคำสั่งมี guard แล้ว แต่ต้องทดสอบบน staging การลบ `auth.users` ทำโดย Edge `admin-account-cleanup` ไม่ใช่ SQL
+4. **Push:** endpoint FCM HTTP v1 และขั้นตอน OAuth JWT (ดู `supabase/DESIGN-V3.md` ข้อ D.2) และรหัส error ของ FCM; Android ต้องมี `google-services.json` และ build native ใหม่ (ดู `RELEASE-ANDROID.md` ข้อ 2.2); สิทธิ์ `POST_NOTIFICATIONS` (Android 13 ขึ้นไป) ต้องขอผ่าน runtime permission; `getDevicePushTokenAsync()` คืน FCM token บน Android เท่านั้น (iOS/APNs อยู่นอกขอบเขตรอบนี้); Expo Go และเว็บรับ push ระยะไกลไม่ได้; ชื่อฟิลด์ `NotificationBehavior` ของ SDK 56 (`shouldShowBanner`, `shouldShowList`)
+5. **pg_cron ทำงานเป็น UTC** และตารางเวลา `* * * * *` (ทุกนาที) ต้องใช้ได้กับแพ็กเกจของโปรเจกต์; `pg_net` จาก cron ไปยัง `push-dispatch` ใช้ Vault เดิม `plk.project_url` / `plk.cron.secret`
+6. **expo-document-picker บน Android:** ไฟล์ `.md` มักมี MIME เป็น `application/octet-stream` (จึงใช้ `*/*` และตรวจนามสกุลเอง); URI จาก `copyToCacheDirectory: true` ต้องอ่านได้ด้วย `expo-file-system/legacy`; จัดการ UTF-8 BOM; ทดสอบเอกสารขนาด 200 KB บนเครื่อง Android รุ่นเก่า (การแสดงผลด้วย `MarkdownView`)
+7. **เวลาตัดรอบ:** ใช้เวลายืนยันการชำระเงิน (`payments.paid_at`) ไม่ใช่เวลาโอนในสลิป สลิปที่แอดมินอนุมัติหลัง 20:00 จะถูกนับเป็นวันถัดไป ต้องยืนยันกับโรงเรียนหรือเปลี่ยนไปใช้ `payment_slips.trans_at` ใน `svc_mark_order_paid`; จำกัดออเดอร์นับเป็นออเดอร์ ไม่ใช่จำนวนชิ้น; การเลื่อนวันเต็มเกิดขึ้นเงียบ ๆ (ผู้ซื้อเห็นวันรับสุดท้ายหลังชำระ) ต้องยืนยัน UX กับโรงเรียน
+8. **สต็อกและ QC:** `stock` คือจำนวนที่ขายได้ (หักการจองแล้ว) การตีกลับที่เกินสต็อกจะเกิด shortfall ให้แอดมินตาม ต้องยืนยันว่าผู้ขายไม่คาดว่าการรับของจะเพิ่มสต็อกอัตโนมัติ
+9. **ความเป็นส่วนตัวของ staff:** นักเรียน staff เห็นชื่อ-นามสกุลผู้ซื้อและรายการสินค้าของทุกออเดอร์รับสินค้า ต้องยืนยันกับโรงเรียนและนโยบายความเป็นส่วนตัว (ส่วน 4 และ 9 ของร่าง); staff ไม่เห็นเบอร์โทรหรือที่อยู่
+10. **คูปองและการบัญชี:** มูลค่าที่เกินยอดที่ต้องชำระจะหายไป และการคืนเงินเป็นคูปองไม่อยู่ในรายงาน `payments` หรือ wallet (หนี้สินคูปองต้องบันทึกเอง); การกระทบยอดเทียบเฉพาะเงินเข้าบัญชีกับ `payments`
+11. **Soft launch checklist** (ทำบน staging ก่อน แล้ว production): ตั้ง `daily_order_cap` = 30; จ่ายก่อนและหลัง 20:00 และในวันศุกร์ ได้วันรับตามที่คาดไว้; เจ้าหน้าที่กด "พร้อมรับ" → push เข้าเครื่อง Android จริง; ผู้ปกครองกด "ถึงแล้ว" → รายการของเจ้าหน้าที่แสดง badge → ส่งมอบด้วยรหัส → KRI มีเวลาส่งมอบ; ไม่มารับ → หลัง 17:30 เป็น `unclaimed`; ตีกลับสินค้าพร้อมรูป → สต็อกลดและรายงานแสดงรูป; คืนเงินเป็นคูปอง → ใช้ได้ครั้งเดียวตอน checkout; กระทบยอดของวันนั้นและบันทึกแล้ว; ขอลบบัญชี → อนุมัติ → เข้าสู่ระบบไม่ได้
+12. รายการ VERIFY ของ V2 ในข้อ 13.1–13.8 ยังค้างเหมือนเดิม
+13. **ลำดับ deploy แอป V3 กับ `auth-flow` และ M2:** ผู้ใช้เดิมยังไม่มีความยินยอม และ `auth-flow` ใหม่ต้องได้รับเวอร์ชันเอกสาร ต้องทดสอบบน staging ด้วยแอป V2 เดิมว่าสมัคร/สั่งซื้อ/ล็อกอินเป็นอย่างไร (ดูขั้น 2.13) และยืนยันว่าแอป V3 ได้ผ่านก่อนเปิดให้ผู้ใช้จริง
+14. **`FCM_SERVICE_ACCOUNT` ผ่าน `supabase secrets set --env-file`** (กรณี PowerShell) ว่า CLI รับค่า JSON ที่มี `"` และ `\n` ถูกต้อง โดยตรวจด้วยการส่ง push ทดสอบจริง (ขั้น 3.4b และ 3.10 (g))
+15. **กรอบเวลาการตอบคำขอลบบัญชี** (มีผลต่อกฎหมาย): ระบบไม่ได้บังคับเวลาตอบกลับ ต้องกำหนดกรอบกับที่ปรึกษากฎหมาย
+16. **Android build และ prebuild:** `android/` ถูก commit แล้ว และยังไม่ได้ยืนยันว่าต้องรัน `expo prebuild` เพื่อนำ `google-services.json` และ plugin เข้าไป (ดู `RELEASE-ANDROID.md` ข้อ 2.2) บันทึกผลไว้ในรายการนี้เมื่อทำแล้ว
+
+---
+
 ## 14. Go-live checklist
 
 **ก่อนขั้น 1 (production)**
@@ -878,6 +1188,21 @@ where action = 'auth.login_failed' and at > now() - interval '1 day' order by at
 - [ ] ลบ `MIGRATION_SECRET`
 - [ ] ตั้ง `ai_chat_enabled` และวงเงิน AI หลังมั่นใจแล้ว (ไม่ตั้งทันที)
 - [ ] ตั้งค่า PromptPay และ slip provider (ตรวจสลิปจริงด้วยยอดเล็ก) ก่อนเปิดรับชำระเงิน
+
+**V3 — ก่อนขั้น 2.13 (migration V3)**
+- [ ] backup production แล้ว (ข้อ 7)
+- [ ] `node run.mjs --second-pass --smoke` ผ่านบนเครื่อง และ staging รันขั้น 2.13 ครบ 14 ไฟล์
+- [ ] `20261013000100_staff_role_enum.sql` จะรันเดี่ยวก่อนเสมอ และตรวจ `enum_range` แล้ว
+- [ ] ทดสอบแอป V2 เดิมบน staging แล้วว่ายังสมัคร/สั่งซื้อ/ล็อกอินได้ หรือมีแอป V3 พร้อมแล้ว (ข้อ 13.9 #13)
+
+**V3 — ก่อนปล่อยแอป V3 และเปิดรับออเดอร์จริง**
+- [ ] เอกสาร `terms`, `privacy` และ MOU ฉบับจริงถูกอัปโหลดแล้ว (ข้อ 3.10 (a)); ไม่มีร่างหรือค่าทดสอบเหลือ
+- [ ] `google-services.json` อยู่ที่ที่กำหนด, build Android ใหม่, ทดสอบ push บนเครื่องจริง, `POST_NOTIFICATIONS` ทำงาน (`RELEASE-ANDROID.md` ข้อ 2.2)
+- [ ] `FCM_SERVICE_ACCOUNT` ตั้งแล้ว และ `notification_outbox` เป็น `sent` จริง
+- [ ] มีเจ้าหน้าที่ staff อย่างน้อย 1 คน (บัญชีของตัวเอง) ทดสอบ QC, พร้อมรับ และส่งมอบด้วยรหัสได้
+- [ ] ตั้งค่าข้อ 3.10 (b)–(f) ครบ และเพิ่มวันหยุดของภาคเรียนใน `admin/closed-dates`
+- [ ] ตั้ง `daily_order_cap` = 30 ตอน soft launch และ `orders_paused` = false เฉพาะหลังทุกข้อข้างบนผ่าน
+- [ ] ผ่าน Soft launch checklist (ข้อ 13.9 #11)
 
 **ก่อนขั้น 8 (contract)**
 - [ ] ข้อ 3 ขั้น 8 เงื่อนไขครบ

@@ -1,7 +1,7 @@
 // _shared/auth.ts
-// Owner: BE-1
+// Owner: BE-1 (V3: level union + needs_consent + requireStaff)
 //
-// requireUser/requireAdmin: ยืนยันตัวตนผู้เรียก Edge Function โดยเรียก
+// requireUser/requireAdmin/requireStaff: ยืนยันตัวตนผู้เรียก Edge Function โดยเรียก
 // public.get_my_profile() ผ่าน userClient (แนบ JWT ของผู้เรียก) ซึ่งจะคืนค่า
 // null/error ถ้าเซสชันยังไม่ผ่าน 2FA (เพราะ app.current_user_id() คืน null)
 // — นี่คือจุดเดียวที่บังคับ 2FA สำหรับทุก Edge Function ที่ต้องใช้สิทธิ์ผู้ใช้
@@ -12,8 +12,10 @@ import { AppError } from "./errors.ts";
 export interface Profile {
   id: number;
   username: string;
-  level: "user" | "admin";
+  level: "user" | "staff" | "admin";
   status: "active" | "suspended";
+  /** true เมื่อผู้ใช้ยังไม่ได้ยอมรับเอกสารเวอร์ชันปัจจุบัน (ข้อกำหนด/นโยบาย) */
+  needs_consent: boolean;
   first_name: string | null;
   last_name: string | null;
   email: string | null;
@@ -100,6 +102,16 @@ export async function requireAdmin(req: Request): Promise<RequireUserResult> {
   const result = await requireUser(req);
   if (result.profile.level !== "admin") {
     throw new AppError("FORBIDDEN", 403, "ต้องเป็นผู้ดูแลระบบ");
+  }
+  return result;
+}
+
+/** เจ้าหน้าที่หน้างาน (staff) หรือแอดมิน — ตรงกับ app.is_onsite_staff() */
+export async function requireStaff(req: Request): Promise<RequireUserResult> {
+  const result = await requireUser(req);
+  const level = result.profile.level;
+  if (level !== "staff" && level !== "admin") {
+    throw new AppError("FORBIDDEN", 403, "เฉพาะเจ้าหน้าที่หน้างาน");
   }
   return result;
 }

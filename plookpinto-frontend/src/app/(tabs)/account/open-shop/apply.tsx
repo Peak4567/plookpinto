@@ -1,9 +1,12 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { Redirect, useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import { Redirect, useFocusEffect, useRouter, type Href } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { MarkdownView } from '../../../../components/MarkdownView';
 import { useAuth } from '../../../../context/AuthContext';
+import { acceptLegalDocuments, getCurrentLegalDocuments, type LegalDocument } from '../../../../lib/api/legal';
+import { ApiError } from '../../../../lib/api/core';
 import { toThaiMessage } from '../../../../lib/errors';
 import { prepareImage } from '../../../../lib/image';
 import { getMyShop, submitShopApplication } from '../../../../lib/api/seller';
@@ -132,6 +135,45 @@ export default function ApplyShopScreen() {
     }, [fetchShop, status])
   );
 
+  // --- MOU (seller_mou, DESIGN-V3 C.1 / E.4): must be read to the end and ticked before submit.
+  const [mou, setMou] = useState<LegalDocument | null>(null);
+  const [mouLoading, setMouLoading] = useState(true);
+  const [mouError, setMouError] = useState(false);
+  const [mouExpanded, setMouExpanded] = useState(false);
+  const [mouReadToEnd, setMouReadToEnd] = useState(false);
+  const [mouTicked, setMouTicked] = useState(false);
+  const [mouViewportH, setMouViewportH] = useState(0);
+  const [mouContentH, setMouContentH] = useState(0);
+  const [consentError, setConsentError] = useState<string | null>(null);
+
+  const loadMou = useCallback(async () => {
+    setMouLoading(true);
+    setMouError(false);
+    try {
+      const docs = await getCurrentLegalDocuments({ p_doc_types: ['seller_mou'] });
+      const current = docs.find((d) => d.doc_type === 'seller_mou') ?? null;
+      setMou(current);
+      setMouReadToEnd(false);
+      setMouTicked(false);
+    } catch {
+      setMou(null);
+      setMouError(true);
+    } finally {
+      setMouLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMou();
+  }, [loadMou]);
+
+  // A short MOU fits the box entirely: count it as read once it is rendered.
+  useEffect(() => {
+    if (mouExpanded && mouViewportH > 0 && mouContentH > 0 && mouContentH <= mouViewportH + 4) {
+      setMouReadToEnd(true);
+    }
+  }, [mouExpanded, mouViewportH, mouContentH]);
+
   if (status === 'loading') {
     return (
       <View className="flex-1 bg-[#f8f9fa] items-center justify-center">
@@ -156,6 +198,11 @@ export default function ApplyShopScreen() {
 
   const handleSubmit = async () => {
     if (shopStatus === 'pending') return;
+    setConsentError(null);
+    if (!mou || !mouTicked) {
+      Alert.alert('แจ้งเตือน', 'กรุณาอ่านและยอมรับบันทึกข้อตกลง (MOU) สำหรับผู้ขายก่อนส่งใบสมัคร');
+      return;
+    }
     if (!shopName.trim()) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อร้านค้า');
       return;
@@ -187,6 +234,12 @@ export default function ApplyShopScreen() {
 
     setIsSubmitting(true);
     try {
+      // Record the MOU acceptance (version from the contract) before the application itself.
+      await acceptLegalDocuments({
+        p_items: [{ doc_type: 'seller_mou', version: mou.version }],
+        p_source: 'shop_apply',
+      });
+
       const uploadDoc = async (
         asset: PickedAsset | null,
         existingPath: string | null
@@ -226,7 +279,18 @@ export default function ApplyShopScreen() {
         { text: 'ตกลง', onPress: () => (router.canGoBack() ? router.back() : router.replace('/account')) },
       ]);
     } catch (error) {
-      Alert.alert('ผิดพลาด', toThaiMessage(error));
+      if (error instanceof ApiError && error.code === 'CONSENT_OUTDATED') {
+        // A newer MOU was published while the form was open: re-read it and ask to tick again.
+        setMouTicked(false);
+        setMouReadToEnd(false);
+        setMouExpanded(true);
+        loadMou();
+        setConsentError(toThaiMessage(error));
+      } else if (error instanceof ApiError && error.code === 'CONSENT_REQUIRED') {
+        setConsentError(toThaiMessage(error));
+      } else {
+        Alert.alert('ผิดพลาด', toThaiMessage(error));
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -425,11 +489,103 @@ export default function ApplyShopScreen() {
             />
           </View>
 
+          {showForm && (
+            <View className="bg-white rounded-xl border border-slate-200 p-4 mb-4">
+              <Text className="text-sm font-ibm-bold text-slate-800 mb-1 border-b border-slate-100 pb-2">
+                บันทึกข้อตกลง (MOU) ผู้ขาย
+              </Text>
+
+              {mouLoading ? (
+                <View className="items-center py-4">
+                  <ActivityIndicator size="small" color="#5b8c4d" />
+                </View>
+              ) : mouError || !mou ? (
+                <View className="items-center py-4">
+                  <Text className="text-xs font-ibm-bold text-red-500 text-center">โหลด MOU ไม่สำเร็จ</Text>
+                  <TouchableOpacity onPress={loadMou} className="mt-2 py-1">
+                    <Text className="text-xs font-ibm-bold text-[#5b8c4d]">ลองใหม่</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View className="mt-3">
+                  <TouchableOpacity
+                    onPress={() => setMouExpanded((v) => !v)}
+                    className="flex-row items-center justify-between bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5"
+                  >
+                    <Text className="text-xs font-ibm-bold text-slate-700 flex-1 pr-2">
+                      {mouExpanded ? 'ซ่อนเนื้อหา MOU' : 'อ่าน MOU'} (เวอร์ชัน {mou.version})
+                    </Text>
+                    <FontAwesome name={mouExpanded ? 'chevron-up' : 'chevron-down'} size={12} color="#5b8c4d" />
+                  </TouchableOpacity>
+
+                  {mouExpanded && (
+                    <View className="mt-2 border border-slate-200 rounded-xl bg-white overflow-hidden">
+                      <ScrollView
+                        style={{ maxHeight: 280 }}
+                        nestedScrollEnabled
+                        onLayout={(e) => setMouViewportH(e.nativeEvent.layout.height)}
+                        onContentSizeChange={(_w, h) => setMouContentH(h)}
+                        onScroll={(e) => {
+                          const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+                          if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 24) {
+                            setMouReadToEnd(true);
+                          }
+                        }}
+                        scrollEventThrottle={100}
+                        contentContainerStyle={{ padding: 12 }}
+                      >
+                        <MarkdownView source={mou.content_md} />
+                      </ScrollView>
+                    </View>
+                  )}
+
+                  {!mouReadToEnd && (
+                    <Text className="text-[10px] font-ibm-bold text-slate-400 mt-2">
+                      กรุณาอ่าน MOU จนจบก่อนจึงจะติ๊กยอมรับได้
+                    </Text>
+                  )}
+
+                  <TouchableOpacity
+                    onPress={() => setMouTicked((v) => !v)}
+                    disabled={!mouReadToEnd || isSubmitting}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: mouTicked, disabled: !mouReadToEnd }}
+                    className="flex-row items-start mt-3"
+                  >
+                    <FontAwesome
+                      name={mouTicked ? 'check-square' : 'square-o'}
+                      size={20}
+                      color={mouReadToEnd ? (mouTicked ? '#5b8c4d' : '#94a3b8') : '#cbd5e1'}
+                      style={{ marginTop: 1 }}
+                    />
+                    <Text
+                      className={`flex-1 text-xs font-ibm-bold ml-2.5 leading-5 ${
+                        mouReadToEnd ? 'text-slate-700' : 'text-slate-400'
+                      }`}
+                    >
+                      ฉันยอมรับบันทึกข้อตกลง (MOU) สำหรับผู้ขาย (เวอร์ชัน {mou.version})
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity onPress={() => router.push('/legal/seller_mou' as Href)} className="mt-2 self-start py-1">
+                    <Text className="text-xs font-ibm-bold text-[#5b8c4d] underline">อ่าน MOU ฉบับเต็ม</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {consentError && (
+                <View className="bg-red-50 border border-red-200 rounded-xl p-3 mt-3">
+                  <Text className="text-xs font-ibm-bold text-red-600">{consentError}</Text>
+                </View>
+              )}
+            </View>
+          )}
+
           <TouchableOpacity
             onPress={handleSubmit}
-            disabled={isSubmitting || shopStatus === 'pending'}
+            disabled={isSubmitting || shopStatus === 'pending' || !mou || !mouTicked}
             className={`rounded-xl py-3.5 items-center justify-center ${
-              shopStatus === 'pending' ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+              shopStatus === 'pending' || !mouTicked ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
             }`}
           >
             {isSubmitting ? (

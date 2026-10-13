@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { adminListShopApplications, adminReviewShop } from '../../../../lib/api/admin';
 import { toThaiMessage } from '../../../../lib/errors';
+import { formatThaiDateShort } from '../../../../lib/labels';
+import { getPublicSettings } from '../../../../lib/settings';
 import { getSignedUrl } from '../../../../lib/supabase';
 import type { AdminShopApplication } from '../../../../types/api';
 
@@ -46,6 +48,13 @@ export default function AdminApproveShopsScreen() {
   const [activeTab, setActiveTab] = useState<TabKey>('pending');
   const [loadingId, setLoadingId] = useState<number | null>(null);
   const decisionSubmitRef = useRef(false);
+  const [currentMouVersion, setCurrentMouVersion] = useState<number | null>(null);
+
+  useEffect(() => {
+    getPublicSettings()
+      .then((settings) => setCurrentMouVersion(settings?.legal?.seller_mou ?? null))
+      .catch(() => setCurrentMouVersion(null));
+  }, []);
 
   const [rejectModalVisible, setRejectModalVisible] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<AdminShopApplication | null>(null);
@@ -268,6 +277,30 @@ export default function AdminApproveShopsScreen() {
                     <Text className="font-ibm text-xs text-red-400 mt-1">{row.shop.reason}</Text>
                   </View>
                 )}
+
+                {(() => {
+                  // MOU acceptance recorded on the shop row (DESIGN-V3 B.4). Informational only.
+                  const mouVersion = typeof row.shop.mou_version === 'number' ? row.shop.mou_version : null;
+                  const mouAcceptedAt = typeof row.shop.mou_accepted_at === 'string' ? row.shop.mou_accepted_at : null;
+                  const isCurrent = mouVersion !== null && currentMouVersion !== null && mouVersion === currentMouVersion;
+                  return (
+                    <View className="mx-4 mb-4 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                      <View className="flex-row items-center justify-between">
+                        <Text className="font-ibm-bold text-[10px] text-slate-500">MOU ที่ยอมรับ</Text>
+                        {mouVersion !== null && currentMouVersion !== null && !isCurrent && (
+                          <View className="bg-red-100 rounded-full px-2 py-0.5">
+                            <Text className="font-ibm-bold text-[10px] text-red-600">ไม่ใช่เวอร์ชันปัจจุบัน</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text className="font-ibm text-xs text-slate-700 mt-1">
+                        {mouVersion === null
+                          ? 'ยังไม่ได้ยอมรับ MOU'
+                          : `เวอร์ชัน ${mouVersion}${mouAcceptedAt ? ` เมื่อ ${formatThaiDateShort(mouAcceptedAt)}` : ''}`}
+                      </Text>
+                    </View>
+                  );
+                })()}
 
                 {row.shop.status === 'pending' && (
                   <View className="px-4 pb-4 pt-1 flex-row">

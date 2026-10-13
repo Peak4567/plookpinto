@@ -204,6 +204,17 @@ export default function AccountScreen() {
           })}
         </View>
 
+        {isLoggedIn && (userLevel === 'staff' || userLevel === 'admin') && (
+          <View className="mx-4 mt-4">
+            <Link href={'/staff' as any} asChild>
+              <TouchableOpacity className="bg-white rounded-xl py-3.5 items-center justify-center border border-slate-200 active:bg-slate-50 flex-row">
+                <FontAwesome name="id-badge" size={14} color="#2563eb" />
+                <Text className="text-xs font-ibm-bold text-slate-700 tracking-wide ml-2">งานทีมงาน (เจ้าหน้าที่)</Text>
+              </TouchableOpacity>
+            </Link>
+          </View>
+        )}
+
         {isLoggedIn && userLevel === 'admin' && (
           <View className="mx-4 mt-4">
             <Link href="/admin" asChild>

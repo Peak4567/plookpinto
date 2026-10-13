@@ -26,6 +26,15 @@ const REFUND_STATUS_LABEL: Record<OrderDetailRefund['status'], string> = {
   cancelled: 'ยกเลิกแล้ว',
 };
 
+/**
+ * Amount the buyer may still claim. Paid orders: total − refunded. C8 free orders (total 0, paid fully
+ * by coupon): capped at the coupon discount that was used, minus what was already refunded.
+ */
+function refundableAmount(o: GetOrderDetailOutput['order']): number {
+  if (o.total_amount <= 0) return Math.max(0, o.coupon_discount_amount - o.refunded_amount);
+  return Math.max(0, o.total_amount - o.refunded_amount);
+}
+
 export default function OrderRefundScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string | string[] }>();
@@ -60,7 +69,7 @@ export default function OrderRefundScreen() {
           const detail = await getOrderDetail({ p_order_id: orderId });
           if (!isActive) return;
           setOrder(detail);
-          const remaining = detail.order.total_amount - detail.order.refunded_amount;
+          const remaining = refundableAmount(detail.order);
           setAmountText(remaining > 0 ? remaining.toFixed(2) : '');
         } catch {
           if (isActive) setHasError(true);
@@ -81,9 +90,13 @@ export default function OrderRefundScreen() {
       Alert.alert('แจ้งเตือน', `แนบรูปหลักฐานได้สูงสุด ${MAX_EVIDENCE} รูป`);
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
-    if (!result.canceled && result.assets[0]) {
-      setEvidenceUris((prev) => [...prev, result.assets[0].uri]);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
+      if (!result.canceled && result.assets[0]) {
+        setEvidenceUris((prev) => [...prev, result.assets[0].uri]);
+      }
+    } catch (error) {
+      Alert.alert('เลือกรูปไม่สำเร็จ', toThaiMessage(error));
     }
   };
 
@@ -93,8 +106,8 @@ export default function OrderRefundScreen() {
 
   const handleSubmit = async () => {
     if (submittingRef.current || orderId === null || !order) return;
-    const remaining = order.order.total_amount - order.order.refunded_amount;
-    const amount = parseMoney(amountText, { min: 0.01, max: remaining });
+    const remaining = refundableAmount(order.order);
+    const amount = remaining > 0 ? parseMoney(amountText, { min: 0.01, max: remaining }) : null;
     if (reason.trim().length < 5) {
       Alert.alert('แจ้งเตือน', 'กรุณาระบุเหตุผลการขอคืนเงินอย่างน้อย 5 ตัวอักษร');
       return;
@@ -181,7 +194,10 @@ export default function OrderRefundScreen() {
           <View className="bg-white rounded-xl border border-slate-200 p-4 mb-4">
             <Text className="font-ibm-bold text-sm text-slate-800">{order.order.order_no}</Text>
             <Text className="font-ibm text-xs text-slate-500 mt-1">
-              ยอดชำระ ฿{order.order.total_amount.toLocaleString()} · คืนเงินแล้ว ฿{order.order.refunded_amount.toLocaleString()}
+              {order.order.total_amount <= 0
+                ? `ชำระด้วยคูปอง ฿${order.order.coupon_discount_amount.toLocaleString()}`
+                : `ยอดชำระ ฿${order.order.total_amount.toLocaleString()}`}
+              {' · '}คืนเงินแล้ว ฿{order.order.refunded_amount.toLocaleString()}
             </Text>
           </View>
 

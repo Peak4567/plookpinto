@@ -14,6 +14,16 @@ interface Banner {
   isActive: boolean;
 }
 
+/** `HH:MM` 24-hour clock (B.6 `time` columns). */
+const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+function isHHMM(value: string): boolean {
+  return HHMM_RE.test(value.trim());
+}
+function hhmmToMinutes(value: string): number {
+  const [h, m] = value.trim().split(':').map(Number);
+  return h * 60 + m;
+}
+
 export default function AdvancedSystemSettingsScreen() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -54,8 +64,23 @@ export default function AdvancedSystemSettingsScreen() {
   const [paymentGraceMinutes, setPaymentGraceMinutes] = useState('15');
   const [topupMinAmount, setTopupMinAmount] = useState('20');
   const [topupMaxAmount, setTopupMaxAmount] = useState('50000');
-  const [refundWindowDays, setRefundWindowDays] = useState('7');
   const [aiChatEnabled, setAiChatEnabled] = useState(false);
+
+  // FE-5 / DESIGN-V3 B.6: school pickup (ประตู 7), order controls, refund window (hours), coupons.
+  const [pickupEnabled, setPickupEnabled] = useState(true);
+  const [shippingEnabled, setShippingEnabled] = useState(true);
+  const [orderCutoffTime, setOrderCutoffTime] = useState('20:00');
+  const [pickupStartTime, setPickupStartTime] = useState('15:30');
+  const [pickupDeadlineTime, setPickupDeadlineTime] = useState('17:30');
+  const [pickupReminderMinutes, setPickupReminderMinutes] = useState('15');
+  const [pickupLocationText, setPickupLocationText] = useState('');
+  const [dailyOrderCap, setDailyOrderCap] = useState('');
+  const [weekendsClosed, setWeekendsClosed] = useState(true);
+  const [pickupMaxAdvanceDays, setPickupMaxAdvanceDays] = useState('14');
+  const [ordersPaused, setOrdersPaused] = useState(false);
+  const [ordersPausedMessage, setOrdersPausedMessage] = useState('');
+  const [refundWindowHours, setRefundWindowHours] = useState('24');
+  const [couponValidDays, setCouponValidDays] = useState('30');
 
   const fetchSystemSettings = async () => {
     try {
@@ -92,8 +117,23 @@ export default function AdvancedSystemSettingsScreen() {
         setPaymentGraceMinutes(String(settings.payment_grace_minutes ?? 15));
         setTopupMinAmount(String(settings.topup_min_amount ?? 20));
         setTopupMaxAmount(String(settings.topup_max_amount ?? 50000));
-        setRefundWindowDays(String(settings.refund_window_days ?? 7));
         setAiChatEnabled(settings.ai_chat_enabled ?? false);
+
+        setPickupEnabled(settings.pickup_enabled ?? true);
+        setShippingEnabled(settings.shipping_enabled ?? true);
+        // `time` columns come back as 'HH:MM:SS'; the form edits 'HH:MM'.
+        setOrderCutoffTime(String(settings.order_cutoff_time ?? '20:00').slice(0, 5));
+        setPickupStartTime(String(settings.pickup_start_time ?? '15:30').slice(0, 5));
+        setPickupDeadlineTime(String(settings.pickup_deadline_time ?? '17:30').slice(0, 5));
+        setPickupReminderMinutes(String(settings.pickup_reminder_minutes ?? 15));
+        setPickupLocationText(settings.pickup_location_text ?? '');
+        setDailyOrderCap(settings.daily_order_cap == null ? '' : String(settings.daily_order_cap));
+        setWeekendsClosed(settings.weekends_closed ?? true);
+        setPickupMaxAdvanceDays(String(settings.pickup_max_advance_days ?? 14));
+        setOrdersPaused(settings.orders_paused ?? false);
+        setOrdersPausedMessage(settings.orders_paused_message ?? '');
+        setRefundWindowHours(String(settings.refund_window_hours ?? 24));
+        setCouponValidDays(String(settings.coupon_valid_days ?? 30));
 
         const supportsVersion = 'latest_version' in settings;
         setSupportsVersionPolicy(supportsVersion);
@@ -274,9 +314,55 @@ export default function AdvancedSystemSettingsScreen() {
       Alert.alert('ข้อผิดพลาด', 'กรุณากรอกยอดเติมเงินสูงสุดให้ถูกต้อง (ต้องไม่น้อยกว่ายอดขั้นต่ำ)');
       return;
     }
-    const refundWindowNum = parseIntStrict(refundWindowDays, { min: 0, max: 90 });
-    if (refundWindowNum === null) {
-      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกระยะเวลาขอคืนเงินให้ถูกต้อง (0-90 วัน)');
+    // FE-5 / B.6 validation (server CHECK constraints are the final guard).
+    if (!pickupEnabled && !shippingEnabled) {
+      Alert.alert('ข้อผิดพลาด', 'ต้องเปิดอย่างน้อยหนึ่งวิธีรับสินค้า (รับที่โรงเรียน หรือ จัดส่งพัสดุ)');
+      return;
+    }
+    if (!isHHMM(orderCutoffTime) || !isHHMM(pickupStartTime) || !isHHMM(pickupDeadlineTime)) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกเวลาในรูปแบบ HH:MM (24 ชั่วโมง) ให้ครบทุกช่อง');
+      return;
+    }
+    if (hhmmToMinutes(pickupDeadlineTime) <= hhmmToMinutes(pickupStartTime)) {
+      Alert.alert('ข้อผิดพลาด', 'เวลาปิดรับของต้องมากกว่าเวลาเริ่มรับของ');
+      return;
+    }
+    const reminderNum = parseIntStrict(pickupReminderMinutes, { min: 1, max: 120 });
+    if (reminderNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกเวลาแจ้งเตือนก่อนปิดรับ (1-120 นาที)');
+      return;
+    }
+    const locationTrimmed = pickupLocationText.trim();
+    if (locationTrimmed === '' || locationTrimmed.length > 120) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกจุดรับสินค้า (1-120 ตัวอักษร)');
+      return;
+    }
+    let capNum: number | null = null;
+    if (dailyOrderCap.trim() !== '') {
+      capNum = parseIntStrict(dailyOrderCap, { min: 1, max: 5000 });
+      if (capNum === null) {
+        Alert.alert('ข้อผิดพลาด', 'จำกัดออเดอร์ต่อวันต้องเป็นจำนวนเต็ม 1-5000 หรือเว้นว่างเพื่อไม่จำกัด');
+        return;
+      }
+    }
+    const advanceNum = parseIntStrict(pickupMaxAdvanceDays, { min: 1, max: 60 });
+    if (advanceNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกจำนวนวันจองล่วงหน้า (1-60 วัน)');
+      return;
+    }
+    const pausedMessageTrimmed = ordersPausedMessage.trim();
+    if (pausedMessageTrimmed.length > 200) {
+      Alert.alert('ข้อผิดพลาด', 'ข้อความแจ้งปิดรับออเดอร์ต้องไม่เกิน 200 ตัวอักษร');
+      return;
+    }
+    const refundHoursNum = parseIntStrict(refundWindowHours, { min: 1, max: 720 });
+    if (refundHoursNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกระยะเวลาขอเคลมหลังรับสินค้า (1-720 ชั่วโมง)');
+      return;
+    }
+    const couponDaysNum = parseIntStrict(couponValidDays, { min: 1, max: 365 });
+    if (couponDaysNum === null) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกอายุคูปองให้ถูกต้อง (1-365 วัน)');
       return;
     }
 
@@ -338,7 +424,20 @@ export default function AdvancedSystemSettingsScreen() {
         payment_grace_minutes: paymentGraceNum,
         topup_min_amount: topupMinNum,
         topup_max_amount: topupMaxNum,
-        refund_window_days: refundWindowNum,
+        pickup_enabled: pickupEnabled,
+        shipping_enabled: shippingEnabled,
+        order_cutoff_time: orderCutoffTime.trim(),
+        pickup_start_time: pickupStartTime.trim(),
+        pickup_deadline_time: pickupDeadlineTime.trim(),
+        pickup_reminder_minutes: reminderNum,
+        pickup_location_text: locationTrimmed,
+        daily_order_cap: capNum,
+        weekends_closed: weekendsClosed,
+        pickup_max_advance_days: advanceNum,
+        orders_paused: ordersPaused,
+        orders_paused_message: pausedMessageTrimmed === '' ? null : pausedMessageTrimmed,
+        refund_window_hours: refundHoursNum,
+        coupon_valid_days: couponDaysNum,
         // ai_chat_enabled intentionally NOT written here — /admin/ai is the single source of
         // truth for that toggle (see code review note); this screen only displays it read-only.
       };
@@ -363,7 +462,14 @@ export default function AdvancedSystemSettingsScreen() {
       Alert.alert("สำเร็จ!", "อัปเดตโครงสร้างระบบและสิทธิ์การใช้งานลงฐานข้อมูลเรียบร้อยแล้ว");
     } catch (error) {
       console.error('Save system settings error:', error);
-      Alert.alert('ข้อผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถบันทึกการปรับเปลี่ยนไปยังฐานข้อมูลได้');
+      // Supabase PostgrestError is not an Error instance; read `.message` (CHECK violations land here).
+      const rawMessage = (error as { message?: unknown } | null)?.message;
+      Alert.alert(
+        'ข้อผิดพลาด',
+        typeof rawMessage === 'string' && rawMessage.trim() !== ''
+          ? `บันทึกไม่สำเร็จ: ${rawMessage}`
+          : 'ไม่สามารถบันทึกการปรับเปลี่ยนไปยังฐานข้อมูลได้'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -625,9 +731,105 @@ export default function AdvancedSystemSettingsScreen() {
             <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ยอดเติมเงินสูงสุด (฿)</Text>
             <TextInput value={topupMaxAmount} keyboardType="decimal-pad" onChangeText={setTopupMaxAmount} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
           </View>
+        </View>
+
+        <View className="px-4 mb-2">
+          <Text className="font-ibm-bold text-sm text-slate-800">การเคลมและคูปอง</Text>
+        </View>
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-8">
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">เวลาขอเคลมหลังรับสินค้า (ชั่วโมง, 1-720)</Text>
+            <Text className="font-ibm text-[10px] text-slate-400 mb-2 ml-1">นับจากเวลารับสินค้า (รับที่โรงเรียน) หรือเวลาสำเร็จ (จัดส่ง)</Text>
+            <TextInput value={refundWindowHours} keyboardType="number-pad" onChangeText={setRefundWindowHours} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
           <View>
-            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ระยะเวลาที่ขอคืนเงินได้หลังสำเร็จ (วัน)</Text>
-            <TextInput value={refundWindowDays} keyboardType="numeric" onChangeText={setRefundWindowDays} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">อายุคูปอง (วัน, 1-365)</Text>
+            <TextInput value={couponValidDays} keyboardType="number-pad" onChangeText={setCouponValidDays} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+        </View>
+
+        <View className="px-4 mb-2">
+          <Text className="font-ibm-bold text-sm text-slate-800">การรับสินค้าที่โรงเรียน (ประตู 7)</Text>
+        </View>
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-6">
+          <View className="flex-row items-center justify-between pb-4 border-b border-slate-100">
+            <View className="flex-1 pr-4">
+              <Text className="font-ibm-bold text-sm text-slate-800">เปิดรับสินค้าที่โรงเรียน</Text>
+              <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">ผู้ซื้อเลือกรับที่ประตู 7 ได้</Text>
+            </View>
+            <Switch trackColor={{ false: '#cbd5e1', true: '#86efac' }} thumbColor={pickupEnabled ? '#10b981' : '#f1f5f9'} value={pickupEnabled} onValueChange={(v) => {
+              if (!v && !shippingEnabled) {
+                Alert.alert('ไม่สามารถปิดได้', 'ต้องเปิดอย่างน้อยหนึ่งวิธีรับสินค้า');
+                return;
+              }
+              setPickupEnabled(v);
+            }} />
+          </View>
+          <View className="flex-row items-center justify-between py-4 border-b border-slate-100">
+            <View className="flex-1 pr-4">
+              <Text className="font-ibm-bold text-sm text-slate-800">เปิดจัดส่งพัสดุ</Text>
+              <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">ผู้ซื้อเลือกจัดส่งทางพัสดุได้</Text>
+            </View>
+            <Switch trackColor={{ false: '#cbd5e1', true: '#86efac' }} thumbColor={shippingEnabled ? '#10b981' : '#f1f5f9'} value={shippingEnabled} onValueChange={(v) => {
+              if (!v && !pickupEnabled) {
+                Alert.alert('ไม่สามารถปิดได้', 'ต้องเปิดอย่างน้อยหนึ่งวิธีรับสินค้า');
+                return;
+              }
+              setShippingEnabled(v);
+            }} />
+          </View>
+
+          <View className="mt-4 mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ตัดรอบสั่งซื้อ (HH:MM)</Text>
+            <TextInput value={orderCutoffTime} onChangeText={setOrderCutoffTime} placeholder="20:00" maxLength={5} autoCapitalize="none" className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">เริ่มรับของ (HH:MM)</Text>
+            <TextInput value={pickupStartTime} onChangeText={setPickupStartTime} placeholder="15:30" maxLength={5} autoCapitalize="none" className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ปิดรับของ (HH:MM) — ต้องมากกว่าเวลาเริ่มรับ</Text>
+            <TextInput value={pickupDeadlineTime} onChangeText={setPickupDeadlineTime} placeholder="17:30" maxLength={5} autoCapitalize="none" className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">แจ้งเตือนก่อนปิดรับ (นาที, 1-120)</Text>
+            <TextInput value={pickupReminderMinutes} keyboardType="number-pad" onChangeText={setPickupReminderMinutes} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">จุดรับสินค้า (สูงสุด 120 ตัวอักษร)</Text>
+            <TextInput value={pickupLocationText} onChangeText={setPickupLocationText} maxLength={120} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">จำกัดออเดอร์ต่อวัน (ว่าง = ไม่จำกัด, 1-5000)</Text>
+            <TextInput value={dailyOrderCap} onChangeText={setDailyOrderCap} keyboardType="number-pad" placeholder="ไม่จำกัด" placeholderTextColor="#94a3b8" className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">จองล่วงหน้าได้สูงสุด (วัน, 1-60)</Text>
+            <TextInput value={pickupMaxAdvanceDays} keyboardType="number-pad" onChangeText={setPickupMaxAdvanceDays} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="flex-row items-center justify-between pt-2">
+            <View className="flex-1 pr-4">
+              <Text className="font-ibm-bold text-sm text-slate-800">ปิดรับสินค้าเสาร์-อาทิตย์</Text>
+              <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">วันเสาร์และอาทิตย์ไม่มีรอบรับสินค้า</Text>
+            </View>
+            <Switch trackColor={{ false: '#cbd5e1', true: '#86efac' }} thumbColor={weekendsClosed ? '#10b981' : '#f1f5f9'} value={weekendsClosed} onValueChange={setWeekendsClosed} />
+          </View>
+        </View>
+
+        <View className="px-4 mb-2">
+          <Text className="font-ibm-bold text-sm text-slate-800">ควบคุมการรับออเดอร์</Text>
+        </View>
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-6">
+          <View className="flex-row items-center justify-between pb-4 border-b border-slate-100">
+            <View className="flex-1 pr-4">
+              <Text className="font-ibm-bold text-sm text-slate-800">หยุดรับออเดอร์ใหม่ชั่วคราว</Text>
+              <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">ออเดอร์ที่มีอยู่แล้วยังดำเนินการต่อได้ (แอดมินสั่งซื้อได้เสมอ)</Text>
+            </View>
+            <Switch trackColor={{ false: '#cbd5e1', true: '#fca5a5' }} thumbColor={ordersPaused ? '#ef4444' : '#f1f5f9'} value={ordersPaused} onValueChange={setOrdersPaused} />
+          </View>
+          <View className="mt-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ข้อความแจ้งผู้ซื้อ (ไม่บังคับ, สูงสุด 200 ตัวอักษร)</Text>
+            <TextInput value={ordersPausedMessage} onChangeText={setOrdersPausedMessage} maxLength={200} multiline placeholder="เช่น ปิดรับออเดอร์ชั่วคราวช่วงสอบ" placeholderTextColor="#94a3b8" className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
           </View>
         </View>
 

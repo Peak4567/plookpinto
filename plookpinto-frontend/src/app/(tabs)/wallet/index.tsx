@@ -3,6 +3,7 @@ import { Link, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
+import { listMyCoupons } from '../../../lib/api/coupons';
 import { formatDateTime } from '../../../lib/format';
 import { supabase } from '../../../lib/supabase';
 
@@ -31,6 +32,8 @@ export default function WalletScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Number of usable (active) coupons; null while unknown. A failure here never blocks the wallet.
+  const [activeCouponCount, setActiveCouponCount] = useState<number | null>(null);
 
   const isLoggedIn = status === 'signedIn';
   const balance = profile?.wallet_balance ?? 0;
@@ -59,6 +62,12 @@ export default function WalletScreen() {
             return;
           }
           setTransactions((txs || []).map((t) => ({ ...t, created_at: formatDateTime(t.created_at) })));
+          try {
+            const coupons = await listMyCoupons();
+            if (isActive) setActiveCouponCount(coupons.filter((c) => c.status === 'active').length);
+          } catch {
+            if (isActive) setActiveCouponCount(null);
+          }
         } catch (error) {
           console.error('ดึงข้อมูลกระเป๋าเงินล้มเหลว:', error);
           if (isActive) setHasError(true);
@@ -161,6 +170,19 @@ export default function WalletScreen() {
               </TouchableOpacity>
             </View>
           </View>
+
+          <TouchableOpacity
+            onPress={() => router.push('/coupons' as any)}
+            className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-3.5 flex-row items-center"
+          >
+            <View className="w-9 h-9 rounded-full bg-[#fdf3e1] items-center justify-center">
+              <FontAwesome name="ticket" size={14} color="#d97706" />
+            </View>
+            <Text className="flex-1 text-sm font-ibm-bold text-slate-800 ml-3">
+              คูปองของฉัน{activeCouponCount !== null ? ` (${activeCouponCount} ใบที่ใช้ได้)` : ''}
+            </Text>
+            <FontAwesome name="chevron-right" size={12} color="#94a3b8" />
+          </TouchableOpacity>
 
           <View className="mx-4 mt-6 mb-3 flex-row items-center justify-between">
             <Text className="text-sm font-ibm-bold text-slate-800">ประวัติการทำรายการ</Text>

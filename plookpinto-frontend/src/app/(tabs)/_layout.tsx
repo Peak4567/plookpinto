@@ -4,6 +4,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Text, TextInput } from 'react-native';
 import { AppUpdateGate } from '../../components/AppUpdateGate';
+import { ConsentGate } from '../../components/ConsentGate';
+import { PushRegistrar } from '../../components/PushRegistrar';
 import { AuthProvider } from '../../context/AuthContext';
 import { CartProvider } from '../../context/CartContext';
 
@@ -38,12 +40,15 @@ export default function RootLayout() {
     <AuthProvider>
       <CartProvider>
         <AppUpdateGate>
-          <Stack screenOptions={{ headerShown: false }}>
-            {/* Bottom-tab destinations cross-fade (native-driven, no JS cost); other screens keep the default slide. */}
-            {TAB_ROOTS.map((name) => (
-              <Stack.Screen key={name} name={name} options={{ animation: 'fade', animationDuration: 200 }} />
-            ))}
-          </Stack>
+          <ConsentGate>
+            <PushRegistrar />
+            <Stack screenOptions={{ headerShown: false }}>
+              {/* Bottom-tab destinations cross-fade (native-driven, no JS cost); other screens keep the default slide. */}
+              {TAB_ROOTS.map((name) => (
+                <Stack.Screen key={name} name={name} options={{ animation: 'fade', animationDuration: 200 }} />
+              ))}
+            </Stack>
+          </ConsentGate>
         </AppUpdateGate>
       </CartProvider>
     </AuthProvider>

@@ -102,7 +102,29 @@ npx expo prebuild --platform android --no-install
 1. `git diff -- plookpinto-frontend/android` อ่านทุกการเปลี่ยนแปลง
 2. ตรวจว่ายังมีบล็อก `signingConfigs.release` ที่อ่าน `PLOOKPINTO_UPLOAD_*`, `buildTypes.release` ที่ใช้ `signingConfigs.release`, และ `gradle.taskGraph.whenReady` ใน `app/build.gradle`
 3. ถ้าหาย ให้กู้จาก git (`git checkout -- <ไฟล์>` เฉพาะส่วนที่ไม่ควรเปลี่ยน) แล้วใส่ค่าที่หายกลับเอง **ห้าม** commit โดยไม่ได้ตรวจ
-4. ตรวจ `versionCode` และ `versionName` ยังเป็นค่าที่ตั้งตามข้อ 4
+4. ตรวจ `versionCode` และ `versionName` ยังเป็นค่าที่ตั้งตามข้อ 3
+
+### 2.2 การแจ้งเตือน (push) ของ V3 — ต้องทำก่อน build รอบนี้
+
+รอบ V3 เพิ่มโมดูลเนทีฟ `expo-notifications` (มี plugin ใน `app.json` แล้ว) และ `expo-document-picker` (อยู่ใน `package.json` แล้ว) จึงต้อง **build Android ใหม่** ทุกครั้ง และ **Expo Go ไม่สามารถรับ push ระยะไกลได้** (ทดสอบ push ด้วย build ที่ติดตั้งจริงเท่านั้น) รายละเอียดฝั่งหลังบ้านดูที่ `SETUP-BACKEND.md` ข้อ 3.10 (g)
+
+1. **`google-services.json`** — ดาวน์โหลดจาก Firebase console ของแอป Android `com.peak.plookpinto` แล้ววางที่
+   `plookpinto-frontend\android\app\google-services.json` (ตำแหน่งมาตรฐานของ Google Services Gradle plugin)
+   - ไฟล์นี้เป็นไฟล์ตั้งค่าของแอป ไม่ใช่ secret ฝั่งเซิร์ฟเวอร์ แต่เจ้าของต้องตัดสินใจก่อน commit และห้ามสร้างไฟล์ปลอมขึ้นมาแทน
+   - secret ฝั่งเซิร์ฟเวอร์คือ `FCM_SERVICE_ACCOUNT` ซึ่งอยู่ที่ Supabase Edge secret เท่านั้น ห้ามใส่ใน repo
+2. **`app.json`** — มี `expo-notifications` ใน `plugins` (พร้อม `color` แล้ว) ถ้าใช้ `googleServicesFile` ให้ตั้งภายใต้ `android` ให้ชี้ไปยังตำแหน่งจริง เช่น `./android/app/google-services.json` (VERIFY)
+3. **ผลกระทบต่อโฟลเดอร์ `android/` ที่ commit ไว้ (VERIFY ข้อ I.4 ใน `supabase/DESIGN-V3.md`)** — `app.json` ที่แก้แล้วจะไม่ไปแก้ `android/` เองโดยอัตโนมัติ เลือกหนึ่งทาง:
+   - **(ก) prebuild:** รัน `npx expo prebuild --platform android --no-install` แล้วทำตามข้อ 2.1 *ทุกขั้น* (อ่าน `git diff`, กู้บล็อก `signingConfigs.release` และ `gradle.taskGraph.whenReady`, ตรวจ `versionCode` / `versionName`)
+   - **(ข) แก้มือ:** เพิ่ม Google Services plugin ใน `android/build.gradle` และ `android/app/build.gradle` เอง (ตรวจก่อนว่ายังไม่มี) แล้วอ่าน `git diff` ให้ครบ
+   - บันทึกว่าเลือกทางใดและผลลัพธ์ไว้ใน `SETUP-BACKEND.md` ข้อ 13.9 #16
+4. **สิทธิ์ `POST_NOTIFICATIONS`** — Android 13 ขึ้นไปต้องขอสิทธิ์ตอนรันจริง และ manifest ต้องประกาศไว้ ณ ตอนเขียนเอกสารนี้ `android/app/src/main/AndroidManifest.xml` **ยังไม่มี** permission นี้ (ตรวจแล้ว) จึงต้องได้มาจาก expo-notifications (prebuild) หรือเพิ่มเอง หลัง build ให้ตรวจ manifest ที่ merge แล้ว:
+   ```powershell
+   cd E:\PlookPinto\plookpinto\plookpinto-frontend
+   Get-ChildItem -Path android\app\build\intermediates -Recurse -Filter AndroidManifest.xml | Select-String -Pattern "POST_NOTIFICATIONS"
+   ```
+   ต้องพบบรรทัดที่มี `android.permission.POST_NOTIFICATIONS` อย่างน้อยหนึ่งไฟล์ (ถ้าไม่พบ ห้ามอัปโหลดขึ้นสโตร์)
+5. **build และทดสอบ** — ใช้ `npx expo run:android` สำหรับ debug หรือ `.\gradlew.bat clean bundleRelease` (ข้อ 4) สำหรับ AAB แล้วทดสอบการแจ้งเตือนบนเครื่องจริงตาม `SETUP-BACKEND.md` ข้อ 3.10 (g)
+6. **เลขเวอร์ชัน** — รุ่นที่มีการแจ้งเตือนเป็นรุ่นใหม่ ต้องเพิ่ม `versionCode` และตั้ง `versionName` ให้ตรงกับ `app.json` ตามกติกาข้อ 3 เสมอ
 
 ---
 
@@ -234,5 +256,7 @@ from public.system_settings where id = 1;
 - [ ] `jarsigner -verify -certs` เป็น upload key ของเรา
 - [ ] ทดสอบ release บนเครื่องจริงแล้ว
 - [ ] ไม่มี `expo-updates` / OTA ในโค้ด
+- [ ] (V3) `google-services.json` อยู่ที่ตำแหน่งที่กำหนด และยังไม่ถูก commit โดยไม่ได้ตัดสินใจ (ข้อ 2.2)
+- [ ] (V3) `POST_NOTIFICATIONS` อยู่ใน manifest ที่ merge แล้ว และทดสอบแจ้งเตือนบนเครื่องจริงแล้ว (ข้อ 2.2)
 - [ ] release notes ภาษาไทย
 - [ ] หลังรุ่นใช้งานจริง ตั้ง `latest_version` (ข้อ 6) — `min_supported_version` ตั้งเฉพาะ cutover

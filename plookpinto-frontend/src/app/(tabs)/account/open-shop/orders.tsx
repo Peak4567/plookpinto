@@ -6,26 +6,20 @@ import { useAuth } from '../../../../context/AuthContext';
 import { toThaiMessage } from '../../../../lib/errors';
 import { formatDateTime } from '../../../../lib/format';
 import { listEnabledCarriers, sellerListOrders, upsertShipment } from '../../../../lib/api/seller';
+import { formatThaiDateShort, orderStatusLabel } from '../../../../lib/labels';
 import { firstParam } from '../../../../lib/validate';
-import type { PublicCarrier, OrderStatus, SellerOrderRow } from '../../../../types/api';
+import type { PublicCarrier, SellerOrderListStatus, SellerOrderRow } from '../../../../types/api';
 
-const STATUS_TABS: { key: OrderStatus | 'all'; label: string }[] = [
+/** C7: `paid` = shipping orders waiting for dispatch; `pickup_pending` = pickup orders waiting at the school. */
+const STATUS_TABS: { key: SellerOrderListStatus | 'all'; label: string }[] = [
   { key: 'all', label: 'ทั้งหมด' },
   { key: 'paid', label: 'รอจัดส่ง' },
-  { key: 'shipped', label: 'กำลังจัดส่ง' },
+  { key: 'pickup_pending', label: 'รอรับที่โรงเรียน' },
+  { key: 'shipped', label: 'จัดส่งแล้ว' },
   { key: 'completed', label: 'สำเร็จ' },
   { key: 'refunded', label: 'คืนเงิน' },
   { key: 'cancelled', label: 'ยกเลิก' },
 ];
-
-const STATUS_LABEL_TH: Record<OrderStatus, string> = {
-  awaiting_payment: 'รอชำระเงิน',
-  paid: 'รอจัดส่ง',
-  shipped: 'กำลังจัดส่ง',
-  completed: 'สำเร็จ',
-  cancelled: 'ยกเลิก',
-  refunded: 'คืนเงินแล้ว',
-};
 
 export default function SellerOrdersScreen() {
   const router = useRouter();
@@ -33,8 +27,8 @@ export default function SellerOrdersScreen() {
   const params = useLocalSearchParams<{ status?: string | string[] }>();
   const initialStatus = firstParam(params.status);
 
-  const [activeTab, setActiveTab] = useState<OrderStatus | 'all'>(
-    (STATUS_TABS.find((t) => t.key === initialStatus)?.key as OrderStatus | 'all') || 'all'
+  const [activeTab, setActiveTab] = useState<SellerOrderListStatus | 'all'>(
+    STATUS_TABS.find((t) => t.key === initialStatus)?.key ?? 'all'
   );
   const [orders, setOrders] = useState<SellerOrderRow[]>([]);
   const [carriers, setCarriers] = useState<PublicCarrier[]>([]);
@@ -172,7 +166,9 @@ export default function SellerOrdersScreen() {
                 <View className="flex-row items-center justify-between mb-2">
                   <Text className="text-xs font-ibm-bold text-slate-800">#{order.order_no}</Text>
                   <View className="bg-[#eef4ea] px-2 py-0.5 rounded-full">
-                    <Text className="text-[10px] font-ibm-bold text-[#5b8c4d]">{STATUS_LABEL_TH[order.status]}</Text>
+                    <Text className="text-[10px] font-ibm-bold text-[#5b8c4d]">
+                      {orderStatusLabel(order.status, order.fulfillment_method)}
+                    </Text>
                   </View>
                 </View>
                 <Text className="text-[11px] font-ibm text-slate-500">ผู้ซื้อ: {order.buyer_name}</Text>
@@ -196,7 +192,19 @@ export default function SellerOrdersScreen() {
                   <Text className="text-sm font-ibm-bold text-[#5b8c4d]">฿{order.shop_subtotal.toLocaleString()}</Text>
                 </View>
 
-                {order.shipment ? (
+                {order.fulfillment_method === 'pickup' ? (
+                  <View className="mt-2 bg-[#eef4ea] rounded-lg px-3 py-2">
+                    <View className="flex-row items-center">
+                      <FontAwesome name="map-marker" size={11} color="#365c2c" />
+                      <Text className="text-[11px] font-ibm-bold text-[#365c2c] ml-1.5">
+                        รับที่โรงเรียน · {order.pickup_date ? formatThaiDateShort(order.pickup_date) : 'รอกำหนดวัน'}
+                      </Text>
+                    </View>
+                    <Text className="text-[10px] font-ibm text-slate-500 mt-1">
+                      ไม่ต้องจัดส่ง — ส่งมอบสินค้าให้ทีมโรงเรียนตามรอบ
+                    </Text>
+                  </View>
+                ) : order.shipment ? (
                   <View className="mt-2 bg-slate-50 rounded-lg px-3 py-2 flex-row items-center justify-between">
                     <View className="flex-1 pr-2">
                       <Text className="text-[10px] font-ibm-bold text-slate-500">

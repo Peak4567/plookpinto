@@ -14,7 +14,23 @@
 
 export type Money = number; // THB, 2 decimals
 
-export type OrderStatus = 'awaiting_payment' | 'paid' | 'shipped' | 'completed' | 'cancelled' | 'refunded';
+/** V3: `ready_for_pickup`, `picked_up`, `unclaimed` are pickup-only statuses. */
+export type OrderStatus =
+  | 'awaiting_payment'
+  | 'paid'
+  | 'shipped'
+  | 'completed'
+  | 'cancelled'
+  | 'refunded'
+  | 'ready_for_pickup'
+  | 'picked_up'
+  | 'unclaimed';
+/** V3: `shipping` = parcel delivery, `pickup` = collect at the school gate (ประตู 7). */
+export type FulfillmentMethod = 'shipping' | 'pickup';
+/** V3: `free` = order total 0 after discounts/coupon (no payment step). */
+export type PaymentMethod = 'wallet' | 'promptpay' | 'free';
+/** V3: `coupon` = compensation issued as a coupon (no wallet credit). */
+export type RefundMethod = 'wallet' | 'manual_transfer' | 'coupon';
 export type PaymentStatus = 'pending' | 'verifying' | 'manual_review' | 'paid' | 'rejected' | 'expired' | 'cancelled';
 export type RefundStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 export type ShipmentStatus =
@@ -35,7 +51,8 @@ export type StockReason =
   | 'direct_edit'
   | 'order_reserve'
   | 'order_release'
-  | 'refund_restock';
+  | 'refund_restock'
+  | 'qc_reject';
 
 /** Common error codes shared by RPCs and Edge Functions (full list incl. per-feature codes
  * lives in `src/lib/errors.ts` `ERROR_MESSAGES_TH`). */
@@ -61,10 +78,18 @@ export interface ProfileAddress {
   postal_code: string | null;
 }
 
+/** A legal document version the user still has to accept (`app.pending_consents`). */
+export interface PendingConsent {
+  doc_type: 'terms' | 'privacy' | 'seller_mou';
+  version: number;
+  title: string;
+}
+
 export interface Profile {
   id: number;
   username: string;
-  level: 'user' | 'admin';
+  /** V3: `staff` = on-site pickup/QC staff (can only use `staff_*` RPCs). */
+  level: 'user' | 'staff' | 'admin';
   status: 'active' | 'suspended';
   first_name: string | null;
   last_name: string | null;
@@ -74,6 +99,10 @@ export interface Profile {
   wallet_balance: Money;
   address: ProfileAddress;
   shop: { id: number; status: 'pending' | 'approved' | 'rejected'; shop_name: string } | null;
+  /** V3: true when terms or privacy current version is not accepted yet (ConsentGate). */
+  needs_consent: boolean;
+  /** V3: `[]` when nothing is pending. */
+  pending_consents: PendingConsent[];
 }
 
 export interface AuthSessionTokens {
@@ -184,15 +213,40 @@ export interface PublicSettingsVersion {
   store_url: string | null;
   message: string | null;
 }
+/** V3 `get_public_settings().fulfillment`. Times are `'HH:MI'` (Asia/Bangkok). */
+export interface PublicFulfillment {
+  pickup_enabled: boolean;
+  shipping_enabled: boolean;
+  pickup_location: string;
+  order_cutoff_time: string;
+  pickup_start_time: string;
+  pickup_deadline_time: string;
+  daily_order_cap: number | null;
+  weekends_closed: boolean;
+}
+/** V3 `get_public_settings().legal` — current version number per document type. */
+export interface PublicLegalVersions {
+  terms: number;
+  privacy: number;
+  seller_mou: number;
+}
+
 export interface PublicSettings {
   is_maintenance_mode: boolean;
   allow_new_registrations: boolean;
   enable_cod: boolean;
   image_limit: PublicSettingsImageLimit;
   payment: PublicSettingsPayment;
+  /** @deprecated V3 compat = ceil(refund_window_hours / 24). Use `refund_window_hours`. */
   refund_window_days: number;
+  refund_window_hours: number;
   ai_chat_enabled: boolean;
   version: PublicSettingsVersion;
+  orders_paused: boolean;
+  orders_paused_message: string | null;
+  coupon_valid_days: number;
+  fulfillment: PublicFulfillment;
+  legal: PublicLegalVersions;
 }
 
 export interface CreateTicketV2Input {
@@ -218,11 +272,11 @@ export interface AdminSetUserStatusOutput {
 
 export interface AdminSetUserLevelInput {
   p_user_id: number;
-  p_level: 'user' | 'admin';
+  p_level: 'user' | 'staff' | 'admin';
 }
 export interface AdminSetUserLevelOutput {
   id: number;
-  level: string;
+  level: 'user' | 'staff' | 'admin';
 }
 
 export interface AdminAdjustWalletInput {
@@ -349,6 +403,10 @@ export interface CreateOrderV2Input {
   p_promo_code: string | null;
   p_payment_method: 'promptpay' | 'wallet';
   p_client_request_id: string;
+  /** V3: coupon code (`coupons.code`), one per order. */
+  p_coupon_code?: string | null;
+  /** V3: null/omitted ⇒ server picks `shipping` if enabled, else `pickup`. */
+  p_fulfillment_method?: FulfillmentMethod | null;
 }
 export interface CreateOrderV2Output {
   order: {
@@ -357,9 +415,15 @@ export interface CreateOrderV2Output {
     status: OrderStatus;
     subtotal: Money;
     discount_amount: Money;
+    coupon_discount_amount: Money;
     total_amount: Money;
-    payment_method: 'wallet' | 'promptpay';
+    payment_method: PaymentMethod;
     payment_due_at: string | null;
+    fulfillment_method: FulfillmentMethod;
+    /** Non-null only when the order is already paid (wallet / free path). */
+    pickup_date: string | null;
+    /** Non-null only when the order is already paid (wallet / free path). */
+    pickup_code: string | null;
   };
 }
 
@@ -428,18 +492,27 @@ export interface OrderDetailRefund {
   status: RefundStatus;
   requested_amount: Money;
   approved_amount: Money | null;
-  refund_method: 'wallet' | 'manual_transfer' | null;
+  refund_method: RefundMethod | null;
   created_at: string;
   decided_at: string | null;
+}
+/** V3 `get_order_detail().pickup` — `null` for shipping orders. Times are `'HH:MI'`. */
+export interface OrderDetailPickup {
+  location: string;
+  start_time: string;
+  deadline_time: string;
+  can_mark_arrived: boolean;
 }
 export interface GetOrderDetailOutput {
   order: {
     id: number;
     order_no: string;
     status: OrderStatus;
-    payment_method: 'wallet' | 'promptpay';
+    payment_method: PaymentMethod;
     subtotal: Money;
     discount_amount: Money;
+    /** V3: coupon discount (separate from promo `discount_amount`). */
+    coupon_discount_amount: Money;
     total_amount: Money;
     refunded_amount: Money;
     shipping_address: string;
@@ -449,16 +522,35 @@ export interface GetOrderDetailOutput {
     shipped_at: string | null;
     completed_at: string | null;
     cancelled_at: string | null;
+    /** V3 pickup fields. */
+    fulfillment_method: FulfillmentMethod;
+    pickup_date: string | null;
+    /** Buyer or admin only; otherwise null. */
+    pickup_code: string | null;
+    ready_at: string | null;
+    arrived_at: string | null;
+    picked_up_at: string | null;
+    unclaimed_at: string | null;
+    postponed_count: number;
+    /** Deadline for a refund/claim (`picked_up_at|completed_at + refund_window_hours`), else null. */
+    refund_deadline_at: string | null;
   };
   items: OrderDetailItem[];
   payment: { id: string; status: PaymentStatus; amount: Money; expires_at: string } | null;
   shipments: OrderDetailShipment[];
   refunds: OrderDetailRefund[];
   can_request_refund: boolean;
+  pickup: OrderDetailPickup | null;
 }
 
+/** C7 filter values for `seller_list_orders(p_status)`:
+ * - `'completed'` = status in (completed, picked_up)
+ * - `'paid'` = status='paid' AND fulfillment_method='shipping' (รอจัดส่ง)
+ * - `'pickup_pending'` = fulfillment_method='pickup' AND status in (paid, ready_for_pickup) */
+export type SellerOrderListStatus = OrderStatus | 'pickup_pending';
+
 export interface SellerListOrdersInput {
-  p_status?: OrderStatus | null;
+  p_status?: SellerOrderListStatus | null;
   p_limit?: number;
   p_offset?: number;
 }
@@ -481,16 +573,22 @@ export interface SellerOrderRow {
   items: SellerOrderItem[];
   shop_subtotal: Money;
   shipment: { id: number; carrier_code: string; tracking_no: string; status: ShipmentStatus } | null;
+  /** V3 */
+  fulfillment_method: FulfillmentMethod;
+  pickup_date: string | null;
 }
 export type SellerListOrdersOutput = SellerOrderRow[];
 
 export interface SellerDashboardCountsOutput {
   to_ship: number;
   shipping: number;
+  /** V3: completed shipping orders + picked_up pickup orders. */
   completed: number;
   refunded: number;
   cancelled: number;
   total: number;
+  /** V3 (C7): pickup orders with fulfillment_method='pickup' AND status in ('paid','ready_for_pickup'). Same set as seller_list_orders(p_status='pickup_pending'). */
+  pickup_pending: number;
 }
 
 export interface RequestRefundInput {
@@ -527,7 +625,7 @@ export interface AdminRefundRow {
   approved_amount: Money | null;
   reason: string;
   evidence_paths: string[];
-  refund_method: 'wallet' | 'manual_transfer' | null;
+  refund_method: RefundMethod | null;
   created_at: string;
   decided_at: string | null;
   order_total: Money;
@@ -539,11 +637,18 @@ export type AdminListRefundsOutput = AdminRefundRow[];
 export interface AdminDecideRefundInput {
   p_refund_id: string;
   p_decision: 'approve' | 'reject';
-  p_method?: 'wallet' | 'manual_transfer';
+  p_method?: RefundMethod;
   p_amount?: Money | null;
   p_restock?: { order_item_id: number; qty: number }[];
   p_admin_note?: string | null;
   p_manual_ref?: string | null;
+}
+/** V3: coupon issued from an approved refund (`refund_method='coupon'`). */
+export interface IssuedCouponSummary {
+  id: string;
+  code: string;
+  amount: Money;
+  expires_at: string;
 }
 export interface AdminDecideRefundOutput {
   refund_id: string;
@@ -551,6 +656,8 @@ export interface AdminDecideRefundOutput {
   approved_amount: Money | null;
   order_status: OrderStatus;
   wallet_balance?: Money;
+  /** V3: non-null only when approved with `p_method='coupon'`. */
+  coupon: IssuedCouponSummary | null;
 }
 
 export interface SalesSummaryInput {
@@ -582,6 +689,9 @@ export interface AdminSalesSummaryOutput {
     wallet_paid: Money;
     promptpay_paid: Money;
     topups: Money;
+    /** F7: order counts by fulfillment method. */
+    pickup_orders: number;
+    shipping_orders: number;
   };
   series: { period: string; orders: number; gross: Money; refunded: Money; net: Money }[];
   by_shop: { shop_id: number; shop_name: string; orders: number; gross: Money; refunded: Money; net: Money }[];

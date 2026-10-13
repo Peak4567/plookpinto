@@ -39,6 +39,12 @@
         {
           "cameraPermission": "อนุญาตให้ PlookPinto ใช้กล้องเพื่อถ่ายรูปสินค้าและเอกสารยืนยันตัวตน"
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#5b8c4d"
+        }
       ]
     ],
     "experiments": {

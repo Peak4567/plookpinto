@@ -1,5 +1,5 @@
-# Supabase project config (V2)
-# Owner: BE-1 (supabase/DESIGN-V2.md ส่วน G.2)
+# Supabase project config (V2 + V3)
+# Owner: BE-1 (supabase/DESIGN-V2.md ส่วน G.2, supabase/DESIGN-V3.md D.2)
 #
 # ไฟล์นี้กำหนดว่าแต่ละ Edge Function ต้องการ JWT ที่ถูกต้องก่อนเข้าถึงหรือไม่
 # (verify_jwt = false หมายถึงฟังก์ชันตรวจสอบสิทธิ์เองภายใน เช่น auth-flow
@@ -32,4 +32,13 @@ verify_jwt = false
 verify_jwt = true
 
 [functions.ai-chat]
+verify_jwt = true
+
+# V3 (DESIGN-V3 D.2)
+# push-dispatch: เรียกจาก pg_cron ผ่าน pg_net ด้วย header x-cron-secret (ตรวจเองภายในฟังก์ชัน)
+[functions.push-dispatch]
+verify_jwt = false
+
+# admin-account-cleanup: แอดมินเรียกหลังอนุมัติการลบบัญชี (+ requireAdmin ภายในฟังก์ชัน)
+[functions.admin-account-cleanup]
 verify_jwt = true

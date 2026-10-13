@@ -1,12 +1,20 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link, useRouter } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import { Link, useRouter, type Href } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { authRegister } from '../../../lib/api/auth';
+import { ApiError } from '../../../lib/api/core';
+import { getCurrentLegalDocuments, type LegalDocument } from '../../../lib/api/legal';
 import { toThaiMessage } from '../../../lib/errors';
 import { isValidEmail } from '../../../lib/validate';
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_.-]{3,30}$/;
+
+/** Current versions of terms + privacy, required by `auth-flow register` (DESIGN-V3 C.1). */
+interface CurrentVersions {
+  terms: number;
+  privacy: number;
+}
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -19,6 +27,32 @@ export default function RegisterScreen() {
   const [loading, setLoading] = useState(false);
   const submittingRef = useRef(false);
 
+  const [versions, setVersions] = useState<CurrentVersions | null>(null);
+  const [legalLoading, setLegalLoading] = useState(true);
+  const [legalError, setLegalError] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+
+  const loadLegalVersions = async () => {
+    setLegalLoading(true);
+    setLegalError(false);
+    try {
+      const docs: LegalDocument[] = await getCurrentLegalDocuments({ p_doc_types: ['terms', 'privacy'] });
+      const terms = docs.find((d) => d.doc_type === 'terms');
+      const privacy = docs.find((d) => d.doc_type === 'privacy');
+      if (!terms || !privacy) throw new Error('missing legal documents');
+      setVersions({ terms: terms.version, privacy: privacy.version });
+    } catch {
+      setVersions(null);
+      setLegalError(true);
+    } finally {
+      setLegalLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadLegalVersions();
+  }, []);
+
   const handleRegister = async () => {
     if (submittingRef.current) return;
     const trimmedUsername = username.trim();
@@ -26,6 +60,11 @@ export default function RegisterScreen() {
 
     if (!trimmedUsername || !trimmedEmail || !password.trim() || !confirmPassword.trim()) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อบัญชี อีเมล และรหัสผ่านให้ครบถ้วนครับ');
+      return;
+    }
+
+    if (!versions || !accepted) {
+      Alert.alert('แจ้งเตือน', 'กรุณายอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัวก่อนลงทะเบียน');
       return;
     }
 
@@ -58,6 +97,8 @@ export default function RegisterScreen() {
         password,
         first_name: firstName.trim() || undefined,
         last_name: lastName.trim() || undefined,
+        accepted_terms_version: versions.terms,
+        accepted_privacy_version: versions.privacy,
       });
 
       setPassword('');
@@ -65,9 +106,20 @@ export default function RegisterScreen() {
 
       router.push({
         pathname: '/login/verify-otp',
-        params: { mode: 'signup', email: result.email, masked_email: result.masked_email },
+        params: {
+          mode: 'signup',
+          email: result.email,
+          masked_email: result.masked_email,
+          accepted_terms_version: String(versions.terms),
+          accepted_privacy_version: String(versions.privacy),
+        },
       });
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'CONSENT_OUTDATED') {
+        // Documents were republished while the form was open: force a fresh read + tick.
+        setAccepted(false);
+        loadLegalVersions();
+      }
       Alert.alert('ล้มเหลว', toThaiMessage(error));
     } finally {
       submittingRef.current = false;
@@ -209,10 +261,59 @@ export default function RegisterScreen() {
             </View>
           </View>
 
+          <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 p-3 mb-5">
+            {legalLoading ? (
+              <View className="flex-row items-center">
+                <ActivityIndicator size="small" color="#5b8c4d" />
+                <Text className="text-xs font-ibm-bold text-slate-500 ml-2">กำลังโหลดเอกสาร...</Text>
+              </View>
+            ) : legalError ? (
+              <View>
+                <Text className="text-xs font-ibm-bold text-red-500">โหลดเอกสารไม่สำเร็จ กรุณาลองใหม่</Text>
+                <TouchableOpacity onPress={loadLegalVersions} className="mt-2 self-start py-1">
+                  <Text className="text-xs font-ibm-bold text-[#5b8c4d]">ลองใหม่</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity
+                onPress={() => setAccepted((v) => !v)}
+                disabled={loading}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: accepted, disabled: loading }}
+                className="flex-row items-start"
+              >
+                <FontAwesome
+                  name={accepted ? 'check-square' : 'square-o'}
+                  size={20}
+                  color={accepted ? '#5b8c4d' : '#94a3b8'}
+                  style={{ marginTop: 1 }}
+                />
+                <Text className="flex-1 text-xs font-ibm-bold text-slate-700 ml-2.5 leading-5">
+                  ฉันได้อ่านและยอมรับ{' '}
+                  <Text
+                    className="text-[#5b8c4d] underline"
+                    onPress={() => router.push('/legal/terms' as Href)}
+                  >
+                    ข้อกำหนดการใช้งาน
+                  </Text>{' '}
+                  และ{' '}
+                  <Text
+                    className="text-[#5b8c4d] underline"
+                    onPress={() => router.push('/legal/privacy' as Href)}
+                  >
+                    นโยบายความเป็นส่วนตัว
+                  </Text>
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
           <TouchableOpacity
-            className="bg-[#6b9649] rounded-xl py-3 items-center justify-center active:bg-[#587d3c]"
+            className={`rounded-xl py-3 items-center justify-center ${
+              !accepted || !versions || loading ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+            }`}
             onPress={handleRegister}
-            disabled={loading}
+            disabled={loading || !accepted || !versions}
           >
             {loading ? (
               <ActivityIndicator size="small" color="#ffffff" />

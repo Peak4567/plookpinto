@@ -113,8 +113,8 @@ export async function uploadPublicFile(
 }
 
 /** Categories accepted by the private `private-docs` bucket (D.1 path convention
- * `<auth.uid()>/{shop-docs,slips,refunds}/<uuid>.<ext>`). */
-export type PrivateCategory = 'shop-docs' | 'slips' | 'refunds';
+ * `<auth.uid()>/{shop-docs,slips,refunds,qc}/<uuid>.<ext>`; `qc` added in V3 for staff QC photos). */
+export type PrivateCategory = 'shop-docs' | 'slips' | 'refunds' | 'qc';
 
 /**
  * Uploads a local file to the private `private-docs` bucket. The bucket is NOT public — callers

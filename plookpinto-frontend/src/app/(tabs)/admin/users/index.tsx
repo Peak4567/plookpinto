@@ -18,7 +18,8 @@ import { useAuth } from '../../../../context/AuthContext';
 import { supabase } from '../../../../lib/supabase';
 import { parseMoney } from '../../../../lib/validate';
 
-type Role = 'buyer' | 'seller' | 'admin';
+type Role = 'buyer' | 'seller' | 'admin' | 'staff';
+type Level = 'user' | 'staff' | 'admin';
 type UserStatus = 'active' | 'suspended';
 
 interface AdminUser {
@@ -32,16 +33,30 @@ interface AdminUser {
   created_at: string;
 }
 
-const ROLE_LABELS: Record<Role, string> = { buyer: 'ผู้ซื้อ', seller: 'ผู้ขาย', admin: 'แอดมิน' };
-const ROLE_COLORS: Record<Role, string> = { buyer: '#3b82f6', seller: '#8b5cf6', admin: '#f59e0b' };
+const ROLE_LABELS: Record<Role, string> = { buyer: 'ผู้ซื้อ', seller: 'ผู้ขาย', admin: 'แอดมิน', staff: 'เจ้าหน้าที่' };
+const ROLE_COLORS: Record<Role, string> = { buyer: '#3b82f6', seller: '#8b5cf6', admin: '#f59e0b', staff: '#2563eb' };
 
-type FilterTab = 'all' | 'buyer' | 'seller' | 'admin' | 'suspended';
+/** Level picker labels (DESIGN-V3 E.4 FE-4 / C.3 `admin_set_user_level`). */
+const LEVEL_LABEL: Record<Level, string> = {
+  user: 'ผู้ใช้ทั่วไป',
+  staff: 'เจ้าหน้าที่หน้างาน (staff)',
+  admin: 'ผู้ดูแลระบบ',
+};
+const LEVEL_RANK: Record<Level, number> = { user: 0, staff: 1, admin: 2 };
+const LEVEL_CONFIRM_TEXT: Record<Level, string> = {
+  user: 'ถอดสิทธิ์พิเศษ และเปลี่ยนเป็นผู้ใช้ทั่วไป',
+  staff: 'ให้สิทธิ์เจ้าหน้าที่: ตรวจรับสินค้า ส่งมอบสินค้า และดูรายการรับสินค้าเท่านั้น',
+  admin: 'ให้สิทธิ์ผู้ดูแลระบบ: เข้าถึงทุกส่วนของระบบแอดมิน',
+};
+
+type FilterTab = 'all' | 'buyer' | 'seller' | 'admin' | 'staff' | 'suspended';
 
 const TABS: { key: FilterTab; label: string }[] = [
   { key: 'all', label: 'ทั้งหมด' },
   { key: 'buyer', label: 'ผู้ซื้อ' },
   { key: 'seller', label: 'ผู้ขาย' },
   { key: 'admin', label: 'แอดมิน' },
+  { key: 'staff', label: 'เจ้าหน้าที่' },
   { key: 'suspended', label: 'ถูกระงับ' },
 ];
 
@@ -56,6 +71,7 @@ export default function AdminUsersScreen() {
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [sellerIds, setSellerIds] = useState<Set<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [levelTarget, setLevelTarget] = useState<AdminUser | null>(null);
 
   const [suspendModalVisible, setSuspendModalVisible] = useState(false);
   const [suspendTarget, setSuspendTarget] = useState<AdminUser | null>(null);
@@ -91,7 +107,8 @@ export default function AdminUsersScreen() {
       setUsers(
         (data ?? []).map((row) => {
           const id = String(row.id);
-          const role: Role = row.level === 'admin' ? 'admin' : sellerIdSet.has(id) ? 'seller' : 'buyer';
+          const role: Role =
+            row.level === 'admin' ? 'admin' : row.level === 'staff' ? 'staff' : sellerIdSet.has(id) ? 'seller' : 'buyer';
           return {
             id,
             name: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username,
@@ -132,37 +149,58 @@ export default function AdminUsersScreen() {
 
   const isSelf = (user: AdminUser) => !!myProfile && String(myProfile.id) === user.id;
 
-  const handleToggleAdmin = (user: AdminUser) => {
-    const makeAdmin = user.role !== 'admin';
-    if (!makeAdmin && isSelf(user)) {
+  /** Assigns / removes the `staff` level (or user/admin) via `admin_set_user_level`. The server also
+   * enforces CANNOT_DEMOTE_SELF; the client check only avoids a pointless round-trip. */
+  const handleSetLevel = (user: AdminUser, target: Level) => {
+    const current = ((user.level as Level) ?? 'user') as Level;
+    if (target === current) {
+      Alert.alert('ไม่มีการเปลี่ยนแปลง', `บัญชีนี้เป็น${LEVEL_LABEL[target]}อยู่แล้ว`);
+      return;
+    }
+    if (isSelf(user) && LEVEL_RANK[target] < LEVEL_RANK[current]) {
       Alert.alert('ไม่สามารถดำเนินการได้', 'คุณไม่สามารถลดสิทธิ์บัญชีของตนเองได้');
       return;
     }
 
-    const label = makeAdmin ? 'เปลี่ยนเป็น Admin' : 'ถอดสิทธิ์ Admin';
-    Alert.alert(label, `คุณต้องการดำเนินการนี้กับ "${user.name}" ใช่หรือไม่?`, [
-      { text: 'ยกเลิก', style: 'cancel' },
-      {
-        text: 'ยืนยัน',
-        onPress: async () => {
-          setBusyId(user.id);
-          try {
-            await adminSetUserLevel({ p_user_id: Number(user.id), p_level: makeAdmin ? 'admin' : 'user' });
-            setUsers((prev) =>
-              prev.map((u) =>
-                u.id === user.id
-                  ? { ...u, level: makeAdmin ? 'admin' : 'user', role: makeAdmin ? 'admin' : sellerIds.has(u.id) ? 'seller' : 'buyer' }
-                  : u
-              )
-            );
-          } catch (err) {
-            Alert.alert('ผิดพลาด', toThaiMessage(err));
-          } finally {
-            setBusyId(null);
-          }
+    Alert.alert(
+      `เปลี่ยนเป็น${LEVEL_LABEL[target]}`,
+      `${LEVEL_CONFIRM_TEXT[target]}\n\nบัญชี: "${user.name}"`,
+      [
+        { text: 'ยกเลิก', style: 'cancel' },
+        {
+          text: 'ยืนยัน',
+          onPress: async () => {
+            setBusyId(user.id);
+            try {
+              await adminSetUserLevel({ p_user_id: Number(user.id), p_level: target });
+              setUsers((prev) =>
+                prev.map((u) => {
+                  if (u.id !== user.id) return u;
+                  const nextRole: Role =
+                    target === 'admin' ? 'admin' : target === 'staff' ? 'staff' : sellerIds.has(u.id) ? 'seller' : 'buyer';
+                  return { ...u, level: target, role: nextRole };
+                })
+              );
+            } catch (err) {
+              Alert.alert('ผิดพลาด', toThaiMessage(err));
+            } finally {
+              setBusyId(null);
+            }
+          },
         },
-      },
-    ]);
+      ]
+    );
+  };
+
+  /** Modal instead of Alert: Android alerts show at most 3 buttons. */
+  const openLevelPicker = (user: AdminUser) => {
+    setLevelTarget(user);
+  };
+
+  const pickLevel = (target: Level) => {
+    const user = levelTarget;
+    setLevelTarget(null);
+    if (user) handleSetLevel(user, target);
   };
 
   const openSuspendModal = (user: AdminUser) => {
@@ -227,8 +265,8 @@ export default function AdminUsersScreen() {
       opts.push({ text: 'ระงับบัญชีชั่วคราว', onPress: () => openSuspendModal(user), style: 'destructive' });
     }
     opts.push({
-      text: user.role === 'admin' ? 'ถอดสิทธิ์ Admin' : 'ปรับสิทธิ์เป็น Admin',
-      onPress: () => handleToggleAdmin(user),
+      text: 'กำหนดระดับสิทธิ์ (ผู้ใช้ / เจ้าหน้าที่ / แอดมิน)',
+      onPress: () => openLevelPicker(user),
     });
     opts.push({ text: 'ยกเลิก', onPress: () => {}, style: 'cancel' });
     Alert.alert(`การจัดการสิทธิ์: ${user.name}`, user.email, opts);
@@ -447,6 +485,44 @@ export default function AdminUsersScreen() {
           })
         )}
       </ScrollView>
+
+      <Modal visible={levelTarget !== null} animationType="slide" transparent onRequestClose={() => setLevelTarget(null)}>
+        <View className="flex-1 bg-black/40 justify-end">
+          <View className="bg-white rounded-t-xl px-5 pt-6 pb-10">
+            <View className="flex-row items-center justify-between mb-1">
+              <Text className="font-ibm-bold text-base text-slate-800">กำหนดระดับสิทธิ์</Text>
+              <TouchableOpacity onPress={() => setLevelTarget(null)}>
+                <FontAwesome name="times" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            </View>
+            <Text className="font-ibm text-xs text-slate-500 mb-4">{levelTarget?.name}</Text>
+
+            {(['user', 'staff', 'admin'] as Level[]).map((lvl) => {
+              const current = ((levelTarget?.level as Level) ?? 'user') as Level;
+              const isCurrent = lvl === current;
+              return (
+                <TouchableOpacity
+                  key={lvl}
+                  onPress={() => pickLevel(lvl)}
+                  disabled={isCurrent}
+                  className={`flex-row items-center justify-between border rounded-xl px-4 py-3.5 mb-2.5 ${
+                    isCurrent ? 'bg-slate-100 border-slate-200' : 'bg-white border-slate-300'
+                  }`}
+                >
+                  <View className="flex-row items-center">
+                    <View
+                      className="w-3 h-3 rounded-full mr-3"
+                      style={{ backgroundColor: ROLE_COLORS[lvl === 'user' ? 'buyer' : lvl] }}
+                    />
+                    <Text className="font-ibm-bold text-sm text-slate-800">{LEVEL_LABEL[lvl]}</Text>
+                  </View>
+                  {isCurrent && <Text className="font-ibm text-[11px] text-slate-400">ปัจจุบัน</Text>}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={suspendModalVisible} animationType="slide" transparent>
         <View className="flex-1 bg-black/40 justify-end">

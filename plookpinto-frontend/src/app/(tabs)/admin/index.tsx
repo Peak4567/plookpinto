@@ -97,6 +97,15 @@ export default function AdminDashboardScreen() {
     { id: 13, title: 'แชทสนับสนุนลูกค้า', description: 'ตอบแชทจากผู้ใช้งานทุกคน', icon: 'comments', route: '/admin/chats' },
     { id: 14, title: 'รายงานปัญหา (Tickets)', description: 'ข้อร้องเรียนจากผู้ซื้อและผู้ขาย', icon: 'warning', route: '/admin/tickets' },
     { id: 15, title: 'ตั้งค่าระบบหลัก', description: 'เปิด/ปิด ปรับปรุงเซิร์ฟเวอร์ & แบนเนอร์ & ขนาดรูป', icon: 'cogs', route: '/admin/settings' },
+    { id: 16, title: 'ข้อกำหนด & นโยบาย (PDPA)', description: 'เผยแพร่เวอร์ชันเอกสารกฎหมายและดูประวัติ', icon: 'file-text-o', route: '/admin/legal' },
+    { id: 17, title: 'คำขอลบบัญชี', description: 'ตรวจสอบและอนุมัติคำขอลบข้อมูลส่วนบุคคล', icon: 'user-times', route: '/admin/deletion-requests' },
+    { id: 18, title: 'วันหยุด / วันปิดรับสินค้า', description: 'กำหนดวันที่ไม่มีรอบรับสินค้าที่โรงเรียน', icon: 'calendar-times-o', route: '/admin/closed-dates' },
+    { id: 19, title: 'เกณฑ์ตรวจรับสินค้า (QC)', description: 'หมวดหมู่และตัวอย่างเกณฑ์การคัดทิ้ง', icon: 'check-square-o', route: '/admin/qc-criteria' },
+    { id: 20, title: 'รายงานตีกลับสินค้า (QC)', description: 'อัตราตีกลับรายร้าน รูปถ่าย และรายการที่ต้องจัดการ', icon: 'ban', route: '/admin/qc-reports' },
+    { id: 21, title: 'กระทบยอดรายวัน', description: 'เทียบยอดชำระในระบบกับยอดเงินเข้าตาม Statement', icon: 'balance-scale', route: '/admin/reconciliation' },
+    { id: 22, title: 'ตัวชี้วัด KRI', description: 'เวลาส่งมอบ สินค้าตกค้าง และอัตราตีกลับ QC', icon: 'line-chart', route: '/admin/kri' },
+    { id: 23, title: 'คูปอง', description: 'ออกคูปองให้ผู้ใช้ ดูสถานะ และยกเลิกคูปอง', icon: 'ticket', route: '/admin/coupons' },
+    { id: 24, title: 'งานหน้างาน (รับสินค้า)', description: 'หน้าจอเจ้าหน้าที่: รับสินค้า ส่งมอบ และตรวจรับ', icon: 'id-badge', route: '/staff' },
   ];
 
   // Screens backed by mock data (not yet wired to the database). Shown only in dev builds and

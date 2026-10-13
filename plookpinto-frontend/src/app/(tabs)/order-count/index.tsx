@@ -4,7 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { sellerDashboardCounts } from '../../../lib/api/seller';
-import type { OrderStatus, SellerDashboardCountsOutput } from '../../../types/api';
+import type { SellerDashboardCountsOutput, SellerOrderListStatus } from '../../../types/api';
 
 export default function OrderCountScreen() {
   const router = useRouter();
@@ -44,13 +44,15 @@ export default function OrderCountScreen() {
     return <Redirect href="/login" />;
   }
 
-  const goToOrders = (orderStatus: OrderStatus | null) => {
+  const goToOrders = (orderStatus: SellerOrderListStatus | null) => {
     router.push({ pathname: '/account/open-shop/orders', params: orderStatus ? { status: orderStatus } : {} });
   };
 
-  const orderStats: { key: string; title: string; count: number; icon: any; color: string; status: OrderStatus | null }[] = counts
+  const orderStats: { key: string; title: string; count: number; icon: any; color: string; status: SellerOrderListStatus | null }[] = counts
     ? [
         { key: 'to_ship', title: 'คำสั่งซื้อที่ต้องจัดส่ง', count: counts.to_ship, icon: 'truck', color: '#3b82f6', status: 'paid' },
+        // C7: same set as seller_list_orders(p_status='pickup_pending') (pickup + paid/ready_for_pickup).
+        { key: 'pickup_pending', title: 'รอรับที่โรงเรียน', count: counts.pickup_pending, icon: 'map-marker', color: '#0d9488', status: 'pickup_pending' },
         { key: 'shipping', title: 'คำสั่งซื้อที่จัดส่งแล้ว', count: counts.shipping, icon: 'send', color: '#6366f1', status: 'shipped' },
         { key: 'completed', title: 'คำสั่งซื้อสำเร็จแล้ว', count: counts.completed, icon: 'check-circle', color: '#5b8c4d', status: 'completed' },
         { key: 'refunded', title: 'คำสั่งซื้อที่คืนเงิน', count: counts.refunded, icon: 'undo', color: '#f59e0b', status: 'refunded' },

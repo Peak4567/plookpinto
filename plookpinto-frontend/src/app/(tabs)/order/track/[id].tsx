@@ -1,35 +1,25 @@
 /**
- * Order tracking screen (package FE-3, supabase/DESIGN-V2.md F.2). Replaces the old fake
- * animated-map/progress-bar mock with `get_order_detail` (order + items + payment + refunds +
- * `can_request_refund`) and `shipment-track` (real per-shipment event timeline, E.7).
+ * Order tracking screen (package FE-3, supabase/DESIGN-V2.md F.2 + DESIGN-V3.md E.4). Uses
+ * `get_order_detail` (order + items + payment + refunds + `can_request_refund` + V3 `pickup`) and,
+ * for shipping orders only, `shipment-track` (real per-shipment event timeline, E.7).
+ * Pickup orders (ประตู 7) show the pickup card with the 4-digit code instead of the shipment timeline.
  */
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { cancelMyOrder, confirmOrderReceived, getOrderDetail, shipmentTrack } from '../../../../lib/api/orders';
+import {
+  cancelMyOrder,
+  confirmOrderReceived,
+  getOrderDetail,
+  shipmentTrack,
+} from '../../../../lib/api/orders';
+import { markOrderArrived } from '../../../../lib/api/pickup';
 import { toThaiMessage } from '../../../../lib/errors';
 import { formatDateTime } from '../../../../lib/format';
+import { ORDER_STATUS_COLOR, formatThaiDateLong, formatTimeHM, orderStatusLabel } from '../../../../lib/labels';
 import { firstParam, parseIntStrict } from '../../../../lib/validate';
-import type { GetOrderDetailOutput, OrderStatus, ShipmentTrackShipment } from '../../../../types/api';
-
-const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
-  awaiting_payment: 'รอชำระเงิน',
-  paid: 'รอจัดส่ง',
-  shipped: 'กำลังจัดส่ง',
-  completed: 'สำเร็จ',
-  cancelled: 'ยกเลิก',
-  refunded: 'คืนเงินแล้ว',
-};
-
-const ORDER_STATUS_COLOR: Record<OrderStatus, string> = {
-  awaiting_payment: 'text-amber-600',
-  paid: 'text-sky-600',
-  shipped: 'text-sky-600',
-  completed: 'text-[#5b8c4d]',
-  cancelled: 'text-red-500',
-  refunded: 'text-slate-500',
-};
+import type { GetOrderDetailOutput, ShipmentTrackShipment } from '../../../../types/api';
 
 const SHIPMENT_STATUS_LABEL: Record<string, string> = {
   pending: 'รอจัดส่ง',
@@ -42,6 +32,10 @@ const SHIPMENT_STATUS_LABEL: Record<string, string> = {
   exception: 'มีปัญหาในการจัดส่ง',
   unknown: 'ไม่ทราบสถานะ',
 };
+
+/** Pickup orders in these statuses are polled every 20 s while the screen is focused. */
+const POLL_STATUSES = ['paid', 'ready_for_pickup'];
+const POLL_INTERVAL_MS = 20_000;
 
 function ShipmentCard({ shipment }: { shipment: ShipmentTrackShipment }) {
   return (
@@ -97,6 +91,40 @@ function ShipmentCard({ shipment }: { shipment: ShipmentTrackShipment }) {
   );
 }
 
+/** 3-step progress for pickup orders: ชำระเงินแล้ว → พร้อมรับ → รับสินค้าแล้ว. */
+function PickupProgress({ order }: { order: GetOrderDetailOutput['order'] }) {
+  const paidDone = ['paid', 'ready_for_pickup', 'picked_up', 'unclaimed'].includes(order.status);
+  const readyDone = order.ready_at !== null || ['ready_for_pickup', 'picked_up', 'unclaimed'].includes(order.status);
+  const pickedDone = order.status === 'picked_up';
+  const steps = [
+    { label: 'ชำระเงินแล้ว', done: paidDone },
+    { label: 'พร้อมรับ', done: readyDone },
+    { label: 'รับสินค้าแล้ว', done: pickedDone },
+  ];
+  return (
+    <View className="flex-row items-start mt-4">
+      {steps.map((step, index) => (
+        <View key={step.label} className="flex-1 items-center">
+          <View className="flex-row items-center w-full">
+            <View className={`flex-1 h-[2px] ${index === 0 ? 'bg-transparent' : step.done ? 'bg-[#5b8c4d]' : 'bg-slate-200'}`} />
+            <View
+              className={`w-6 h-6 rounded-full items-center justify-center ${step.done ? 'bg-[#5b8c4d]' : 'bg-slate-200'}`}
+            >
+              {step.done ? <FontAwesome name="check" size={11} color="#fff" /> : (
+                <Text className="font-ibm-bold text-[10px] text-slate-500">{index + 1}</Text>
+              )}
+            </View>
+            <View className={`flex-1 h-[2px] ${index === steps.length - 1 ? 'bg-transparent' : steps[index + 1].done ? 'bg-[#5b8c4d]' : 'bg-slate-200'}`} />
+          </View>
+          <Text className={`font-ibm text-[10px] mt-1.5 text-center ${step.done ? 'text-[#365c2c] font-ibm-bold' : 'text-slate-400'}`}>
+            {step.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function OrderTrackScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string | string[] }>();
@@ -106,69 +134,95 @@ export default function OrderTrackScreen() {
   const [shipments, setShipments] = useState<ShipmentTrackShipment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
   const [isActing, setIsActing] = useState(false);
   const actingRef = useRef(false);
+  const [isFocused, setIsFocused] = useState(false);
+  // Latest-request guard so a slow response never overwrites a newer one.
+  const requestIdRef = useRef(0);
+
+  /** Loads the order. `silent` = background refresh (polling): keeps the current view, no spinner. */
+  const fetchOrder = useCallback(
+    async (silent: boolean) => {
+      const requestId = ++requestIdRef.current;
+      const isCurrent = () => requestId === requestIdRef.current;
+      if (orderId === null) {
+        setHasError(true);
+        setIsLoading(false);
+        return;
+      }
+      if (!silent) {
+        setIsLoading(true);
+        setHasError(false);
+      }
+      try {
+        const detail = await getOrderDetail({ p_order_id: orderId });
+        if (!isCurrent()) return;
+        setOrder(detail);
+        setHasError(false);
+
+        // Pickup orders have no parcel timeline; shipping orders keep the shipment-track view.
+        if (detail.order.fulfillment_method === 'pickup' || detail.shipments.length === 0) {
+          setShipments([]);
+        } else {
+          try {
+            const track = await shipmentTrack({ order_id: orderId });
+            if (isCurrent()) setShipments(track.shipments);
+          } catch {
+            // shipment-track returns cached data on upstream failure per E.7; a thrown error here means
+            // we couldn't even authorize/read — fall back to the order's own shipment list without a timeline.
+            if (isCurrent()) {
+              setShipments(
+                detail.shipments.map((s) => ({
+                  id: s.id,
+                  shop_id: s.shop_id,
+                  carrier_code: s.carrier_code,
+                  carrier_name: s.carrier_name,
+                  tracking_no: s.tracking_no,
+                  tracking_url: s.tracking_url,
+                  status: s.status,
+                  last_event_at: null,
+                  last_polled_at: null,
+                  events: [],
+                }))
+              );
+            }
+          }
+        }
+      } catch {
+        if (isCurrent() && !silent) setHasError(true);
+      } finally {
+        if (isCurrent() && !silent) setIsLoading(false);
+      }
+    },
+    [orderId]
+  );
 
   useFocusEffect(
     useCallback(() => {
-      let isActive = true;
-      const fetchOrder = async () => {
-        setIsLoading(true);
-        setHasError(false);
-        if (orderId === null) {
-          if (isActive) {
-            setHasError(true);
-            setIsLoading(false);
-          }
-          return;
-        }
-        try {
-          const detail = await getOrderDetail({ p_order_id: orderId });
-          if (!isActive) return;
-          setOrder(detail);
-
-          if (detail.shipments.length > 0) {
-            try {
-              const track = await shipmentTrack({ order_id: orderId });
-              if (isActive) setShipments(track.shipments);
-            } catch {
-              // shipment-track returns cached data on upstream failure per E.7; a thrown error
-              // here means we couldn't even authorize/read — fall back to the order's own
-              // shipment list without a timeline rather than blocking the whole screen.
-              if (isActive) {
-                setShipments(
-                  detail.shipments.map((s) => ({
-                    id: s.id,
-                    shop_id: s.shop_id,
-                    carrier_code: s.carrier_code,
-                    carrier_name: s.carrier_name,
-                    tracking_no: s.tracking_no,
-                    tracking_url: s.tracking_url,
-                    status: s.status,
-                    last_event_at: null,
-                    last_polled_at: null,
-                    events: [],
-                  }))
-                );
-              }
-            }
-          } else if (isActive) {
-            setShipments([]);
-          }
-        } catch (error) {
-          if (isActive) setHasError(true);
-        } finally {
-          if (isActive) setIsLoading(false);
-        }
-      };
-      fetchOrder();
+      setIsFocused(true);
+      void fetchOrder(false);
       return () => {
-        isActive = false;
+        setIsFocused(false);
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [orderId, reloadKey])
+    }, [fetchOrder])
   );
+
+  // Poll pickup orders that are still waiting (paid / ready_for_pickup) while focused, so the
+  // "พร้อมรับ" state and the arrival/handover result appear without a manual reload.
+  const pollStatus = order?.order.fulfillment_method === 'pickup' ? order.order.status : null;
+  // F8: a poll tick is skipped while the previous background refresh is still in flight.
+  const pollInFlightRef = useRef(false);
+  useEffect(() => {
+    if (!isFocused || pollStatus === null || !POLL_STATUSES.includes(pollStatus)) return;
+    const timer = setInterval(() => {
+      if (pollInFlightRef.current) return;
+      pollInFlightRef.current = true;
+      void fetchOrder(true).finally(() => {
+        pollInFlightRef.current = false;
+      });
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [isFocused, pollStatus, fetchOrder]);
 
   const runAction = async (action: () => Promise<void>) => {
     if (actingRef.current) return;
@@ -176,7 +230,7 @@ export default function OrderTrackScreen() {
     setIsActing(true);
     try {
       await action();
-      setReloadKey((k) => k + 1);
+      await fetchOrder(false);
     } catch (error) {
       Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
@@ -187,6 +241,20 @@ export default function OrderTrackScreen() {
 
   const handlePay = () => {
     if (orderId !== null) router.push(`/order/pay/${orderId}` as any);
+  };
+
+  const handleArrived = () => {
+    Alert.alert('ถึงที่ประตู 7 แล้ว', 'แจ้งเจ้าหน้าที่ว่าคุณมาถึงเพื่อรับสินค้าแล้ว', [
+      { text: 'ยกเลิก', style: 'cancel' },
+      {
+        text: 'ถึงแล้ว',
+        onPress: () =>
+          runAction(async () => {
+            if (orderId === null) return;
+            await markOrderArrived({ p_order_id: orderId });
+          }),
+      },
+    ]);
   };
 
   const handleConfirmReceived = () => {
@@ -224,6 +292,82 @@ export default function OrderTrackScreen() {
     if (orderId !== null) router.push(`/order/refund/${orderId}` as any);
   };
 
+  const isPickup = order?.order.fulfillment_method === 'pickup';
+  const pickup = order?.pickup ?? null;
+
+  const renderPickupCard = (detail: GetOrderDetailOutput) => {
+    const o = detail.order;
+    const showProgress = !['awaiting_payment', 'cancelled', 'refunded'].includes(o.status);
+    return (
+      <View className="bg-white rounded-xl border border-slate-200 p-4 mb-3">
+        <Text className="font-ibm-bold text-sm text-slate-800">การรับสินค้าที่ประตู 7</Text>
+
+        <View className="flex-row items-center mt-3">
+          <FontAwesome name="calendar" size={13} color="#365c2c" />
+          <Text className="font-ibm-bold text-sm text-slate-800 ml-2 flex-1">
+            {o.pickup_date ? formatThaiDateLong(o.pickup_date) : 'ยังไม่กำหนดวันรับ (กำลังจัดรอบ)'}
+          </Text>
+        </View>
+        {o.postponed_count > 0 ? (
+          <Text className="font-ibm text-[11px] text-slate-500 mt-1">เลื่อนมาจากรอบก่อน</Text>
+        ) : null}
+
+        {o.pickup_code ? (
+          <View className="items-center mt-4">
+            <View className="border-2 border-[#5b8c4d] rounded-2xl bg-[#f4f8f1] px-6 py-4">
+              <Text selectable className="text-5xl font-ibm-bold text-[#365c2c] tracking-[8px]">
+                {o.pickup_code}
+              </Text>
+            </View>
+            <Text className="font-ibm text-xs text-slate-500 mt-2">แสดงรหัสนี้ให้เจ้าหน้าที่</Text>
+          </View>
+        ) : null}
+
+        <View className="flex-row items-center justify-between mt-4">
+          <Text className="font-ibm text-xs text-slate-500">สถานะ</Text>
+          <View className="bg-[#eef4ea] rounded-full px-3 py-1">
+            <Text className={`font-ibm-bold text-[11px] ${ORDER_STATUS_COLOR[o.status]}`}>
+              {orderStatusLabel(o.status, o.fulfillment_method)}
+            </Text>
+          </View>
+        </View>
+
+        {pickup ? (
+          <Text className="font-ibm text-xs text-slate-600 mt-2">
+            รับภายใน {formatTimeHM(pickup.deadline_time)} น. · {pickup.location}
+          </Text>
+        ) : null}
+
+        {showProgress ? <PickupProgress order={o} /> : null}
+
+        {o.status === 'unclaimed' ? (
+          <View className="bg-orange-50 border border-orange-200 rounded-xl p-3 mt-4">
+            <Text className="font-ibm-bold text-xs text-orange-700">ยังไม่ได้รับสินค้า</Text>
+            <Text className="font-ibm text-xs text-orange-700 mt-1 leading-5">
+              สินค้าถูกเก็บในตู้เย็นโรงเรียน ไม่รับประกันความสดในวันถัดไป กรุณาติดต่อเจ้าหน้าที่
+            </Text>
+          </View>
+        ) : null}
+
+        {o.arrived_at ? (
+          <Text className="font-ibm-bold text-xs text-[#365c2c] mt-4">
+            แจ้งเจ้าหน้าที่แล้ว เมื่อ {formatTimeHM(o.arrived_at)} น.
+          </Text>
+        ) : pickup?.can_mark_arrived ? (
+          <TouchableOpacity
+            onPress={handleArrived}
+            disabled={isActing}
+            className="bg-[#5b8c4d] py-3.5 rounded-xl items-center mt-4"
+          >
+            {isActing ? <ActivityIndicator size="small" color="#fff" /> : (
+              <Text className="font-ibm-bold text-sm text-white">ถึงแล้ว</Text>
+            )}
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    );
+  };
+
   return (
     <View className="flex-1 bg-[#f8f9fa]">
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center border-b border-slate-100">
@@ -243,7 +387,7 @@ export default function OrderTrackScreen() {
           <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">
             ไม่พบข้อมูลคำสั่งซื้อ หรือเกิดข้อผิดพลาดในการโหลดข้อมูล
           </Text>
-          <TouchableOpacity onPress={() => setReloadKey((k) => k + 1)} className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl">
+          <TouchableOpacity onPress={() => void fetchOrder(false)} className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl">
             <Text className="font-ibm-bold text-white text-sm">ลองใหม่</Text>
           </TouchableOpacity>
         </View>
@@ -253,13 +397,15 @@ export default function OrderTrackScreen() {
             <View className="flex-row items-center justify-between mb-3">
               <Text className="font-ibm-bold text-sm text-slate-800">{order.order.order_no}</Text>
               <Text className={`font-ibm-bold text-xs ${ORDER_STATUS_COLOR[order.order.status]}`}>
-                {ORDER_STATUS_LABEL[order.order.status]}
+                {orderStatusLabel(order.order.status, order.order.fulfillment_method)}
               </Text>
             </View>
 
             <View className="flex-row items-start mb-2">
-              <FontAwesome name="map-marker" size={14} color="#365c2c" style={{ marginTop: 2, width: 18 }} />
-              <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1">{order.order.shipping_address}</Text>
+              <FontAwesome name={isPickup ? 'map-marker' : 'truck'} size={14} color="#365c2c" style={{ marginTop: 2, width: 18 }} />
+              <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1">
+                {isPickup ? `รับที่ ${pickup?.location ?? 'ประตู 7'}` : order.order.shipping_address}
+              </Text>
             </View>
             <Text className="font-ibm text-[11px] text-slate-400">สั่งซื้อเมื่อ {formatDateTime(order.order.created_at)}</Text>
 
@@ -273,6 +419,12 @@ export default function OrderTrackScreen() {
                   <Text className="font-ibm text-xs text-slate-400 ml-2">x{item.qty}</Text>
                 </View>
               ))}
+              {order.order.coupon_discount_amount > 0 && (
+                <View className="flex-row justify-between mt-2">
+                  <Text className="font-ibm text-xs text-slate-500">คูปอง</Text>
+                  <Text className="font-ibm-bold text-xs text-red-500">-฿{order.order.coupon_discount_amount.toLocaleString()}</Text>
+                </View>
+              )}
               <View className="flex-row justify-between mt-2">
                 <Text className="font-ibm-bold text-xs text-slate-700">ยอดชำระ</Text>
                 <Text className="font-ibm-bold text-xs text-[#5b8c4d]">฿{order.order.total_amount.toLocaleString()}</Text>
@@ -285,6 +437,8 @@ export default function OrderTrackScreen() {
               )}
             </View>
           </View>
+
+          {isPickup ? renderPickupCard(order) : null}
 
           {order.refunds.length > 0 && (
             <View className="bg-white rounded-xl border border-slate-200 p-4 mb-3">
@@ -318,7 +472,7 @@ export default function OrderTrackScreen() {
             </View>
           )}
 
-          {shipments.length > 0 && (
+          {!isPickup && shipments.length > 0 && (
             <>
               <Text className="font-ibm-bold text-sm text-slate-800 mb-2">การจัดส่ง</Text>
               {shipments.map((shipment) => (
@@ -345,13 +499,20 @@ export default function OrderTrackScreen() {
               </TouchableOpacity>
             )}
             {order.can_request_refund && (
-              <TouchableOpacity
-                onPress={handleRequestRefund}
-                disabled={isActing}
-                className="bg-white border border-[#5b8c4d] py-3.5 rounded-xl items-center"
-              >
-                <Text className="font-ibm-bold text-sm text-[#5b8c4d]">ขอคืนเงิน</Text>
-              </TouchableOpacity>
+              <>
+                <TouchableOpacity
+                  onPress={handleRequestRefund}
+                  disabled={isActing}
+                  className="bg-white border border-[#5b8c4d] py-3.5 rounded-xl items-center"
+                >
+                  <Text className="font-ibm-bold text-sm text-[#5b8c4d]">ขอคืนเงิน</Text>
+                </TouchableOpacity>
+                {order.order.refund_deadline_at ? (
+                  <Text className="font-ibm text-[11px] text-slate-500 text-center">
+                    ขอเคลมได้ถึง {formatDateTime(order.order.refund_deadline_at)}
+                  </Text>
+                ) : null}
+              </>
             )}
             {order.order.status === 'awaiting_payment' && (
               <TouchableOpacity

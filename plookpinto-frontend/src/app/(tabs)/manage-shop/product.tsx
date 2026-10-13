@@ -69,14 +69,14 @@ export default function ProductDetailScreen() {
   const [freshLoaded, setFreshLoaded] = useState(false);
   const [fetchFailed, setFetchFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
-  // Return window from system settings; null while unknown/unavailable (line is then hidden).
-  const [refundWindowDays, setRefundWindowDays] = useState<number | null>(null);
+  // Claim window (hours after pickup/delivery) from system settings; null while unknown (line is hidden).
+  const [refundWindowHours, setRefundWindowHours] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
     getPublicSettings().then((settings) => {
-      if (active && typeof settings?.refund_window_days === 'number') {
-        setRefundWindowDays(settings.refund_window_days);
+      if (active && typeof settings?.refund_window_hours === 'number') {
+        setRefundWindowHours(settings.refund_window_hours);
       }
     });
     return () => {
@@ -305,8 +305,8 @@ export default function ProductDetailScreen() {
             {[
               { icon: 'leaf',       text: 'ปลอดสารพิษ 100%' },
               { icon: 'truck',      text: 'จัดส่งภายใน 1–2 วัน' },
-              ...(refundWindowDays !== null
-                ? [{ icon: 'refresh', text: `ขอคืนเงินได้ภายใน ${refundWindowDays} วันหลังได้รับสินค้า` }]
+              ...(refundWindowHours !== null
+                ? [{ icon: 'refresh', text: `เคลมได้ภายใน ${refundWindowHours} ชั่วโมงหลังรับสินค้า` }]
                 : []),
               { icon: 'check-circle', text: 'รับประกันความสด' },
             ].map((item) => (

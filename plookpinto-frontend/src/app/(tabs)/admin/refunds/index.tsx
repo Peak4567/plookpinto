@@ -17,7 +17,7 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { formatDateTime } from '../../../../lib/format';
 import { getSignedUrl } from '../../../../lib/supabase';
 import { parseMoney } from '../../../../lib/validate';
-import type { AdminRefundRow, RefundStatus } from '../../../../types/api';
+import type { AdminRefundRow, RefundMethod, RefundStatus } from '../../../../types/api';
 
 type TabKey = RefundStatus;
 const TABS: { key: TabKey; label: string }[] = [
@@ -43,7 +43,8 @@ export default function AdminRefundsScreen() {
   const [decisionModalVisible, setDecisionModalVisible] = useState(false);
   const [decisionTarget, setDecisionTarget] = useState<AdminRefundRow | null>(null);
   const [decision, setDecision] = useState<'approve' | 'reject'>('approve');
-  const [method, setMethod] = useState<'wallet' | 'manual_transfer'>('wallet');
+  // FE-5 / C.5: admin picks the method. Coupon is the default for approvals (business policy).
+  const [method, setMethod] = useState<RefundMethod>('coupon');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [manualRef, setManualRef] = useState('');
@@ -90,7 +91,7 @@ export default function AdminRefundsScreen() {
   const openDecisionModal = (refund: AdminRefundRow, d: 'approve' | 'reject') => {
     setDecisionTarget(refund);
     setDecision(d);
-    setMethod('wallet');
+    setMethod('coupon');
     setAmount(String(refund.requested_amount));
     setNote('');
     setManualRef('');
@@ -111,15 +112,20 @@ export default function AdminRefundsScreen() {
       return;
     }
 
+    // C8: a free order (total 0, paid fully by coupon) is refunded only as a replacement coupon, and the
+    // amount cap is the requested amount (the server caps requests at coupon_discount_amount).
+    const isFreeOrder = decisionTarget.order_total <= 0;
+    const effectiveMethod: RefundMethod = isFreeOrder ? 'coupon' : method;
+
     let amountNum: number | null = null;
     let restock: { order_item_id: number; qty: number }[] = [];
     if (decision === 'approve') {
-      amountNum = parseMoney(amount, { max: decisionTarget.order_total });
+      amountNum = parseMoney(amount, { max: isFreeOrder ? decisionTarget.requested_amount : decisionTarget.order_total });
       if (amountNum === null) {
         Alert.alert('ข้อผิดพลาด', 'กรุณากรอกจำนวนเงินที่คืนให้ถูกต้อง');
         return;
       }
-      if (method === 'manual_transfer' && !manualRef.trim()) {
+      if (effectiveMethod === 'manual_transfer' && !manualRef.trim()) {
         Alert.alert('ข้อผิดพลาด', 'กรุณาระบุเลขอ้างอิงการโอนเงินคืน');
         return;
       }
@@ -144,15 +150,22 @@ export default function AdminRefundsScreen() {
       const result = await adminDecideRefund({
         p_refund_id: decisionTarget.id,
         p_decision: decision,
-        p_method: decision === 'approve' ? method : undefined,
+        p_method: decision === 'approve' ? effectiveMethod : undefined,
         p_amount: decision === 'approve' ? amountNum : undefined,
         p_restock: decision === 'approve' ? restock : undefined,
         p_admin_note: note.trim() || null,
-        p_manual_ref: decision === 'approve' && method === 'manual_transfer' ? manualRef.trim() : null,
+        p_manual_ref: decision === 'approve' && effectiveMethod === 'manual_transfer' ? manualRef.trim() : null,
       });
       setRefunds((prev) => prev.filter((r) => r.id !== decisionTarget.id));
       setDecisionModalVisible(false);
-      Alert.alert('สำเร็จ', `อัปเดตคำขอคืนเงินเป็น ${result.status} แล้ว`);
+      if (result.coupon) {
+        Alert.alert(
+          'สำเร็จ',
+          `อนุมัติคืนเงินเป็นคูปองแล้ว\nรหัสคูปอง: ${result.coupon.code}\nมูลค่า ฿${result.coupon.amount.toLocaleString()} · หมดอายุ ${formatDateTime(result.coupon.expires_at)}`
+        );
+      } else {
+        Alert.alert('สำเร็จ', `อัปเดตคำขอคืนเงินเป็น ${result.status} แล้ว`);
+      }
     } catch (err) {
       Alert.alert('ข้อผิดพลาด', toThaiMessage(err));
     } finally {
@@ -160,6 +173,9 @@ export default function AdminRefundsScreen() {
       setBusyId(null);
     }
   };
+
+  // C8: total 0 ⇒ free order (paid by coupon); its refund is coupon-only.
+  const isFreeTarget = decisionTarget !== null && decisionTarget.order_total <= 0;
 
   if (isFetching) {
     return (
@@ -301,20 +317,42 @@ export default function AdminRefundsScreen() {
               {decision === 'approve' && (
                 <>
                   <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">วิธีคืนเงิน</Text>
-                  <View className="flex-row mb-4" style={{ gap: 8 }}>
-                    <TouchableOpacity
-                      onPress={() => setMethod('wallet')}
-                      className={`flex-1 py-3 rounded-xl border items-center ${method === 'wallet' ? 'bg-emerald-50 border-emerald-400' : 'border-slate-200'}`}
-                    >
-                      <Text className={`font-ibm-bold text-xs ${method === 'wallet' ? 'text-emerald-600' : 'text-slate-500'}`}>เข้ากระเป๋าเงิน</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => setMethod('manual_transfer')}
-                      className={`flex-1 py-3 rounded-xl border items-center ${method === 'manual_transfer' ? 'bg-emerald-50 border-emerald-400' : 'border-slate-200'}`}
-                    >
-                      <Text className={`font-ibm-bold text-xs ${method === 'manual_transfer' ? 'text-emerald-600' : 'text-slate-500'}`}>โอนเงินเอง</Text>
-                    </TouchableOpacity>
-                  </View>
+                  {isFreeTarget ? (
+                    // C8: free order (total 0): coupon is the only method.
+                    <View className="mb-2 bg-emerald-50 border border-emerald-300 rounded-xl px-3 py-3">
+                      <Text className="font-ibm-bold text-xs text-emerald-700">คูปองส่วนลด (ล็อกอัตโนมัติ)</Text>
+                    </View>
+                  ) : (
+                    <View className="flex-row mb-2" style={{ gap: 8 }}>
+                      <TouchableOpacity
+                        onPress={() => setMethod('coupon')}
+                        className={`flex-1 py-3 rounded-xl border items-center ${method === 'coupon' ? 'bg-emerald-50 border-emerald-400' : 'border-slate-200'}`}
+                      >
+                        <Text className={`font-ibm-bold text-xs ${method === 'coupon' ? 'text-emerald-600' : 'text-slate-500'}`}>คูปองส่วนลด</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => setMethod('wallet')}
+                        className={`flex-1 py-3 rounded-xl border items-center ${method === 'wallet' ? 'bg-emerald-50 border-emerald-400' : 'border-slate-200'}`}
+                      >
+                        <Text className={`font-ibm-bold text-xs ${method === 'wallet' ? 'text-emerald-600' : 'text-slate-500'}`}>เข้ากระเป๋าเงิน</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => setMethod('manual_transfer')}
+                        className={`flex-1 py-3 rounded-xl border items-center ${method === 'manual_transfer' ? 'bg-emerald-50 border-emerald-400' : 'border-slate-200'}`}
+                      >
+                        <Text className={`font-ibm-bold text-xs ${method === 'manual_transfer' ? 'text-emerald-600' : 'text-slate-500'}`}>โอนเงินเอง</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                  <Text className="font-ibm text-[10px] text-slate-400 mb-4">
+                    {isFreeTarget
+                      ? 'คำสั่งซื้อนี้ชำระด้วยคูปองทั้งหมด (ยอดรวม 0) ระบบจะออกคูปองชดเชยให้ผู้ซื้อ มูลค่าไม่เกินยอดที่ขอคืน'
+                      : method === 'coupon'
+                        ? 'ตามนโยบาย: ชดเชยเป็นคูปองหรือเครดิตในแอป ระบบจะออกคูปองให้ผู้ซื้อหลังอนุมัติ'
+                        : method === 'wallet'
+                          ? 'เข้ากระเป๋าเงินของผู้ซื้อทันที'
+                          : 'โอนเงินนอกระบบ (ใช้เป็นข้อยกเว้น) — กรุณากรอกเลขอ้างอิง'}
+                  </Text>
 
                   <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">จำนวนเงินที่คืน (฿)</Text>
                   <TextInput
