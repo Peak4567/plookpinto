@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { pool } from '../server.js';
+import { fileUrl } from './settingsController.js';
 
 export const applyForShop = async (req: Request, res: Response): Promise<void> => {
   const { user_id, shop_name, category, description } = req.body;
@@ -18,8 +19,8 @@ export const applyForShop = async (req: Request, res: Response): Promise<void> =
     return;
   }
 
-  const idCardUrl = `http://10.0.2.2:8001/uploads/${idCardFile.filename}`;
-  const farmerRegUrl = farmerRegFile ? `http://10.0.2.2:8001/uploads/${farmerRegFile.filename}` : null;
+  const idCardUrl = fileUrl(idCardFile.filename);
+  const farmerRegUrl = farmerRegFile ? fileUrl(farmerRegFile.filename) : null;
 
   try {
     const result = await pool.query(

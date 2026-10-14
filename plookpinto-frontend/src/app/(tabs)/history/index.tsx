@@ -15,7 +15,7 @@ const TABS = [
   { id: 'other', title: 'อื่นๆ' },
 ];
 
-// สถานะจริงจากระบบ (paid/shipped/completed/cancelled) แมปเข้ากับแท็บฝั่งผู้ซื้อ
+// Map system order status (paid/shipped/completed/cancelled) to buyer UI tabs
 const STATUS_TO_TAB: Record<string, string> = {
   paid: 'toShip',
   shipped: 'toReceive',

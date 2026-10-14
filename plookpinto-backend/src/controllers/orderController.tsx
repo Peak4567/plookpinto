@@ -20,6 +20,19 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
     return;
   }
 
+  // Validate item quantity: must be a positive integer (negative qty produces negative total, which debits as credit)
+  // Also merge duplicate items to correctly validate total stock requirements
+  const mergedQty = new Map<number, number>();
+  for (const item of items) {
+    const productId = Number(item?.product_id);
+    const qty = Number(item?.qty);
+    if (!Number.isInteger(productId) || productId <= 0 || !Number.isInteger(qty) || qty <= 0) {
+      res.status(400).json({ success: false, error: 'ข้อมูลสินค้าในตะกร้าไม่ถูกต้อง' });
+      return;
+    }
+    mergedQty.set(productId, (mergedQty.get(productId) || 0) + qty);
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -27,9 +40,10 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
     let subtotal = 0;
     const resolvedItems: { product_id: number; name: string; image_url: string | null; price: number; qty: number; subtotal: number }[] = [];
 
-    for (const item of items) {
+    for (const [productId, qty] of mergedQty) {
+      const item = { product_id: productId, qty };
       const productResult = await client.query(
-        'SELECT id, name, price, stock, image_url FROM products WHERE id = $1 FOR UPDATE',
+        "SELECT id, name, price, stock, image_url FROM products WHERE id = $1 AND status = 'อนุมัติ' FOR UPDATE",
         [item.product_id]
       );
       if (productResult.rows.length === 0) {
@@ -77,6 +91,8 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
 
     await adjustWalletBalance(client, user_id, totalAmount, 'debit', `ชำระค่าสินค้า (${resolvedItems.length} รายการ)`, 'system');
 
+    // Lock order number generation to run sequentially, preventing duplicates during concurrent checkouts (auto-released on COMMIT/ROLLBACK)
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('orders_order_no'))");
     const countResult = await client.query('SELECT COUNT(*) FROM orders');
     const orderNo = `ORD-${String(Number(countResult.rows[0].count) + 1).padStart(5, '0')}`;
 
@@ -99,7 +115,7 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
     await client.query('COMMIT');
     res.status(201).json({ success: true, message: 'สั่งซื้อสำเร็จ ชำระเงินผ่าน MyWallet เรียบร้อยแล้ว', order, items: resolvedItems });
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     const message = error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการสั่งซื้อ';
     res.status(400).json({ success: false, error: message });
   } finally {
@@ -156,15 +172,50 @@ export const updateOrderStatus = async (req: Request, res: Response): Promise<vo
     res.status(400).json({ success: false, error: 'สถานะไม่ถูกต้อง' });
     return;
   }
+
+  const client = await pool.connect();
   try {
-    const result = await pool.query('UPDATE orders SET status = $1 WHERE id = $2 RETURNING *', [status, id]);
-    if (result.rows.length === 0) {
+    await client.query('BEGIN');
+
+    const current = await client.query('SELECT id, user_id, order_no, status, total_amount FROM orders WHERE id = $1 FOR UPDATE', [id]);
+    if (current.rows.length === 0) {
+      await client.query('ROLLBACK');
       res.status(404).json({ success: false, error: 'ไม่พบคำสั่งซื้อนี้' });
       return;
     }
+    const order = current.rows[0];
+
+    // Closed orders (completed/cancelled) cannot change status again, preventing double refunds
+    if (order.status === 'cancelled' || order.status === 'completed') {
+      await client.query('ROLLBACK');
+      res.status(400).json({ success: false, error: 'คำสั่งซื้อนี้ปิดไปแล้ว ไม่สามารถเปลี่ยนสถานะได้' });
+      return;
+    }
+
+    if (status === 'cancelled') {
+      // Refund wallet balance and restore product stock within the same transaction
+      const refund = Number(order.total_amount);
+      if (refund > 0) {
+        await adjustWalletBalance(client, order.user_id, refund, 'credit', `คืนเงินคำสั่งซื้อ ${order.order_no}`, 'system');
+      }
+      const orderItems = await client.query('SELECT product_id, qty FROM order_items WHERE order_id = $1', [id]);
+      for (const item of orderItems.rows) {
+        if (item.product_id == null) continue;
+        await client.query(
+          'UPDATE products SET stock = stock + $1, sold = GREATEST(sold - $1, 0) WHERE id = $2',
+          [item.qty, item.product_id]
+        );
+      }
+    }
+
+    const result = await client.query('UPDATE orders SET status = $1 WHERE id = $2 RETURNING *', [status, id]);
+    await client.query('COMMIT');
     res.status(200).json({ success: true, order: result.rows[0] });
   } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
     if (error instanceof Error) console.error('Update Order Status Error:', error.message);
     res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดในการอัปเดตสถานะคำสั่งซื้อ' });
+  } finally {
+    client.release();
   }
 };

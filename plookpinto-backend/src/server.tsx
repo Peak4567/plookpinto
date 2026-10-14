@@ -3,6 +3,7 @@ dotenv.config();
 
 import cors from 'cors';
 import express from 'express';
+import multer from 'multer';
 import pg from 'pg';
 import totalRoutes from './routes.js';
 
@@ -27,6 +28,21 @@ pool.on('error', (err) => {
 });
 
 app.use('/api', totalRoutes); 
+
+// Always return errors as JSON (e.g. file too large, malformed JSON body) instead of Express default HTML page
+app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (err instanceof multer.MulterError) {
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'ไฟล์มีขนาดใหญ่เกินไป (สูงสุด 10MB)' : `อัปโหลดไฟล์ไม่สำเร็จ: ${err.message}`;
+    res.status(400).json({ success: false, error: message });
+    return;
+  }
+  if (err?.type === 'entity.parse.failed') {
+    res.status(400).json({ success: false, error: 'รูปแบบข้อมูลที่ส่งมาไม่ถูกต้อง' });
+    return;
+  }
+  console.error('Unhandled Error:', err);
+  res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์' });
+});
 
 const PORT = Number(process.env.PORT) || 8001;
 app.listen(PORT, '0.0.0.0', () => {

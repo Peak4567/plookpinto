@@ -9,23 +9,31 @@ export const createTicket = async (req: Request, res: Response): Promise<void> =
     return;
   }
 
+  const client = await pool.connect();
   try {
-    const countResult = await pool.query('SELECT COUNT(*) FROM tickets');
+    await client.query('BEGIN');
+    // Lock ticket number generation to prevent duplicates when submitted concurrently
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('tickets_ticket_no'))");
+    const countResult = await client.query('SELECT COUNT(*) FROM tickets');
     const nextNo = Number(countResult.rows[0].count) + 1;
     const ticketNo = `TK-${String(nextNo).padStart(4, '0')}`;
 
-    const result = await pool.query(
+    const result = await client.query(
       `INSERT INTO tickets (ticket_no, user_id, type, subject, message)
        VALUES ($1, $2, $3, $4, $5) RETURNING *`,
       [ticketNo, user_id, type || 'other', subject.trim(), message.trim()]
     );
+    await client.query('COMMIT');
 
     res.status(201).json({ success: true, message: 'ส่งรายงานปัญหาเรียบร้อยแล้ว ทีมงานจะดำเนินการโดยเร็วที่สุด', ticket: result.rows[0] });
   } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
     if (error instanceof Error) {
       console.error('Create Ticket Database Error:', error.message);
     }
     res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดในการส่งรายงานปัญหา' });
+  } finally {
+    client.release();
   }
 };
 

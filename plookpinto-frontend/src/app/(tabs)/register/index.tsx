@@ -40,7 +40,7 @@ export default function RegisterScreen() {
         }),
       });
 
-      // 🌟 อ่านข้อมูลแบบ Safe parsing เพื่อป้องกันปัญหา Unexpected end of input
+      // Safe parsing response to prevent unexpected end of input errors
       const responseText = await response.text();
       let data: any = {};
       
@@ -52,12 +52,12 @@ export default function RegisterScreen() {
         }
       }
 
-      // 🌟 ตรวจสอบความถูกต้องของ HTTP Status Code ก่อนนำข้อมูลไปเล่นต่อ
+      // Check HTTP status code before processing payload
       if (!response.ok) {
         throw new Error(data.error || `เกิดข้อผิดพลาดรหัส ${response.status}`);
       }
 
-      // บันทึกลง PostgreSQL ในคอมพีคเรียบร้อย
+      // Successfully saved to PostgreSQL database
       Alert.alert('สำเร็จ', data.message || 'ลงทะเบียนเข้าฐานข้อมูลในคอมเรียบร้อยแล้วครับ!', [
         { text: 'ตกลง', onPress: () => router.push('/account') }
       ]);
@@ -67,7 +67,7 @@ export default function RegisterScreen() {
       setConfirmPassword('');
 
     } catch (error: any) {
-      // ดักจับ Error แล้วแสดงข้อความจริงจากหลังบ้านให้พีคเห็นทันที
+      // Catch error and display error message from backend
       Alert.alert('ล้มเหลว', error.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์หลังบ้านได้');
     } finally {
       setLoading(false);

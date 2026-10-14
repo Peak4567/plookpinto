@@ -1,10 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { type DimensionValue, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 export default function ShopRatingScreen() {
-  const ratings = [
+  const ratings: { stars: string; count: number; percentage: DimensionValue }[] = [
     { stars: '5 ดาว', count: 85, percentage: '85%' },
     { stars: '4 ดาว', count: 12, percentage: '12%' },
     { stars: '3 ดาว', count: 3, percentage: '3%' },

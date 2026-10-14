@@ -178,7 +178,7 @@ export default function ManageAccountScreen() {
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 60 }}>
-        {/* ส่วนแสดง Avatar และสถานะ */}
+        {/* Avatar and status display */}
         <View className="items-center mt-6">
           <TouchableOpacity
             onPress={pickAvatar}

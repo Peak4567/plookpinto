@@ -49,7 +49,7 @@ export default function LoginScreen() {
         throw new Error(data.error || `เกิดข้อผิดพลาดรหัส ${response.status}`);
       }
 
-      // บันทึกค่าสถานะล็อกอินลง SecureStore ของเครื่องจำลอง
+      // Store login session tokens in device SecureStore
       await SecureStore.setItemAsync('userToken', 'isLoggedIn_True');
       await SecureStore.setItemAsync('username', data.user.username);
       await SecureStore.setItemAsync('userId', String(data.user.id));

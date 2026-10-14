@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import type { PoolClient } from 'pg';
 import { pool } from '../server.js';
 
-// ใช้ร่วมกันระหว่าง walletController และ orderController (ต้องส่ง client ของ transaction เดียวกันเข้ามา)
+// Shared between walletController and orderController (must pass the client from the same active transaction)
 export const adjustWalletBalance = async (
   client: PoolClient,
   userId: number | string,

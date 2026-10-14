@@ -46,7 +46,7 @@ export default function AdminDashboardScreen() {
         contentContainerStyle={{ paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* ส่วนสถิติ */}
+        {/* Statistics section */}
         <View className="px-4 mt-6 mb-2">
           <Text className="font-ibm-bold text-sm text-slate-800">ภาพรวมระบบ (Overview)</Text>
         </View>
@@ -63,7 +63,7 @@ export default function AdminDashboardScreen() {
           ))}
         </View>
 
-        {/* เมนูจัดการ */}
+        {/* Management menu */}
         <View className="px-4 mt-2 mb-2">
           <Text className="font-ibm-bold text-sm text-slate-800">โมดูลการจัดการ (Management)</Text>
         </View>
@@ -72,7 +72,7 @@ export default function AdminDashboardScreen() {
           {adminMenus.map((menu) => (
             <TouchableOpacity 
               key={menu.id}
-              // 💡 สั่งให้กดแล้ว router.push ไปที่หน้าตาม route ทันที
+              // Navigate directly to route on press
               onPress={() => {
                 if (menu.route) {
                   router.push(menu.route as any);

@@ -16,9 +16,14 @@ export const getActivePromos = async (req: Request, res: Response): Promise<void
 };
 
 export const validatePromo = async (req: Request, res: Response): Promise<void> => {
-  const { code, subtotal } = req.body;
+  const { code } = req.body;
+  const subtotal = Number(req.body.subtotal);
   if (!code) {
     res.status(400).json({ success: false, error: 'กรุณากรอกโค้ดส่วนลด' });
+    return;
+  }
+  if (!Number.isFinite(subtotal) || subtotal < 0) {
+    res.status(400).json({ success: false, error: 'ยอดสั่งซื้อไม่ถูกต้อง' });
     return;
   }
 

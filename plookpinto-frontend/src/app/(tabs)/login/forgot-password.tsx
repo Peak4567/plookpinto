@@ -17,8 +17,8 @@ export default function ForgotPasswordScreen() {
     try {
       setLoading(true);
 
-      // ยิงข้อมูลไปหาเซิร์ฟเวอร์หลังบ้าน Node.js พอร์ต 5000 
-      // 💡 อย่าลืมปรับเลข IP หากเทสบนอุปกรณ์จริงหรือ iOS Simulator ตามที่เราเคยคุยกันนะคร้าบ
+      // Send request to backend Node.js API
+      // Adjust IP address if testing on physical device or iOS Simulator
       const response = await fetch('http://10.0.2.2:8001/api/forgot-password', {
         method: 'POST',
         headers: {
@@ -38,7 +38,7 @@ export default function ForgotPasswordScreen() {
         throw new Error(data.error || 'เกิดข้อผิดพลาดในการขอรีเซ็ตรหัสผ่าน');
       }
 
-      // ในแอปจริงปกติระบบจะส่งลิงก์กู้คืนไปที่อีเมล แต่นี่เราทำระบบจำลองให้ขึ้น Alert บอกรหัสผ่านใหม่เพื่อความง่ายในการทดสอบครับ
+      // In production an email recovery link would be sent; mock Alert shows temp password for testing
       Alert.alert('กู้คืนสำเร็จ', `ระบบได้ตั้งรหัสผ่านชั่วคราวให้คุณแล้ว:\n🔑 รหัสผ่านใหม่: ${data.temporaryPassword}`, [
         { text: 'ตกลง', onPress: () => router.replace('/login') }
       ]);
@@ -52,7 +52,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
-      {/* ส่วนหัว Header */}
+      {/* Header section */}
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
         <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />

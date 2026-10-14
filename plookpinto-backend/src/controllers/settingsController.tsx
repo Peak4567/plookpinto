@@ -1,16 +1,26 @@
+import crypto from 'crypto';
 import type { Request, Response } from 'express';
 import multer from 'multer';
 import path from 'path';
 import { pool } from '../server.js';
 
+// Public backend URL (default for Android emulator) - configure PUBLIC_BASE_URL in .env for physical devices
+// Evaluate at call time because ESM imports execute before dotenv.config() in server.tsx
+export const fileUrl = (filename: string) => {
+  const base = (process.env.PUBLIC_BASE_URL || 'http://10.0.2.2:8001').replace(/\/$/, '');
+  return `${base}/uploads/${filename}`;
+};
+
 const storage = multer.diskStorage({
   destination: 'uploads/',
   filename: (req, file, cb) => {
-    cb(null, `${Date.now()}${path.extname(file.originalname)}`);
+    // Add random suffix to prevent filename collision when multiple files are uploaded within the same millisecond
+    const suffix = crypto.randomBytes(6).toString('hex');
+    cb(null, `${Date.now()}-${suffix}${path.extname(file.originalname).toLowerCase()}`);
   }
 });
 
-export const upload = multer({ storage });
+export const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
 
 export const getSystemSettings = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -121,7 +131,7 @@ export const addHomeBanner = async (req: Request, res: Response): Promise<void> 
     return;
   }
 
-  const imageUrl = `http://10.0.2.2:8001/uploads/${req.file.filename}`;
+  const imageUrl = fileUrl(req.file.filename);
 
   try {
     const result = await pool.query(

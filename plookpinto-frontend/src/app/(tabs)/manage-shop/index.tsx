@@ -204,7 +204,7 @@ export default function PlookPintoShopScreen() {
                     </Text>
                     <View className="flex-row items-center justify-between mt-1.5">
                       <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
-                        ฿{item.price.toLocaleString()}
+                        ฿{Number(item.price).toLocaleString()}
                       </Text>
                       <TouchableOpacity className="bg-[#f5f5f5] rounded-full w-6 h-6 items-center justify-center">
                         <FontAwesome name="plus" size={10} color="#5b8c4d" />

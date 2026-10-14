@@ -5,14 +5,14 @@ import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'reac
 
 export default function EditProfileScreen() {
   const router = useRouter();
-  const [name, setName] = useState('พีค ศรัณยกร'); // พีคสามารถเปลี่ยนค่าเริ่มต้นตรงนี้ได้ครับ
+  const [name, setName] = useState('พีค ศรัณยกร'); // Initial profile name state
 
   const handleSaveProfile = () => {
     if (!name.trim()) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อผู้ใช้งานด้วยครับ');
       return;
     }
-    // ตรงนี้ในอนาคตเอาไว้ใส่ฟังก์ชันยิงไปหลังบ้านเซฟลง PostgreSQL นะครับ
+    // Future integration point for backend API persist call to PostgreSQL
     Alert.alert('สำเร็จ', 'บันทึกข้อมูลโปรไฟล์เรียบร้อยแล้วครับ!', [
       { text: 'ตกลง', onPress: () => router.back() }
     ]);
@@ -20,7 +20,7 @@ export default function EditProfileScreen() {
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
-      {/* ส่วนหัว Header */}
+      {/* Header section */}
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
         <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
@@ -31,7 +31,7 @@ export default function EditProfileScreen() {
       </View>
 
       <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false}>
-        {/* โซนแก้ไขรูปภาพโปรไฟล์ */}
+        {/* Profile avatar edit section */}
         <View className="items-center my-6">
           <TouchableOpacity className="w-28 h-28 bg-[#f5f6f4] rounded-full items-center justify-center border border-dashed border-slate-300 relative">
             <FontAwesome name="user" size={48} color="#b1c2a3" />
@@ -42,7 +42,7 @@ export default function EditProfileScreen() {
           <Text className="text-xs font-ibm-bold text-[#5b8c4d] mt-3">แตะเพื่อเปลี่ยนรูปโปรไฟล์</Text>
         </View>
 
-        {/* ฟอร์มกรอกชื่อ */}
+        {/* Name input form */}
         <View className="bg-white rounded-xl border border-slate-200 p-4 mb-6">
           <Text className="text-xs font-ibm-bold text-slate-500 mb-2">ชื่อบัญชีผู้ใช้งาน</Text>
           <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3">
@@ -56,7 +56,7 @@ export default function EditProfileScreen() {
           </View>
         </View>
 
-        {/* ปุ่มบันทึกข้อมูล */}
+        {/* Save button */}
         <TouchableOpacity 
           onPress={handleSaveProfile}
           className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c]"

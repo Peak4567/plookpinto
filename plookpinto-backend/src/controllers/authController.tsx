@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import type { Request, Response } from 'express';
 import { pool } from '../server.js';
+import { fileUrl } from './settingsController.js';
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   const { username, password } = req.body;
@@ -38,7 +39,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-// ─── 2. เข้าสู่ระบบ (Login) ───
+// ─── 2. Login ───
 export const login = async (req: Request, res: Response): Promise<void> => {
   const { username, password } = req.body;
 
@@ -75,7 +76,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-// ─── 3. ลืมรหัสผ่าน (Forgot Password) ───
+// ─── 3. Forgot Password ───
 export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
   const { username } = req.body;
 
@@ -138,7 +139,7 @@ export const checkUserLevel = async (req: Request, res: Response): Promise<void>
   }
 };
 
-// ─── 5. ดึงรายชื่อผู้ใช้ทั้งหมด (Admin: Get All Users) ───
+// ─── 5. Admin: Get All Users ───
 export const getAllUsers = async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await pool.query(
@@ -171,7 +172,7 @@ export const getAllUsers = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
-// ─── 5b. แก้ไขข้อมูลผู้ใช้ (Update User: profile fields and/or address fields) ───
+// ─── 5b. Update User: profile fields and/or address fields ───
 const UPDATABLE_USER_FIELDS = [
   'first_name', 'last_name', 'email', 'phone', 'address',
   'house_number', 'village', 'soi', 'road', 'sub_district', 'district', 'province', 'postal_code',
@@ -226,7 +227,7 @@ export const updateUser = async (req: Request, res: Response): Promise<void> => 
   }
 };
 
-// ─── 5c. แก้ไขรูปโปรไฟล์ผู้ใช้ (Admin: Update User Avatar) ───
+// ─── 5c. Admin: Update User Avatar ───
 export const updateUserAvatar = async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
 
@@ -235,7 +236,7 @@ export const updateUserAvatar = async (req: Request, res: Response): Promise<voi
     return;
   }
 
-  const avatarUrl = `http://10.0.2.2:8001/uploads/${req.file.filename}`;
+  const avatarUrl = fileUrl(req.file.filename);
 
   try {
     const result = await pool.query(
@@ -257,7 +258,7 @@ export const updateUserAvatar = async (req: Request, res: Response): Promise<voi
   }
 };
 
-// ─── 5d. ลบผู้ใช้ (Admin: Delete User) ───
+// ─── 5d. Admin: Delete User ───
 export const deleteUser = async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
 
@@ -278,7 +279,7 @@ export const deleteUser = async (req: Request, res: Response): Promise<void> => 
   }
 };
 
-// ─── 6. ดึงข้อมูลผู้ใช้ปัจจุบัน (Get Current User) ───
+// ─── 6. Get Current User ───
 export const getCurrentUser = async (req: Request, res: Response): Promise<void> => {
   try {
     const result = await pool.query('SELECT username FROM users LIMIT 1');

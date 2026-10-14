@@ -68,7 +68,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = () => setItems([]);
 
-  const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const subtotal = items.reduce((sum, i) => sum + Number(i.price) * i.qty, 0);
   const totalQty = items.reduce((sum, i) => sum + i.qty, 0);
 
   return (

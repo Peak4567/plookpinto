@@ -7,7 +7,7 @@ import { CartProvider } from '../../context/CartContext';
 
 SplashScreen.preventAutoHideAsync();
 
-// 2. ใส่โค้ด "ท่าลัด" บังคับฟอนต์ตรงนี้ (วางไว้นอก Component)
+// Force default font family globally (placed outside component)
 (Text as any).defaultProps = (Text as any).defaultProps || {};
 (Text as any).defaultProps.style = { fontFamily: 'IBM-Regular' };
 

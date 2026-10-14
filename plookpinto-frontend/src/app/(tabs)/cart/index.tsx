@@ -115,7 +115,7 @@ export default function CartScreen() {
                 </View>
                 <View className="flex-1">
                   <Text className="font-ibm-bold text-slate-800 text-xs" numberOfLines={1}>{item.name}</Text>
-                  <Text className="font-ibm-bold text-[#5b8c4d] text-sm mt-1">฿{item.price.toLocaleString()}</Text>
+                  <Text className="font-ibm-bold text-[#5b8c4d] text-sm mt-1">฿{Number(item.price).toLocaleString()}</Text>
                   <View className="flex-row items-center mt-2">
                     <TouchableOpacity
                       onPress={() => setQty(item.product_id, item.qty - 1)}

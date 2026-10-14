@@ -1,10 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import React from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { type DimensionValue, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 export default function IncomeScreen() {
-  const monthlyData = [
+  const monthlyData: { month: string; amount: number; height: DimensionValue }[] = [
     { month: 'ม.ค.', amount: 12500, height: '40%' },
     { month: 'ก.พ.', amount: 15000, height: '50%' },
     { month: 'มี.ค.', amount: 18500, height: '65%' },

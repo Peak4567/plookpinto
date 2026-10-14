@@ -89,8 +89,8 @@ export default function SearchResultsScreen() {
                     {item.name}
                   </Text>
                   <View className="flex-row items-center justify-between mt-1">
-                    <Text className="font-ibm-bold text-sm text-[#5b8c4d]">฿{item.price}</Text>
-                    {/* ถ้ายังไม่มีคอลัมน์ sold ให้โชว์เลข 0 ไปก่อน */}
+                    <Text className="font-ibm-bold text-sm text-[#5b8c4d]">฿{Number(item.price).toLocaleString()}</Text>
+                    {/* Fallback to 0 if sold count is not present */}
                     <Text className="font-ibm text-[9px] text-slate-400">
                       ขายแล้ว {item.sold || 0}
                     </Text>

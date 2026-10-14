@@ -45,10 +45,10 @@ export default function SearchScreen() {
     fetchProducts();
   }, []);
 
-  // ยอดนิยม = ชื่อสินค้าจาก DB
+  // Popular = product names from DB
   const popularKeywords = products.map((p) => p.name);
 
-  // autocomplete = กรองชื่อสินค้าจาก DB ตาม query
+  // Autocomplete = filter product names from DB matching query
   const suggestions = query.trim() === ''
     ? []
     : products.filter((p) =>
@@ -90,7 +90,7 @@ export default function SearchScreen() {
       <ScrollView className="flex-1 bg-[#f8f9fa]" showsVerticalScrollIndicator={false}>
         {query.trim() === '' ? (
           <>
-            {/* ยอดนิยม — ดึงชื่อสินค้าจาก DB */}
+            {/* Popular items - fetched from product names in DB */}
             <View className="px-4 pt-4 pb-2">
               <Text className="text-sm font-ibm-bold text-slate-800 mb-3">ยอดนิยม</Text>
 
@@ -114,7 +114,7 @@ export default function SearchScreen() {
             {/* Divider */}
             <View className="h-1.5 bg-slate-100 my-2" />
 
-            {/* สินค้าแนะนำ — grid 2 คอลัมน์ */}
+            {/* Recommended products - 2-column grid */}
             <View className="px-4 pt-3 pb-8">
               <Text className="text-sm font-ibm-bold text-slate-800 mb-3">สินค้าแนะนำ</Text>
 
@@ -159,7 +159,7 @@ export default function SearchScreen() {
             </View>
           </>
         ) : (
-          /* Autocomplete จากชื่อสินค้าใน DB */
+          /* Autocomplete from DB product names */
           <View className="bg-white">
             {suggestions.length > 0 ? (
               suggestions.map((item) => (

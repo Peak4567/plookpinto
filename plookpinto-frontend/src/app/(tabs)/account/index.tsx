@@ -17,7 +17,7 @@ export default function AccountScreen() {
       const fetchUserDataFromDB = async () => {
         try {
           const token = await SecureStore.getItemAsync('userToken');
-          const storedName = await SecureStore.getItemAsync('username'); // ใช้ username หรือ ID อ้างอิง
+          const storedName = await SecureStore.getItemAsync('username'); // Use username or ID reference
 
           if (token === 'isLoggedIn_True' && storedName) {
 
@@ -144,7 +144,7 @@ export default function AccountScreen() {
           </Link>
         )}
 
-        {/* บริการทางการเงิน */}
+        {/* Financial Services */}
         <Text className="mx-4 mt-6 mb-2 text-sm font-ibm-bold text-slate-800">บริการทางการเงิน</Text>
         <View className="flex-row mx-4">
           <Link href="/wallet" asChild>
@@ -168,7 +168,7 @@ export default function AccountScreen() {
           </Link>
         </View>
 
-        {/* การซื้อของฉัน */}
+        {/* My Purchases */}
         <View className="mx-4 mt-5 flex-row items-center justify-between">
           <Text className="text-sm font-ibm-bold text-slate-800">การซื้อของฉัน</Text>
           <Link href="/history" asChild>

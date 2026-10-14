@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
-// ข้อมูลจำลองสถานะการแจ้งเตือนตามหมวดหมู่ที่พีคกำหนด 🌱
+// Mock notification data categorized by type
 const NOTIFICATIONS_DATA = [
   {
     id: '1',
@@ -61,7 +61,7 @@ export default function NotificationScreen() {
   const router = useRouter();
   const [notifications, setNotifications] = useState(NOTIFICATIONS_DATA);
 
-  // ฟังก์ชันกดอ่านแจ้งเตือนแล้วเคลียร์จุดแจ้งเตือนสีเขียวออก
+  // Mark notification as read and clear unread indicator
   const handleMarkAsRead = (id: string) => {
     setNotifications(notifications.map(noti => 
       noti.id === id ? { ...noti, unread: false } : noti
@@ -70,7 +70,7 @@ export default function NotificationScreen() {
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
-      {/* ─── แถบหัว Header ─── */}
+      {/* ─── Header bar ─── */}
       <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
         <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
@@ -85,7 +85,7 @@ export default function NotificationScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* ─── รายการแจ้งเตือนทั้งหมด ─── */}
+      {/* ─── Notification list ─── */}
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
         {notifications.map((noti) => (
           <TouchableOpacity
@@ -95,7 +95,7 @@ export default function NotificationScreen() {
               noti.unread ? 'bg-[#f4f9f1]' : 'bg-white'
             }`}
           >
-            {/* ไอคอนตามประเภทการแจ้งเตือน */}
+            {/* Notification type icon */}
             <View 
               style={{ backgroundColor: `${noti.iconColor}15` }} 
               className="w-11 h-11 rounded-xl items-center justify-center mt-0.5"
@@ -103,7 +103,7 @@ export default function NotificationScreen() {
               <FontAwesome name={noti.icon as any} size={18} color={noti.iconColor} />
             </View>
 
-            {/* รายละเอียดข้อความ */}
+            {/* Message content */}
             <View className="flex-1 ml-3.5 pr-2">
               <View className="flex-row items-center justify-between mb-1">
                 <Text 
@@ -124,7 +124,7 @@ export default function NotificationScreen() {
               </Text>
             </View>
 
-            {/* จุดวงกลมสีเขียวแสดงสถานะ "ยังไม่ได้อ่าน" */}
+            {/* Unread indicator badge */}
             {noti.unread && (
               <View className="w-2 h-2 bg-emerald-600 rounded-full self-center ml-1" />
             )}
