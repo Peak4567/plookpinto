@@ -4,13 +4,20 @@ dotenv.config();
 import cors from 'cors';
 import express from 'express';
 import pg from 'pg';
+import paymentRoutes from './payments/routes.js';
+import { startWorker } from './payments/worker.js';
 import totalRoutes from './routes.js';
 
 const { Pool } = pg;
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+// rawBody is kept for webhook handling (e.g. future signature verification)
+app.use(express.json({
+  verify: (req, _res, buf) => {
+    (req as unknown as { rawBody?: Buffer }).rawBody = buf;
+  },
+}));
 
 app.use('/uploads', express.static('uploads'));
 
@@ -30,11 +37,20 @@ pool.on('error', (err) => {
   console.error('❌ เกิดข้อผิดพลาดกับ PostgreSQL Pool:', err.message);
 });
 
-app.use('/api', totalRoutes); 
+app.use('/api/payments', paymentRoutes);
+app.use('/api', totalRoutes);
 
 const PORT = Number(process.env.PORT) || 8001;
-app.listen(PORT, '0.0.0.0', () => {
+app.listen(PORT, '0.0.0.0', (error?: Error) => {
+  if (error) {
+    console.error(`❌ เปิดเซิร์ฟเวอร์ที่ Port ${PORT} ไม่สำเร็จ:`, error.message);
+    process.exit(1);
+  }
   console.log(`🚀 ระบบหลังบ้านโครงสร้างแบบแยกส่วน (.tsx) รันสแตนด์บายแล้วที่ Port ${PORT}`);
 });
+
+if (process.env.DISABLE_WORKER !== 'true') {
+  startWorker();
+}
 
 export { pool };

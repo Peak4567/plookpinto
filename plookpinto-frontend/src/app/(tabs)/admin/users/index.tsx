@@ -1,6 +1,7 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,7 +16,7 @@ import {
 } from 'react-native';
 import { supabase, uploadLocalFile } from '../../../../lib/supabase';
 
-type Role = 'buyer' | 'seller' | 'admin';
+type Role = 'buyer' | 'seller' | 'staff' | 'admin';
 type Status = 'active' | 'suspended' | 'banned';
 
 interface User {
@@ -32,8 +33,8 @@ interface User {
   created_at: string;
 }
 
-const ROLE_LABELS: Record<Role, string> = { buyer: 'ผู้ซื้อ', seller: 'ผู้ขาย', admin: 'แอดมิน' };
-const ROLE_COLORS: Record<Role, string> = { buyer: '#3b82f6', seller: '#8b5cf6', admin: '#f59e0b' };
+const ROLE_LABELS: Record<Role, string> = { buyer: 'ผู้ซื้อ', seller: 'ผู้ขาย', staff: 'เจ้าหน้าที่จุดรับ (Staff)', admin: 'แอดมิน' };
+const ROLE_COLORS: Record<Role, string> = { buyer: '#3b82f6', seller: '#8b5cf6', staff: '#0891b2', admin: '#f59e0b' };
 const STATUS_LABELS: Record<Status, string> = { active: 'ปกติ', suspended: 'ระงับ', banned: 'แบน' };
 const STATUS_COLORS: Record<Status, string> = { active: '#10b981', suspended: '#f59e0b', banned: '#ef4444' };
 
@@ -46,12 +47,13 @@ const MOCK_USERS: User[] = [
   { id: '6', name: 'วิภา ทองคำ', first_name: 'วิภา', last_name: 'ทองคำ', email: 'wipa@email.com', phone: '', address: '', avatar_url: '', role: 'seller', status: 'active', created_at: '2024-04-22' },
 ];
 
-type FilterTab = 'all' | 'buyer' | 'seller' | 'suspended' | 'banned';
+type FilterTab = 'all' | 'buyer' | 'seller' | 'staff' | 'suspended' | 'banned';
 
 const TABS: { key: FilterTab; label: string }[] = [
   { key: 'all', label: 'ทั้งหมด' },
   { key: 'buyer', label: 'ผู้ซื้อ' },
   { key: 'seller', label: 'ผู้ขาย' },
+  { key: 'staff', label: 'เจ้าหน้าที่' },
   { key: 'suspended', label: 'ระงับบัญชี' },
   { key: 'banned', label: 'แบนถาวร' },
 ];
@@ -74,13 +76,6 @@ export default function AdminUsersScreen() {
   const [formAddress, setFormAddress] = useState('');
   const [pickedAvatarUri, setPickedAvatarUri] = useState<string | null>(null);
 
-  const [walletModalVisible, setWalletModalVisible] = useState(false);
-  const [walletTarget, setWalletTarget] = useState<User | null>(null);
-  const [walletType, setWalletType] = useState<'credit' | 'debit'>('credit');
-  const [walletAmount, setWalletAmount] = useState('');
-  const [walletReason, setWalletReason] = useState('');
-  const [isSavingWallet, setIsSavingWallet] = useState(false);
-
   useEffect(() => {
     (async () => {
       try {
@@ -101,7 +96,7 @@ export default function AdminUsersScreen() {
             phone: row.phone || '',
             address: row.address || '',
             avatar_url: row.avatar_url || '',
-            role: row.level === 'admin' ? 'admin' : 'buyer',
+            role: row.level === 'admin' ? 'admin' : row.level === 'staff' ? 'staff' : 'buyer',
             status: 'active',
             created_at: String(row.created_at).slice(0, 10),
           }))
@@ -130,16 +125,28 @@ export default function AdminUsersScreen() {
     setFiltered(result);
   }, [users, activeTab, searchText]);
 
-  const handleAction = (user: User, action: 'ban' | 'suspend' | 'restore' | 'make_admin') => {
-    const labels = { ban: 'แบนผู้ใช้นี้', suspend: 'ระงับผู้ใช้นี้', restore: 'คืนสถานะปกติ', make_admin: 'เปลี่ยนเป็น Admin' };
+  const handleAction = (user: User, action: 'ban' | 'suspend' | 'restore' | 'make_admin' | 'make_staff') => {
+    const labels = { ban: 'แบนผู้ใช้นี้', suspend: 'ระงับผู้ใช้นี้', restore: 'คืนสถานะปกติ', make_admin: 'เปลี่ยนเป็น Admin', make_staff: 'เปลี่ยนเป็นเจ้าหน้าที่จุดรับ (Staff)' };
     Alert.alert(labels[action], `คุณต้องการดำเนินการนี้กับ "${user.name}" ใช่หรือไม่?`, [
       { text: 'ยกเลิก', style: 'cancel' },
       {
         text: 'ยืนยัน',
         style: action === 'ban' ? 'destructive' : 'default',
-        onPress: () => {
+        onPress: async () => {
           const newStatus: Status = action === 'ban' ? 'banned' : action === 'suspend' ? 'suspended' : 'active';
-          const newRole: Role | undefined = action === 'make_admin' ? 'admin' : undefined;
+          const newRole: Role | undefined = action === 'make_admin' ? 'admin' : action === 'make_staff' ? 'staff' : undefined;
+          if (newRole) {
+            const adminId = await SecureStore.getItemAsync('userId');
+            const { error } = await supabase.rpc('admin_set_user_level', {
+              p_admin_user_id: Number(adminId),
+              p_target_user_id: Number(user.id),
+              p_level: newRole,
+            });
+            if (error) {
+              Alert.alert('ผิดพลาด', error.message);
+              return;
+            }
+          }
           setUsers((prev) =>
             prev.map((u) =>
               u.id === user.id ? { ...u, ...(newRole ? { role: newRole } : { status: newStatus }) } : u
@@ -177,47 +184,10 @@ export default function AdminUsersScreen() {
     if (user.status === 'active') opts.push({ text: '⏸ ระงับบัญชีชั่วคราว', onPress: () => handleAction(user, 'suspend') });
     if (user.status !== 'banned') opts.push({ text: '🚫 แบนบัญชีถาวร', onPress: () => handleAction(user, 'ban'), style: 'destructive' });
     if (user.role !== 'admin') opts.push({ text: '🛡 ปรับสิทธิ์เป็น Admin', onPress: () => handleAction(user, 'make_admin') });
+    if (user.role !== 'staff' && user.role !== 'admin') opts.push({ text: '🏫 ปรับสิทธิ์เป็นเจ้าหน้าที่จุดรับ (Staff)', onPress: () => handleAction(user, 'make_staff') });
     opts.push({ text: '🗑 ลบผู้ใช้งานถาวร', onPress: () => handleDeleteUser(user), style: 'destructive' });
     opts.push({ text: 'ยกเลิก', onPress: () => {}, style: 'cancel' });
     Alert.alert(`การจัดการสิทธิ์: ${user.name}`, user.email, opts);
-  };
-
-  const openWallet = (user: User) => {
-    setWalletTarget(user);
-    setWalletType('credit');
-    setWalletAmount('');
-    setWalletReason('');
-    setWalletModalVisible(true);
-  };
-
-  const handleWalletAdjust = async () => {
-    if (!walletTarget) return;
-    const amount = Number(walletAmount);
-    if (!amount || amount <= 0) {
-      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกจำนวนเงินให้ถูกต้อง');
-      return;
-    }
-
-    setIsSavingWallet(true);
-    try {
-      const { data: newBalance, error } = await supabase.rpc('adjust_wallet_balance', {
-        p_user_id: Number(walletTarget.id),
-        p_amount: amount,
-        p_type: walletType,
-        p_reason: walletReason.trim() || (walletType === 'credit' ? 'แอดมินเติมเงิน' : 'แอดมินหักเงิน'),
-        p_created_by: 'admin',
-      });
-      if (error) {
-        throw new Error(error.message);
-      }
-
-      setWalletModalVisible(false);
-      Alert.alert('สำเร็จ', `${walletType === 'credit' ? 'เติมเงิน' : 'หักเงิน'}เรียบร้อยแล้ว ยอดคงเหลือ ฿${Number(newBalance).toLocaleString()}`);
-    } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถปรับยอดเงินได้');
-    } finally {
-      setIsSavingWallet(false);
-    }
   };
 
   const openEdit = (user: User) => {
@@ -452,9 +422,6 @@ export default function AdminUsersScreen() {
                 </View>
 
                 <View className="flex-row items-center" style={{ gap: 8 }}>
-                  <TouchableOpacity onPress={() => openWallet(user)} className="w-10 h-10 items-center justify-center">
-                    <FontAwesome name="money" size={16} color="#10b981" />
-                  </TouchableOpacity>
                   <TouchableOpacity onPress={() => openEdit(user)} className="w-10 h-10 items-center justify-center">
                     <FontAwesome name="pencil" size={15} color="#3b82f6" />
                   </TouchableOpacity>
@@ -567,79 +534,6 @@ export default function AdminUsersScreen() {
                 )}
               </TouchableOpacity>
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal visible={walletModalVisible} animationType="slide" transparent>
-        <View className="flex-1 bg-black/40 justify-end">
-          <View className="bg-white rounded-t-xl px-5 pt-6 pb-10">
-            <View className="flex-row items-center justify-between mb-5">
-              <Text className="font-ibm-bold text-base text-slate-800">
-                จัดการยอดเงิน: {walletTarget?.name}
-              </Text>
-              <TouchableOpacity onPress={() => setWalletModalVisible(false)}>
-                <FontAwesome name="times" size={18} color="#94a3b8" />
-              </TouchableOpacity>
-            </View>
-
-            <View className="flex-row mb-4" style={{ gap: 10 }}>
-              <TouchableOpacity
-                onPress={() => setWalletType('credit')}
-                className={`flex-1 flex-row items-center justify-center py-3 rounded-xl border ${
-                  walletType === 'credit' ? 'bg-emerald-50 border-emerald-400' : 'border-slate-200'
-                }`}
-              >
-                <FontAwesome name="plus-circle" size={14} color={walletType === 'credit' ? '#059669' : '#94a3b8'} />
-                <Text className={`font-ibm-bold text-xs ml-2 ${walletType === 'credit' ? 'text-emerald-600' : 'text-slate-500'}`}>
-                  เติมเงิน
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setWalletType('debit')}
-                className={`flex-1 flex-row items-center justify-center py-3 rounded-xl border ${
-                  walletType === 'debit' ? 'bg-red-50 border-red-400' : 'border-slate-200'
-                }`}
-              >
-                <FontAwesome name="minus-circle" size={14} color={walletType === 'debit' ? '#dc2626' : '#94a3b8'} />
-                <Text className={`font-ibm-bold text-xs ml-2 ${walletType === 'debit' ? 'text-red-600' : 'text-slate-500'}`}>
-                  หักเงิน
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">จำนวนเงิน (บาท)</Text>
-            <TextInput
-              value={walletAmount}
-              onChangeText={setWalletAmount}
-              placeholder="0.00"
-              placeholderTextColor="#94a3b8"
-              keyboardType="decimal-pad"
-              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-4"
-            />
-
-            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">หมายเหตุ (ไม่บังคับ)</Text>
-            <TextInput
-              value={walletReason}
-              onChangeText={setWalletReason}
-              placeholder="เช่น คืนเงินค่าจัดส่ง, โบนัสกิจกรรม..."
-              placeholderTextColor="#94a3b8"
-              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-6"
-            />
-
-            <TouchableOpacity
-              onPress={handleWalletAdjust}
-              disabled={isSavingWallet}
-              className={`py-4 rounded-xl items-center ${isSavingWallet ? 'bg-slate-300' : walletType === 'credit' ? 'bg-emerald-500' : 'bg-red-500'}`}
-            >
-              {isSavingWallet ? (
-                <ActivityIndicator color="white" />
-              ) : (
-                <Text className="font-ibm-bold text-sm text-white">
-                  {walletType === 'credit' ? 'ยืนยันเติมเงิน' : 'ยืนยันหักเงิน'}
-                </Text>
-              )}
-            </TouchableOpacity>
           </View>
         </View>
       </Modal>

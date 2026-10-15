@@ -35,6 +35,7 @@ const QUICK_LINKS: { title: string; icon: any; href: string }[] = [
 ];
 
 const SHOP_MANAGEMENT_LINKS: { title: string; icon: any; href: string }[] = [
+  { title: 'คำสั่งซื้อของร้าน', icon: 'truck', href: '/account/open-shop/orders' },
   { title: 'สมาชิกในร้าน', icon: 'users', href: '/account/open-shop/members' },
   { title: 'ผู้ติดตามร้าน', icon: 'heart', href: '/account/open-shop/followers' },
   { title: 'ช่องวิดีโอร้าน', icon: 'video-camera', href: '/account/open-shop/videos' },

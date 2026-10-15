@@ -1,10 +1,60 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCart } from '../../../context/CartContext';
+import { DELIVERY_METHOD_LABEL, type DeliveryMethod } from '../../../lib/shipping';
 import { supabase } from '../../../lib/supabase';
+
+const DEFAULT_HOME_DELIVERY_FEE = 50;
+
+function formatShippingAddress(user: Record<string, string | null | undefined>) {
+  const addressLine = [
+    user.house_number,
+    user.village,
+    user.soi,
+    user.road,
+    user.sub_district,
+    user.district,
+    user.province,
+    user.postal_code,
+  ]
+    .filter(Boolean)
+    .join(' ') || user.address || '';
+  if (!addressLine) return null;
+
+  const name = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const contact = [name, user.phone].filter(Boolean).join(' · ');
+  return [contact, addressLine].filter(Boolean).join('\n');
+}
+
+function DeliveryOption({
+  method,
+  subtitle,
+  selected,
+  onPress,
+}: {
+  method: DeliveryMethod;
+  subtitle: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.8}
+      className={`flex-1 rounded-xl border p-3 ${selected ? 'border-[#5b8c4d] bg-[#f1f5f2]' : 'border-slate-200 bg-white'}`}
+    >
+      <View className="flex-row items-center justify-between mb-2">
+        <FontAwesome name={method === 'home' ? 'truck' : 'graduation-cap'} size={16} color={selected ? '#5b8c4d' : '#94a3b8'} />
+        <FontAwesome name={selected ? 'dot-circle-o' : 'circle-o'} size={16} color={selected ? '#5b8c4d' : '#cbd5e1'} />
+      </View>
+      <Text className="font-ibm-bold text-xs text-slate-800">{DELIVERY_METHOD_LABEL[method]}</Text>
+      <Text className="font-ibm text-[10px] text-slate-500 mt-1 leading-4">{subtitle}</Text>
+    </TouchableOpacity>
+  );
+}
 
 export default function CartScreen() {
   const router = useRouter();
@@ -14,32 +64,74 @@ export default function CartScreen() {
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
-  const [processingOrder, setProcessingOrder] = useState<{ id: string; order_no: string } | null>(null);
-  const [countdown, setCountdown] = useState(5);
-
-  useEffect(() => {
-    if (!processingOrder) return;
-    if (countdown <= 0) {
-      const finished = processingOrder;
-      (async () => {
-        try {
-          await supabase.from('orders').update({ status: 'shipped' }).eq('id', finished.id);
-        } catch {}
-        setProcessingOrder(null);
-        Alert.alert(
-          'เริ่มจัดส่งแล้ว',
-          `เลขที่คำสั่งซื้อ ${finished.order_no}\nสถานะ: กำลังจัดส่ง — ดูเส้นทางได้ที่ประวัติการสั่งซื้อ`,
-          [{ text: 'ตกลง', onPress: () => router.push('/history') }]
-        );
-      })();
-      return;
-    }
-    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [processingOrder, countdown]);
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('school');
+  const [homeFee, setHomeFee] = useState(DEFAULT_HOME_DELIVERY_FEE);
+  const [sellerCount, setSellerCount] = useState(0);
+  const [shippingAddress, setShippingAddress] = useState<string | null>(null);
+  const [isAddressLoading, setIsAddressLoading] = useState(false);
 
   const discount = appliedPromo?.discount || 0;
-  const total = Math.max(subtotal - discount, 0);
+  const productIdKey = items.map((i) => i.product_id).join(',');
+  const shippingTotal = deliveryMethod === 'home' ? homeFee * sellerCount : 0;
+  const total = Math.max(subtotal - discount, 0) + shippingTotal;
+
+  useEffect(() => {
+    const loadFee = async () => {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('home_delivery_fee')
+        .eq('id', 1)
+        .maybeSingle();
+      const fee = data?.home_delivery_fee;
+      if (!error && fee != null && Number.isFinite(Number(fee))) setHomeFee(Number(fee));
+    };
+    loadFee();
+  }, []);
+
+  useEffect(() => {
+    if (!productIdKey) {
+      setSellerCount(0);
+      return;
+    }
+    let cancelled = false;
+    const loadSellers = async () => {
+      const { data, error } = await supabase
+        .from('products')
+        .select('id, added_by')
+        .in('id', productIdKey.split(',').map(Number));
+      if (cancelled || error || !data) return;
+      setSellerCount(new Set(data.map((p) => p.added_by).filter(Boolean)).size);
+    };
+    loadSellers();
+    return () => {
+      cancelled = true;
+    };
+  }, [productIdKey]);
+
+  const loadShippingAddress = useCallback(async () => {
+    setIsAddressLoading(true);
+    try {
+      const userId = await SecureStore.getItemAsync('userId');
+      if (!userId) {
+        setShippingAddress(null);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('users')
+        .select('first_name, last_name, phone, address, house_number, village, soi, road, sub_district, district, province, postal_code')
+        .eq('id', userId)
+        .maybeSingle();
+      setShippingAddress(!error && data ? formatShippingAddress(data) : null);
+    } finally {
+      setIsAddressLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (deliveryMethod === 'home') loadShippingAddress();
+    }, [deliveryMethod, loadShippingAddress])
+  );
 
   const handleApplyPromo = async () => {
     if (!promoCode.trim()) return;
@@ -82,6 +174,10 @@ export default function CartScreen() {
       Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนสั่งซื้อสินค้าครับ');
       return;
     }
+    if (deliveryMethod === 'home' && !shippingAddress) {
+      Alert.alert('ผิดพลาด', 'กรุณาเพิ่มที่อยู่จัดส่งก่อน');
+      return;
+    }
 
     setIsCheckingOut(true);
     try {
@@ -89,15 +185,17 @@ export default function CartScreen() {
         p_user_id: Number(userId),
         p_items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })),
         p_promo_code: appliedPromo?.code || null,
-        p_shipping_address: null,
+        p_shipping_address: deliveryMethod === 'home' ? shippingAddress : null,
+        p_delivery_method: deliveryMethod,
       });
       if (error) throw new Error(error.message);
 
+      const paymentId = data?.payment?.id;
+      if (!paymentId) throw new Error('ไม่พบรายการชำระเงิน กรุณาตรวจสอบที่หน้าประวัติการสั่งซื้อ');
       clearCart();
       setAppliedPromo(null);
       setPromoCode('');
-      setCountdown(5);
-      setProcessingOrder({ id: String(data.order.id), order_no: data.order.order_no });
+      router.replace(`/payment/${paymentId}` as any);
     } catch (error) {
       Alert.alert('สั่งซื้อไม่สำเร็จ', error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
     } finally {
@@ -189,6 +287,43 @@ export default function CartScreen() {
                 )}
               </TouchableOpacity>
             </View>
+
+            <Text className="font-ibm-bold text-slate-800 text-sm mt-5 mb-2">วิธีรับสินค้า</Text>
+            <View className="flex-row gap-2.5">
+              <DeliveryOption
+                method="school"
+                subtitle="ไม่มีค่าส่ง · รับได้ช่วง 15:30–17:30 น."
+                selected={deliveryMethod === 'school'}
+                onPress={() => setDeliveryMethod('school')}
+              />
+              <DeliveryOption
+                method="home"
+                subtitle={`ผู้ซื้อชำระค่าส่ง ฿${homeFee.toLocaleString()} ต่อร้าน`}
+                selected={deliveryMethod === 'home'}
+                onPress={() => setDeliveryMethod('home')}
+              />
+            </View>
+
+            {deliveryMethod === 'home' && (
+              <View className="bg-white rounded-xl border border-slate-200 p-3 mt-3">
+                <View className="flex-row items-center justify-between mb-2">
+                  <View className="flex-row items-center">
+                    <FontAwesome name="map-marker" size={14} color="#5b8c4d" />
+                    <Text className="font-ibm-bold text-xs text-slate-800 ml-2">ที่อยู่จัดส่ง</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => router.push('/account/edit-address')}>
+                    <Text className="font-ibm-bold text-[11px] text-[#5b8c4d]">แก้ไขที่อยู่</Text>
+                  </TouchableOpacity>
+                </View>
+                {isAddressLoading ? (
+                  <ActivityIndicator size="small" color="#5b8c4d" />
+                ) : shippingAddress ? (
+                  <Text className="font-ibm text-xs text-slate-600 leading-5">{shippingAddress}</Text>
+                ) : (
+                  <Text className="font-ibm text-xs text-red-500 leading-5">ยังไม่มีที่อยู่จัดส่ง กรุณาเพิ่มที่อยู่ก่อนสั่งซื้อ</Text>
+                )}
+              </View>
+            )}
           </ScrollView>
 
           <View className="bg-white border-t border-slate-100 px-4 pt-3 pb-8">
@@ -202,6 +337,14 @@ export default function CartScreen() {
                 <Text className="font-ibm-bold text-red-500 text-xs">-฿{discount.toLocaleString()}</Text>
               </View>
             )}
+            <View className="flex-row justify-between mb-1">
+              <Text className="font-ibm text-slate-500 text-xs">
+                ค่าส่ง{deliveryMethod === 'home' && sellerCount > 0 ? ` (${sellerCount} ร้าน)` : ''}
+              </Text>
+              <Text className="font-ibm-bold text-slate-700 text-xs">
+                {deliveryMethod === 'home' ? `฿${shippingTotal.toLocaleString()}` : 'ฟรี'}
+              </Text>
+            </View>
             <View className="flex-row justify-between items-center mb-3 mt-1 pt-2 border-t border-slate-100">
               <Text className="font-ibm-bold text-slate-800 text-sm">ยอดชำระทั้งหมด</Text>
               <Text className="font-ibm-bold text-[#5b8c4d] text-lg">฿{total.toLocaleString()}</Text>
@@ -213,27 +356,14 @@ export default function CartScreen() {
             >
               {isCheckingOut ? <ActivityIndicator size="small" color="#fff" /> : (
                 <>
-                  <FontAwesome name="credit-card" size={14} color="white" />
-                  <Text className="font-ibm-bold text-white text-sm ml-2">ชำระเงินผ่าน MyWallet</Text>
+                  <FontAwesome name="qrcode" size={14} color="white" />
+                  <Text className="font-ibm-bold text-white text-sm ml-2">ชำระเงินด้วย QR พร้อมเพย์</Text>
                 </>
               )}
             </TouchableOpacity>
           </View>
         </>
       )}
-
-      <Modal visible={!!processingOrder} transparent animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,17,0.55)', alignItems: 'center', justifyContent: 'center' }}>
-          <View className="bg-white rounded-2xl p-6 items-center" style={{ width: 260 }}>
-            <View className="w-16 h-16 rounded-full bg-[#eef4ea] items-center justify-center mb-4">
-              <FontAwesome name="motorcycle" size={28} color="#5b8c4d" />
-            </View>
-            <Text className="font-ibm-bold text-slate-800 text-sm mb-1">กำลังเตรียมจัดส่งสินค้า...</Text>
-            <Text className="font-ibm text-slate-400 text-xs mb-4">คำสั่งซื้อ {processingOrder?.order_no}</Text>
-            <Text className="font-ibm-bold text-[#5b8c4d]" style={{ fontSize: 34 }}>{countdown}</Text>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }

@@ -1,0 +1,305 @@
+import { FontAwesome } from '@expo/vector-icons';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
+import React, { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
+import { getPaymentConfig, getPaymentStatus, mockPay, requestQr } from '../../../lib/payments';
+import { supabase } from '../../../lib/supabase';
+
+const POLL_INTERVAL_MS = 4000;
+
+type ViewState = 'loading' | 'ready' | 'paid' | 'expired' | 'error';
+
+interface PaymentInfo {
+  id: number;
+  amount: number;
+  status: string;
+  expires_at: string | null;
+  order_nos: string[];
+}
+
+function formatCountdown(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const mm = String(Math.floor(total / 60)).padStart(2, '0');
+  const ss = String(total % 60).padStart(2, '0');
+  return `${mm}:${ss}`;
+}
+
+export default function PaymentScreen() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+
+  const [viewState, setViewState] = useState<ViewState>('loading');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [payment, setPayment] = useState<PaymentInfo | null>(null);
+  const [qrPayload, setQrPayload] = useState('');
+  const [isMock, setIsMock] = useState(false);
+  const [remainingMs, setRemainingMs] = useState<number | null>(null);
+  const [isMockPaying, setIsMockPaying] = useState(false);
+  const [pollWarning, setPollWarning] = useState(false);
+
+  const userIdRef = useRef<string | null>(null);
+  const viewStateRef = useRef<ViewState>('loading');
+  const checkingRef = useRef(false);
+
+  const changeView = useCallback((next: ViewState) => {
+    viewStateRef.current = next;
+    setViewState(next);
+  }, []);
+
+  const load = useCallback(async () => {
+    changeView('loading');
+    setErrorMessage('');
+    try {
+      const userId = await SecureStore.getItemAsync('userId');
+      if (!userId) throw new Error('กรุณาเข้าสู่ระบบก่อนครับ');
+      userIdRef.current = userId;
+
+      const { data, error } = await supabase.rpc('get_payment', {
+        p_payment_id: Number(id),
+        p_user_id: Number(userId),
+      });
+      if (error) throw new Error(error.message);
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row) throw new Error('ไม่พบรายการชำระเงิน');
+
+      const orderNos: string[] = Array.isArray(row.order_nos)
+        ? row.order_nos
+        : row.order_nos
+          ? String(row.order_nos).split(',').map((s: string) => s.trim())
+          : [];
+      const info: PaymentInfo = {
+        id: Number(row.id ?? id),
+        amount: Number(row.amount),
+        status: row.status,
+        expires_at: row.expires_at ?? null,
+        order_nos: orderNos,
+      };
+      setPayment(info);
+      if (info.expires_at) setRemainingMs(new Date(info.expires_at).getTime() - Date.now());
+
+      if (info.status === 'paid') {
+        changeView('paid');
+        return;
+      }
+      if (info.status !== 'pending') {
+        changeView('expired');
+        return;
+      }
+
+      const [qr, config] = await Promise.all([requestQr(info.id, userId), getPaymentConfig()]);
+      setQrPayload(qr.qr_payload);
+      setIsMock(config.mock || qr.provider === 'mock');
+      const expiresAt = qr.expires_at ?? info.expires_at;
+      if (expiresAt) setRemainingMs(new Date(expiresAt).getTime() - Date.now());
+      changeView('ready');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
+      changeView('error');
+    }
+  }, [id, changeView]);
+
+  const checkStatus = useCallback(async () => {
+    const userId = userIdRef.current;
+    if (!userId || checkingRef.current || viewStateRef.current !== 'ready') return;
+    checkingRef.current = true;
+    try {
+      const result = await getPaymentStatus(Number(id), userId);
+      setPollWarning(false);
+      if (result.status === 'paid') changeView('paid');
+      else if (result.status !== 'pending') changeView('expired');
+    } catch {
+      setPollWarning(true);
+    } finally {
+      checkingRef.current = false;
+    }
+  }, [id, changeView]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      const poll = setInterval(checkStatus, POLL_INTERVAL_MS);
+      return () => clearInterval(poll);
+    }, [checkStatus])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      const expiresAt = payment?.expires_at;
+      if (!expiresAt || viewState !== 'ready') return;
+      const tick = setInterval(async () => {
+        const left = new Date(expiresAt).getTime() - Date.now();
+        setRemainingMs(left);
+        if (left > 0 || viewStateRef.current !== 'ready') return;
+        // ครบเวลา: เช็กสถานะครั้งสุดท้าย เผื่อธนาคารยืนยันยอดเข้ามาพอดี
+        const userId = userIdRef.current;
+        let paid = false;
+        if (userId) {
+          try {
+            paid = (await getPaymentStatus(Number(id), userId)).status === 'paid';
+          } catch {}
+        }
+        if (viewStateRef.current === 'ready') changeView(paid ? 'paid' : 'expired');
+      }, 1000);
+      return () => clearInterval(tick);
+    }, [payment?.expires_at, viewState, id, changeView])
+  );
+
+  const handleMockPay = async () => {
+    if (!userIdRef.current) return;
+    setIsMockPaying(true);
+    try {
+      await mockPay(Number(id));
+      await checkStatus();
+    } catch (error) {
+      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'จำลองการชำระเงินไม่สำเร็จ');
+    } finally {
+      setIsMockPaying(false);
+    }
+  };
+
+  const goBack = () => router.replace('/history' as any);
+  const orderLabel = payment?.order_nos?.length ? payment.order_nos.join(', ') : '-';
+
+  return (
+    <View className="flex-1 bg-[#f8f9fa]">
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center border-b border-slate-100">
+        <TouchableOpacity onPress={goBack} className="pr-3">
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+        </TouchableOpacity>
+        <Text className="text-base font-ibm-bold text-slate-800">ชำระเงิน</Text>
+      </View>
+
+      {viewState === 'loading' && (
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="small" color="#5b8c4d" />
+          <Text className="font-ibm text-xs text-slate-400 mt-3">กำลังสร้าง QR สำหรับชำระเงิน...</Text>
+        </View>
+      )}
+
+      {viewState === 'error' && (
+        <View className="flex-1 items-center justify-center px-8">
+          <FontAwesome name="exclamation-circle" size={44} color="#dc2626" />
+          <Text className="font-ibm-bold text-slate-800 text-sm mt-4 text-center">โหลดข้อมูลการชำระเงินไม่สำเร็จ</Text>
+          <Text className="font-ibm text-slate-500 text-xs mt-1.5 text-center leading-5">{errorMessage}</Text>
+          <TouchableOpacity onPress={load} className="mt-6 bg-[#5b8c4d] px-8 py-3 rounded-xl flex-row items-center">
+            <FontAwesome name="refresh" size={13} color="#fff" />
+            <Text className="font-ibm-bold text-white text-sm ml-2">ลองอีกครั้ง</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={goBack} className="mt-3 px-8 py-2.5">
+            <Text className="font-ibm-bold text-slate-500 text-xs">กลับไปประวัติการสั่งซื้อ</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {viewState === 'paid' && (
+        <View className="flex-1 items-center justify-center px-8">
+          <View className="w-20 h-20 rounded-full bg-[#ecfdf5] items-center justify-center">
+            <FontAwesome name="check-circle" size={52} color="#059669" />
+          </View>
+          <Text className="font-ibm-bold text-slate-800 text-lg mt-5">ชำระเงินสำเร็จ</Text>
+          {payment && (
+            <Text className="font-ibm-bold text-[#5b8c4d] text-2xl mt-2">
+              ฿{payment.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </Text>
+          )}
+          <Text className="font-ibm text-slate-500 text-xs mt-2 text-center leading-5">
+            คำสั่งซื้อ {orderLabel}{'\n'}ร้านค้าจะได้รับแจ้งและเริ่มจัดเตรียมสินค้า
+          </Text>
+          <TouchableOpacity onPress={goBack} className="mt-8 bg-[#5b8c4d] px-10 py-3.5 rounded-xl">
+            <Text className="font-ibm-bold text-white text-sm">ดูคำสั่งซื้อ</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {viewState === 'expired' && (
+        <View className="flex-1 items-center justify-center px-8">
+          <View className="w-20 h-20 rounded-full bg-red-50 items-center justify-center">
+            <FontAwesome name="clock-o" size={46} color="#dc2626" />
+          </View>
+          <Text className="font-ibm-bold text-slate-800 text-base mt-5 text-center">
+            หมดเวลาชำระเงิน คำสั่งซื้อถูกยกเลิก
+          </Text>
+          <Text className="font-ibm text-slate-500 text-xs mt-2 text-center leading-5">
+            หากโอนเงินไปแล้ว ระบบจะตรวจสอบและแจ้งผลในประวัติการสั่งซื้อ
+          </Text>
+          <TouchableOpacity
+            onPress={() => router.replace('/(tabs)/home' as any)}
+            className="mt-8 bg-[#5b8c4d] px-10 py-3.5 rounded-xl"
+          >
+            <Text className="font-ibm-bold text-white text-sm">กลับหน้าหลัก</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {viewState === 'ready' && payment && (
+        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          <View className="bg-white rounded-xl border border-slate-200 p-5 items-center">
+            <Text className="font-ibm text-xs text-slate-500">ยอดที่ต้องชำระ</Text>
+            <Text className="font-ibm-bold text-[#5b8c4d] text-3xl mt-1">
+              ฿{payment.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </Text>
+
+            <View className="bg-white border border-slate-200 rounded-xl p-3 mt-4">
+              <QRCode value={qrPayload || ' '} size={240} />
+            </View>
+
+            {remainingMs != null && (
+              <View className="flex-row items-center mt-4 bg-[#fffbeb] rounded-full px-4 py-1.5">
+                <FontAwesome name="clock-o" size={13} color="#d97706" />
+                <Text className="font-ibm-bold text-xs text-[#d97706] ml-1.5">
+                  ชำระภายใน {formatCountdown(remainingMs)}
+                </Text>
+              </View>
+            )}
+
+            <View className="flex-row items-center mt-3">
+              <ActivityIndicator size="small" color="#5b8c4d" />
+              <Text className="font-ibm text-[11px] text-slate-400 ml-2">รอการชำระเงิน...</Text>
+            </View>
+            {pollWarning && (
+              <Text className="font-ibm text-[11px] text-red-500 mt-1.5 text-center">
+                ตรวจสอบสถานะไม่ได้ชั่วคราว ระบบจะลองใหม่อัตโนมัติ
+              </Text>
+            )}
+          </View>
+
+          <View className="bg-white rounded-xl border border-slate-200 p-4 mt-3">
+            <Text className="font-ibm-bold text-xs text-slate-700">คำสั่งซื้อ</Text>
+            <Text className="font-ibm text-xs text-slate-500 mt-1 leading-5">{orderLabel}</Text>
+            <View className="flex-row items-start mt-3 pt-3 border-t border-slate-100">
+              <FontAwesome name="info-circle" size={13} color="#5b8c4d" style={{ marginTop: 2 }} />
+              <Text className="font-ibm text-[11px] text-slate-500 ml-2 flex-1 leading-5">
+                สแกนจ่ายด้วยแอปธนาคารใดก็ได้ เงินเข้าบัญชีโรงเรียน ระบบยืนยันอัตโนมัติ
+              </Text>
+            </View>
+          </View>
+
+          {isMock && (
+            <TouchableOpacity
+              onPress={handleMockPay}
+              disabled={isMockPaying}
+              className="mt-4 py-3.5 rounded-xl items-center border border-dashed border-[#d97706] bg-[#fffbeb]"
+            >
+              {isMockPaying ? (
+                <ActivityIndicator size="small" color="#d97706" />
+              ) : (
+                <Text className="font-ibm-bold text-xs text-[#d97706]">จำลองการชำระเงิน (โหมดทดสอบ)</Text>
+              )}
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity onPress={goBack} className="mt-4 py-2.5 items-center">
+            <Text className="font-ibm-bold text-xs text-slate-500">ชำระภายหลัง (ไปที่ประวัติการสั่งซื้อ)</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      )}
+    </View>
+  );
+}

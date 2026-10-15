@@ -31,6 +31,10 @@ export default function AdvancedSystemSettingsScreen() {
 
   const [marketCommissionRate, setMarketCommissionRate] = useState('2.5');
   const [minWithdrawAmount, setMinWithdrawAmount] = useState('100');
+  const [homeAutoCloseDays, setHomeAutoCloseDays] = useState('7');
+  const [schoolAutoCloseDays, setSchoolAutoCloseDays] = useState('3');
+  const [paymentExpiryMinutes, setPaymentExpiryMinutes] = useState('15');
+  const [homeDeliveryFee, setHomeDeliveryFee] = useState('50');
   const settingsIdRef = useRef<number | null>(null);
 
   const fetchSystemSettings = async () => {
@@ -54,6 +58,10 @@ export default function AdvancedSystemSettingsScreen() {
         setEnableCod(settings.enable_cod);
         setMarketCommissionRate(String(settings.market_commission_rate));
         setMinWithdrawAmount(String(settings.min_withdraw_amount));
+        setHomeAutoCloseDays(String(settings.home_auto_close_days ?? 7));
+        setSchoolAutoCloseDays(String(settings.school_auto_close_days ?? 3));
+        setPaymentExpiryMinutes(String(settings.payment_expiry_minutes ?? 15));
+        setHomeDeliveryFee(String(settings.home_delivery_fee ?? 50));
         setAppLogoUri(settings.app_logo_url);
       }
 
@@ -146,6 +154,15 @@ export default function AdvancedSystemSettingsScreen() {
   };
 
   const handleSaveSettings = async () => {
+    const homeAutoClose = parseInt(homeAutoCloseDays, 10);
+    const schoolAutoClose = parseInt(schoolAutoCloseDays, 10);
+    const expiryMinutes = parseInt(paymentExpiryMinutes, 10);
+    const deliveryFee = parseFloat(homeDeliveryFee);
+    if (!(homeAutoClose >= 0) || !(schoolAutoClose >= 0) || !(expiryMinutes >= 1) || !(deliveryFee >= 0)) {
+      Alert.alert('ข้อผิดพลาด', 'กรุณากรอกตัวเลขให้ถูกต้อง: จำนวนวันปิดยอดและค่าจัดส่งต้องไม่ติดลบ เวลาหมดอายุการชำระเงินต้องอย่างน้อย 1 นาที');
+      return;
+    }
+
     setIsLoading(true);
     try {
       const payload = {
@@ -159,6 +176,10 @@ export default function AdvancedSystemSettingsScreen() {
         enable_cod: enableCod,
         market_commission_rate: parseFloat(marketCommissionRate) || 0.00,
         min_withdraw_amount: parseFloat(minWithdrawAmount) || 0.00,
+        home_auto_close_days: homeAutoClose,
+        school_auto_close_days: schoolAutoClose,
+        payment_expiry_minutes: expiryMinutes,
+        home_delivery_fee: deliveryFee,
         app_logo_url: appLogoUri,
       };
 
@@ -303,6 +324,28 @@ export default function AdvancedSystemSettingsScreen() {
           <View className="mb-2">
             <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">จำนวนเงินถอนขั้นต่ำของร้านค้า (฿)</Text>
             <TextInput value={minWithdrawAmount} keyboardType="numeric" onChangeText={setMinWithdrawAmount} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+        </View>
+
+        <View className="px-4 mb-2">
+          <Text className="font-ibm-bold text-sm text-slate-800">การชำระเงินและการปิดยอด</Text>
+        </View>
+        <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-6">
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ปิดยอดอัตโนมัติ: ส่งถึงบ้าน (วัน หลังจัดส่ง)</Text>
+            <TextInput value={homeAutoCloseDays} keyboardType="numeric" onChangeText={setHomeAutoCloseDays} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ปิดยอดอัตโนมัติ: รับที่โรงเรียน (วัน หลังพร้อมรับ)</Text>
+            <TextInput value={schoolAutoCloseDays} keyboardType="numeric" onChangeText={setSchoolAutoCloseDays} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">หมดเวลาชำระเงิน (นาที)</Text>
+            <TextInput value={paymentExpiryMinutes} keyboardType="numeric" onChangeText={setPaymentExpiryMinutes} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
+          </View>
+          <View className="mb-2">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-2 ml-1">ค่าจัดส่งถึงบ้าน (฿)</Text>
+            <TextInput value={homeDeliveryFee} keyboardType="numeric" onChangeText={setHomeDeliveryFee} className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl font-ibm text-sm text-slate-800" />
           </View>
         </View>
 

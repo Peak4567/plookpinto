@@ -14,11 +14,12 @@ export default function AdminDashboardScreen() {
   ];
 
   const adminMenus = [
-    { id: 1, title: 'จัดการรายชื่อผู้ใช้งาน', description: 'แบน, ระงับ, เปลี่ยนสิทธิ์, เติม/หักเงินผู้ใช้', icon: 'id-card-o', route: '/admin/users' },
+    { id: 1, title: 'จัดการรายชื่อผู้ใช้งาน', description: 'แบน, ระงับ, เปลี่ยนสิทธิ์ผู้ใช้งาน', icon: 'id-card-o', route: '/admin/users' },
     { id: 2, title: 'ตรวจสอบและอนุมัติร้านค้า', description: 'ดูเอกสารคำขอเปิดร้านใหม่', icon: 'check-square-o', route: '/admin/approve-shops' },
     { id: 3, title: 'จัดการหมวดหมู่สินค้า', description: 'เพิ่ม/ลด หมวดหมู่หลักของระบบ', icon: 'tags', route: '/admin/categories' },
     { id: 4, title: 'อนุมัติสินค้า & โปรโมชั่นสินค้า', description: 'ตรวจสอบสินค้าใหม่ เปิด/ปิดสินค้าโปรโมชั่น', icon: 'cube', route: '/admin/products' },
     { id: 5, title: 'จัดการคำสั่งซื้อ', description: 'ดูออเดอร์และอัปเดตสถานะการจัดส่ง', icon: 'shopping-cart', route: '/admin/orders' },
+    { id: 10, title: 'การโอนเงิน', description: 'โอนเงินให้ร้านค้าและคืนเงินผู้ซื้อ, สรุปยอดรายวัน', icon: 'exchange', route: '/admin/payouts' },
     { id: 6, title: 'จัดการโปรโมชั่น', description: 'สร้างและเปิด/ปิดโค้ดส่วนลด', icon: 'gift', route: '/admin/promotions' },
     { id: 7, title: 'แชทสนับสนุนลูกค้า', description: 'ตอบแชทจากผู้ใช้งานทุกคน', icon: 'comments', route: '/admin/chats' },
     { id: 8, title: 'รายงานปัญหา (Tickets)', description: 'ข้อร้องเรียนจากผู้ซื้อและผู้ขาย', icon: 'warning', route: '/admin/tickets' },

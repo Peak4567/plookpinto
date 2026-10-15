@@ -187,7 +187,7 @@ export const getAllOrders = async (req: Request, res: Response): Promise<void> =
 export const updateOrderStatus = async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
   const { status } = req.body;
-  if (!['paid', 'shipped', 'completed', 'cancelled'].includes(status)) {
+  if (!['paid', 'preparing', 'shipped', 'completed', 'cancelled'].includes(status)) {
     res.status(400).json({ success: false, error: 'สถานะไม่ถูกต้อง' });
     return;
   }

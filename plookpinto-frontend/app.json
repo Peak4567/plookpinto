@@ -40,7 +40,14 @@
           "cameraPermission": "อนุญาตให้ PlookPinto ใช้กล้องเพื่อถ่ายรูปสินค้าและเอกสารยืนยันตัวตน"
         }
       ],
-      "expo-image"
+      "expo-image",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "อนุญาตให้ PlookPinto ใช้กล้องเพื่อสแกน QR เลขพัสดุตอนส่งมอบสินค้าให้ขนส่ง",
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
