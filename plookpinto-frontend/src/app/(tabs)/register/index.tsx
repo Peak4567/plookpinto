@@ -2,6 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import SocialAuthModal from '../../../components/SocialAuthModal';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -9,6 +10,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [socialProvider, setSocialProvider] = useState<'google' | 'facebook' | null>(null);
 
   const handleRegister = async () => {
     if (!username.trim() || !password.trim() || !confirmPassword.trim()) {
@@ -177,12 +179,18 @@ export default function RegisterScreen() {
             <View className="flex-1 h-[1px] bg-slate-200" />
           </View>
 
-          <TouchableOpacity className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center mb-3 active:bg-slate-50">
+          <TouchableOpacity 
+            className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center mb-3 active:bg-slate-50"
+            onPress={() => setSocialProvider('google')}
+          >
             <FontAwesome name="google" size={18} color="#ea4335" />
             <Text className="text-xs font-ibm-bold text-slate-700 ml-2">สมัครด้วย Google</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center active:bg-slate-50">
+          <TouchableOpacity 
+            className="w-full border border-slate-300 rounded-xl py-2.5 flex-row items-center justify-center active:bg-slate-50"
+            onPress={() => setSocialProvider('facebook')}
+          >
             <FontAwesome name="facebook-official" size={18} color="#1877f2" />
             <Text className="text-xs font-ibm-bold text-slate-700 ml-2">สมัครด้วย Facebook</Text>
           </TouchableOpacity>
@@ -197,6 +205,13 @@ export default function RegisterScreen() {
           </Link>
         </View>
       </ScrollView>
+
+      <SocialAuthModal
+        visible={!!socialProvider}
+        provider={socialProvider}
+        onClose={() => setSocialProvider(null)}
+        mode="register"
+      />
     </View>
   );
 }

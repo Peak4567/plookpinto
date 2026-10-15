@@ -19,8 +19,23 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL || 'postgresql://postgres:peak@localhost:5432/plookpinto_db',
 });
 
+const initAuthSchema = async () => {
+  try {
+    await pool.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id VARCHAR(255);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS facebook_id VARCHAR(255);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_provider VARCHAR(50);
+    `);
+    console.log('✅ โครงสร้างตาราง users สำหรับ Google และ Facebook ล็อกอินพร้อมใช้งานแล้ว');
+  } catch (err: any) {
+    console.warn('⚠️ Init social auth columns warning:', err.message);
+  }
+};
+
 pool.on('connect', () => {
   console.log('✅ Node.js หลังบ้านเชื่อมต่อ PostgreSQL ในคอมสำเร็จแล้ว!');
+  initAuthSchema().catch(() => {});
 });
 
 pool.on('error', (err) => {

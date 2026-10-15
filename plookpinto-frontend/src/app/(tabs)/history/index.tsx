@@ -2,7 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 const API_BASE_URL = 'http://10.0.2.2:8001/api';
 
@@ -17,13 +17,15 @@ const TABS = [
 
 // Map system order status (paid/shipped/completed/cancelled) to buyer UI tabs
 const STATUS_TO_TAB: Record<string, string> = {
+  pending: 'pending',
   paid: 'toShip',
   shipped: 'toReceive',
   completed: 'toRate',
   cancelled: 'other',
 };
 const STATUS_LABEL: Record<string, string> = {
-  paid: 'รอจัดส่ง',
+  pending: 'รอชำระเงิน',
+  paid: 'ชำระแล้ว (สำเร็จ)',
   shipped: 'กำลังจัดส่ง',
   completed: 'สำเร็จแล้ว',
   cancelled: 'ยกเลิกแล้ว',
@@ -54,29 +56,67 @@ export default function OrderHistoryScreen() {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
+
+  const fetchOrders = async () => {
+    try {
+      const userId = await SecureStore.getItemAsync('userId');
+      if (!userId) {
+        setIsLoading(false);
+        return;
+      }
+      const res = await fetch(`${API_BASE_URL}/orders/mine/${userId}`);
+      const data = await res.json();
+      if (Array.isArray(data)) setOrders(data);
+    } catch (error) {
+      console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
-      const fetchOrders = async () => {
-        try {
-          const userId = await SecureStore.getItemAsync('userId');
-          if (!userId) {
-            setIsLoading(false);
-            return;
-          }
-          const res = await fetch(`${API_BASE_URL}/orders/mine/${userId}`);
-          const data = await res.json();
-          if (Array.isArray(data)) setOrders(data);
-        } catch (error) {
-          console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
-        } finally {
-          setIsLoading(false);
-        }
-      };
       setIsLoading(true);
       fetchOrders();
     }, [])
   );
+
+  const handlePayOrder = async (order: Order) => {
+    const userId = await SecureStore.getItemAsync('userId');
+    if (!userId) return;
+
+    Alert.alert(
+      'ยืนยันการชำระเงิน',
+      `คำสั่งซื้อ ${order.order_no}\nยอดชำระ ฿${Number(order.total_amount).toLocaleString()}\nระบบจะตัดเงินจาก MyWallet และตัดสต็อกสินค้าทันที`,
+      [
+        { text: 'ยกเลิก', style: 'cancel' },
+        {
+          text: 'ชำระเงินทันที',
+          onPress: async () => {
+            setPayingOrderId(order.id);
+            try {
+              const res = await fetch(`${API_BASE_URL}/orders/${order.id}/pay`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId }),
+              });
+              const data = await res.json();
+              if (!res.ok || !data.success) {
+                throw new Error(data.error || 'ชำระเงินไม่สำเร็จ');
+              }
+              Alert.alert('สำเร็จ 🎉', 'ชำระเงินสำเร็จ ตัดเงินและตัดสต็อกสินค้าเรียบร้อยแล้ว!');
+              await fetchOrders();
+            } catch (err) {
+              Alert.alert('ชำระเงินไม่สำเร็จ', err instanceof Error ? err.message : 'เกิดข้อผิดพลาด');
+            } finally {
+              setPayingOrderId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const filtered = orders.filter((order) => activeTab === 'all' || STATUS_TO_TAB[order.status] === activeTab);
 
@@ -165,6 +205,33 @@ export default function OrderHistoryScreen() {
                     <Text className="text-sm font-ibm-bold text-[#5b8c4d]">฿{Number(order.total_amount).toLocaleString()}</Text>
                   </View>
                 </View>
+
+                {order.status === 'pending' && (
+                  <View className="mt-3 pt-3 border-t border-slate-100 flex-row items-center justify-between">
+                    <View className="flex-row items-center flex-1 mr-2">
+                      <FontAwesome name="bolt" size={12} color="#059669" />
+                      <Text className="text-[10px] font-ibm text-emerald-700 ml-1.5">
+                        ตัดระบบขนส่ง · ชำระเพื่อตัดสต็อก
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => handlePayOrder(order)}
+                      disabled={payingOrderId === order.id}
+                      className="bg-[#5b8c4d] px-4 py-2 rounded-xl flex-row items-center active:bg-[#4a733e]"
+                    >
+                      {payingOrderId === order.id ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <>
+                          <FontAwesome name="credit-card" size={12} color="#fff" />
+                          <Text className="text-xs font-ibm-bold text-white ml-1.5">
+                            ชำระเงินทันที
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                )}
               </View>
             ))
           )}

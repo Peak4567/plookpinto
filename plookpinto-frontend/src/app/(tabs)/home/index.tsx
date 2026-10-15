@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import BottomNavigation from "../../../components/BottomNavigation";
 import Header from "../../../components/Header";
+import PurchaseModal from "../../../components/PurchaseModal";
 import { useCart } from "../../../context/CartContext";
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
@@ -168,6 +169,13 @@ export default function HomeScreen() {
   const bannerRef = useRef<FlatList<Ad>>(null);
   const autoScrollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdown = useCountdown();
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [purchaseModalVisible, setPurchaseModalVisible] = useState(false);
+
+  const handleOpenPurchase = (item: Product) => {
+    setSelectedProduct(item);
+    setPurchaseModalVisible(true);
+  };
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -358,7 +366,7 @@ export default function HomeScreen() {
                 <TouchableOpacity
                   key={item.id}
                   style={{ width: 90 }}
-                  onPress={() => handleAddToCart(item)}
+                  onPress={() => handleOpenPurchase(item)}
                 >
                   <Image
                     source={{ uri: item.image_url }}
@@ -504,7 +512,7 @@ export default function HomeScreen() {
                   key={item.id}
                   style={{ width: CARD_WIDTH, marginBottom: 12 }}
                   activeOpacity={0.85}
-                  onPress={() => handleAddToCart(item)}
+                  onPress={() => handleOpenPurchase(item)}
                 >
                   <Image
                     source={{ uri: item.image_url }}
@@ -533,12 +541,23 @@ export default function HomeScreen() {
                       <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
                         ฿{Number(item.price).toLocaleString()}
                       </Text>
-                      <TouchableOpacity
-                        onPress={() => handleAddToCart(item)}
-                        className="bg-[#f5f5f5] rounded-full w-6 h-6 items-center justify-center"
-                      >
-                        <FontAwesome name="plus" size={10} color="#5b8c4d" />
-                      </TouchableOpacity>
+                      <View className="flex-row items-center">
+                        <TouchableOpacity
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            handleAddToCart(item);
+                          }}
+                          className="bg-[#f5f5f5] rounded-full w-6 h-6 items-center justify-center mr-1.5"
+                        >
+                          <FontAwesome name="shopping-basket" size={9} color="#5b8c4d" />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => handleOpenPurchase(item)}
+                          className="bg-[#5b8c4d] rounded-full px-2.5 py-1 items-center justify-center"
+                        >
+                          <Text className="font-ibm-bold text-white text-[10px]">ซื้อ</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -547,6 +566,12 @@ export default function HomeScreen() {
           )}
         </View>
       </ScrollView>
+
+      <PurchaseModal
+        visible={purchaseModalVisible}
+        product={selectedProduct}
+        onClose={() => setPurchaseModalVisible(false)}
+      />
 
       <BottomNavigation />
     </View>

@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { checkUserLevel, deleteUser, forgotPassword, getAllUsers, getCurrentUser, login, register, updateUser, updateUserAvatar } from './controllers/authController.js';
+import { checkUserLevel, deleteUser, forgotPassword, getAllUsers, getCurrentUser, login, register, socialLogin, updateUser, updateUserAvatar } from './controllers/authController.js';
 import { getAllConversations, getConversationMessages, getMessages, sendAdminMessage, sendMessage } from './controllers/chatController.js';
-import { createOrder, getAllOrders, getMyOrders, updateOrderStatus } from './controllers/orderController.js';
+import { createOrder, getAllOrders, getMyOrders, payOrder, updateOrderStatus } from './controllers/orderController.js';
 import { addProduct, deleteProduct, getAllProductsAdmin, getMyProducts, getPopularProducts, getProductDetail, searchProducts, togglePromoted, updateProduct, updateProductStatus } from './controllers/productController.js';
 import { createPromo, deletePromo, getActivePromos, getAllPromos, updatePromo, validatePromo } from './controllers/promoController.js';
 import { addHomeBanner, deleteHomeBanner, getHomeBanners, getSystemSettings, toggleBannerActive, updateSystemSettings, upload } from './controllers/settingsController.js';
@@ -14,6 +14,9 @@ const router = Router();
 router.post('/register', register);
 router.post('/login', login);
 router.post('/forgot-password', forgotPassword);
+router.post('/auth/social-login', socialLogin);
+router.post('/auth/google', (req, res) => { req.body.provider = 'google'; socialLogin(req, res); });
+router.post('/auth/facebook', (req, res) => { req.body.provider = 'facebook'; socialLogin(req, res); });
 router.get('/popular-products', getPopularProducts);
 router.get('/users/:username', checkUserLevel);
 router.put('/users/:id', updateUser);
@@ -58,6 +61,7 @@ router.put('/admin/promo-codes/:id', updatePromo);
 router.delete('/admin/promo-codes/:id', deletePromo);
 
 router.post('/orders', createOrder);
+router.post('/orders/:id/pay', payOrder);
 router.get('/orders/mine/:userId', getMyOrders);
 router.get('/admin/orders', getAllOrders);
 router.patch('/admin/orders/:id', updateOrderStatus);

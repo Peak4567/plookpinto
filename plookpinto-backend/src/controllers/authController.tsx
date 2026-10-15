@@ -296,3 +296,165 @@ export const getCurrentUser = async (req: Request, res: Response): Promise<void>
     res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดที่ระบบหลังบ้านในการดึงข้อมูลผู้ใช้' });
   }
 };
+
+// ─── 7. Social Auth (Google / Facebook Login & Register) ───
+export const socialLogin = async (req: Request, res: Response): Promise<void> => {
+  const { provider, provider_id, email, name, first_name, last_name, avatar_url } = req.body;
+
+  if (!provider || !['google', 'facebook'].includes(provider)) {
+    res.status(400).json({ success: false, error: 'กรุณาระบุผู้ให้บริการ (google หรือ facebook)' });
+    return;
+  }
+
+  if (!provider_id && !email) {
+    res.status(400).json({ success: false, error: 'กรุณาระบุข้อมูลบัญชี (provider_id หรือ email)' });
+    return;
+  }
+
+  try {
+    // 1. Check if user already exists with this provider ID or email
+    let userQuery = '';
+    const queryParams: any[] = [];
+
+    if (provider === 'google') {
+      if (email && provider_id) {
+        userQuery = 'SELECT * FROM users WHERE google_id = $1 OR email = $2 LIMIT 1';
+        queryParams.push(provider_id, email);
+      } else if (email) {
+        userQuery = 'SELECT * FROM users WHERE email = $1 LIMIT 1';
+        queryParams.push(email);
+      } else {
+        userQuery = 'SELECT * FROM users WHERE google_id = $1 LIMIT 1';
+        queryParams.push(provider_id);
+      }
+    } else {
+      // facebook
+      if (email && provider_id) {
+        userQuery = 'SELECT * FROM users WHERE facebook_id = $1 OR email = $2 LIMIT 1';
+        queryParams.push(provider_id, email);
+      } else if (email) {
+        userQuery = 'SELECT * FROM users WHERE email = $1 LIMIT 1';
+        queryParams.push(email);
+      } else {
+        userQuery = 'SELECT * FROM users WHERE facebook_id = $1 LIMIT 1';
+        queryParams.push(provider_id);
+      }
+    }
+
+    const existingResult = await pool.query(userQuery, queryParams);
+
+    if (existingResult.rows.length > 0) {
+      const existingUser = existingResult.rows[0];
+      const updates: string[] = [];
+      const updateParams: any[] = [];
+
+      if (provider === 'google' && !existingUser.google_id && provider_id) {
+        updateParams.push(provider_id);
+        updates.push(`google_id = $${updateParams.length}`);
+      } else if (provider === 'facebook' && !existingUser.facebook_id && provider_id) {
+        updateParams.push(provider_id);
+        updates.push(`facebook_id = $${updateParams.length}`);
+      }
+
+      if (!existingUser.avatar_url && avatar_url) {
+        updateParams.push(avatar_url);
+        updates.push(`avatar_url = $${updateParams.length}`);
+      }
+
+      if (!existingUser.email && email) {
+        updateParams.push(email);
+        updates.push(`email = $${updateParams.length}`);
+      }
+
+      if (updates.length > 0) {
+        updateParams.push(existingUser.id);
+        await pool.query(
+          `UPDATE users SET ${updates.join(', ')} WHERE id = $${updateParams.length}`,
+          updateParams
+        );
+      }
+
+      res.status(200).json({
+        success: true,
+        message: `เข้าสู่ระบบผ่าน ${provider === 'google' ? 'Google' : 'Facebook'} สำเร็จ!`,
+        is_new_user: false,
+        user: {
+          id: existingUser.id,
+          username: existingUser.username,
+          level: existingUser.level,
+          first_name: existingUser.first_name,
+          last_name: existingUser.last_name,
+          email: existingUser.email || email,
+          avatar_url: existingUser.avatar_url || avatar_url,
+        },
+      });
+      return;
+    }
+
+    // 2. User does not exist -> Create and register new user
+    let baseUsername = '';
+    if (email) {
+      baseUsername = email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '');
+    } else if (name) {
+      baseUsername = name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '');
+    }
+    if (!baseUsername || baseUsername.length < 3) {
+      baseUsername = `${provider}_${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+
+    let candidateUsername = baseUsername;
+    let counter = 1;
+    while (true) {
+      const checkRes = await pool.query('SELECT id FROM users WHERE username = $1', [candidateUsername]);
+      if (checkRes.rows.length === 0) break;
+      candidateUsername = `${baseUsername}_${counter++}`;
+    }
+
+    // Hash random OAuth password
+    const randomPwd = `OAuth_${Math.random().toString(36).slice(-8)}_${Date.now()}`;
+    const salt = await bcrypt.genSalt(10);
+    const passwordHash = await bcrypt.hash(randomPwd, salt);
+
+    let parsedFirstName = first_name || '';
+    let parsedLastName = last_name || '';
+    if (!parsedFirstName && name) {
+      const parts = name.trim().split(' ');
+      parsedFirstName = parts[0] || '';
+      parsedLastName = parts.slice(1).join(' ') || '';
+    }
+
+    const newUserResult = await pool.query(
+      `INSERT INTO users (
+        username, password_hash, email, first_name, last_name, avatar_url,
+        ${provider === 'google' ? 'google_id' : 'facebook_id'},
+        auth_provider, wallet_balance, level
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, 'user')
+      RETURNING id, username, level, email, first_name, last_name, avatar_url`,
+      [
+        candidateUsername,
+        passwordHash,
+        email || null,
+        parsedFirstName || null,
+        parsedLastName || null,
+        avatar_url || null,
+        provider_id || null,
+        provider,
+      ]
+    );
+
+    const newUser = newUserResult.rows[0];
+
+    res.status(201).json({
+      success: true,
+      message: `สมัครสมาชิกและเข้าสู่ระบบผ่าน ${provider === 'google' ? 'Google' : 'Facebook'} สำเร็จ!`,
+      is_new_user: true,
+      user: newUser,
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      console.error(`Social Auth (${provider}) Error:`, error.message);
+    }
+    res.status(500).json({ success: false, error: `เกิดข้อผิดพลาดในการเข้าสู่ระบบด้วย ${provider === 'google' ? 'Google' : 'Facebook'}` });
+  }
+};

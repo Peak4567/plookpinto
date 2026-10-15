@@ -8,11 +8,12 @@ interface CartItemInput {
 }
 
 export const createOrder = async (req: Request, res: Response): Promise<void> => {
-  const { user_id, items, promo_code, shipping_address } = req.body as {
+  const { user_id, items, promo_code, shipping_address, status: requestedStatus } = req.body as {
     user_id: number;
     items: CartItemInput[];
     promo_code?: string;
     shipping_address?: string;
+    status?: string;
   };
 
   if (!user_id || !Array.isArray(items) || items.length === 0) {
@@ -32,6 +33,8 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
     }
     mergedQty.set(productId, (mergedQty.get(productId) || 0) + qty);
   }
+
+  const isPending = requestedStatus === 'pending';
 
   const client = await pool.connect();
   try {
@@ -89,17 +92,21 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
 
     const totalAmount = subtotal - discountAmount;
 
-    await adjustWalletBalance(client, user_id, totalAmount, 'debit', `ชำระค่าสินค้า (${resolvedItems.length} รายการ)`, 'system');
+    // Only debit wallet immediately if NOT pending payment
+    if (!isPending) {
+      await adjustWalletBalance(client, user_id, totalAmount, 'debit', `ชำระค่าสินค้า (${resolvedItems.length} รายการ)`, 'system');
+    }
 
     // Lock order number generation to run sequentially, preventing duplicates during concurrent checkouts (auto-released on COMMIT/ROLLBACK)
     await client.query("SELECT pg_advisory_xact_lock(hashtext('orders_order_no'))");
     const countResult = await client.query('SELECT COUNT(*) FROM orders');
     const orderNo = `ORD-${String(Number(countResult.rows[0].count) + 1).padStart(5, '0')}`;
 
+    const orderStatus = isPending ? 'pending' : 'paid';
     const orderResult = await client.query(
-      `INSERT INTO orders (order_no, user_id, subtotal, discount_amount, promo_code, total_amount, shipping_address)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [orderNo, user_id, subtotal, discountAmount, appliedPromoCode, totalAmount, shipping_address || null]
+      `INSERT INTO orders (order_no, user_id, subtotal, discount_amount, promo_code, total_amount, shipping_address, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [orderNo, user_id, subtotal, discountAmount, appliedPromoCode, totalAmount, shipping_address || null, orderStatus]
     );
     const order = orderResult.rows[0];
 
@@ -109,14 +116,123 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [order.id, item.product_id, item.name, item.image_url, item.price, item.qty, item.subtotal]
       );
-      await client.query('UPDATE products SET stock = stock - $1, sold = sold + $1 WHERE id = $2', [item.qty, item.product_id]);
+
+      // Only deduct stock immediately if NOT pending payment
+      if (!isPending) {
+        await client.query('UPDATE products SET stock = stock - $1, sold = sold + $1 WHERE id = $2', [item.qty, item.product_id]);
+      }
     }
 
     await client.query('COMMIT');
-    res.status(201).json({ success: true, message: 'สั่งซื้อสำเร็จ ชำระเงินผ่าน MyWallet เรียบร้อยแล้ว', order, items: resolvedItems });
+    res.status(201).json({
+      success: true,
+      message: isPending ? 'สร้างคำสั่งซื้อเรียบร้อยแล้ว รอชำระเงิน' : 'สั่งซื้อสำเร็จ ชำระเงินผ่าน MyWallet เรียบร้อยแล้ว',
+      order,
+      items: resolvedItems
+    });
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     const message = error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการสั่งซื้อ';
+    res.status(400).json({ success: false, error: message });
+  } finally {
+    client.release();
+  }
+};
+
+export const payOrder = async (req: Request, res: Response): Promise<void> => {
+  const { id } = req.params;
+  const { user_id } = req.body as { user_id: number | string };
+
+  if (!id || !user_id) {
+    res.status(400).json({ success: false, error: 'ข้อมูลสำหรับชำระเงินไม่ครบถ้วน' });
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const orderResult = await client.query(
+      'SELECT id, order_no, user_id, total_amount, status FROM orders WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    if (orderResult.rows.length === 0) {
+      throw new Error('ไม่พบคำสั่งซื้อนี้ในระบบ');
+    }
+    const order = orderResult.rows[0];
+
+    if (String(order.user_id) !== String(user_id)) {
+      throw new Error('คุณไม่มีสิทธิ์ในการชำระเงินคำสั่งซื้อนี้');
+    }
+
+    if (order.status !== 'pending') {
+      if (order.status === 'paid' || order.status === 'shipped' || order.status === 'completed') {
+        throw new Error('คำสั่งซื้อนี้ได้รับการชำระเงินเรียบร้อยแล้ว');
+      }
+      throw new Error(`คำสั่งซื้อนี้อยู่ในสถานะ ${order.status} ไม่สามารถชำระเงินได้`);
+    }
+
+    // Check items and stock
+    const itemsResult = await client.query(
+      'SELECT product_id, product_name, qty, subtotal, price, image_url FROM order_items WHERE order_id = $1',
+      [order.id]
+    );
+    if (itemsResult.rows.length === 0) {
+      throw new Error('ไม่พบรายการสินค้าในคำสั่งซื้อนี้');
+    }
+
+    for (const item of itemsResult.rows) {
+      if (!item.product_id) continue;
+      const productResult = await client.query(
+        "SELECT id, name, stock FROM products WHERE id = $1 FOR UPDATE",
+        [item.product_id]
+      );
+      if (productResult.rows.length === 0) {
+        throw new Error(`ไม่พบสินค้า "${item.product_name}" ในระบบ`);
+      }
+      const product = productResult.rows[0];
+      if (Number(product.stock) < Number(item.qty)) {
+        throw new Error(`สินค้า "${product.name}" มีไม่เพียงพอ (คงเหลือ ${product.stock} ชิ้น)`);
+      }
+    }
+
+    const totalAmount = Number(order.total_amount);
+
+    // 1. Debit Wallet
+    await adjustWalletBalance(
+      client,
+      order.user_id,
+      totalAmount,
+      'debit',
+      `ชำระค่าสินค้าคำสั่งซื้อ ${order.order_no}`,
+      'system'
+    );
+
+    // 2. Deduct Stock
+    for (const item of itemsResult.rows) {
+      if (!item.product_id) continue;
+      await client.query(
+        'UPDATE products SET stock = stock - $1, sold = sold + $1 WHERE id = $2',
+        [item.qty, item.product_id]
+      );
+    }
+
+    // 3. Update order status to 'paid'
+    const updatedOrder = await client.query(
+      'UPDATE orders SET status = $1 WHERE id = $2 RETURNING *',
+      ['paid', order.id]
+    );
+
+    await client.query('COMMIT');
+    res.status(200).json({
+      success: true,
+      message: 'ชำระเงินสำเร็จ ตัดเงินและตัดสต็อกสินค้าเรียบร้อยแล้ว',
+      order: updatedOrder.rows[0],
+      items: itemsResult.rows,
+    });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    const message = error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการชำระเงิน';
     res.status(400).json({ success: false, error: message });
   } finally {
     client.release();
@@ -168,7 +284,7 @@ export const getAllOrders = async (req: Request, res: Response): Promise<void> =
 export const updateOrderStatus = async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
   const { status } = req.body;
-  if (!['paid', 'shipped', 'completed', 'cancelled'].includes(status)) {
+  if (!['pending', 'paid', 'shipped', 'completed', 'cancelled'].includes(status)) {
     res.status(400).json({ success: false, error: 'สถานะไม่ถูกต้อง' });
     return;
   }
@@ -193,18 +309,20 @@ export const updateOrderStatus = async (req: Request, res: Response): Promise<vo
     }
 
     if (status === 'cancelled') {
-      // Refund wallet balance and restore product stock within the same transaction
-      const refund = Number(order.total_amount);
-      if (refund > 0) {
-        await adjustWalletBalance(client, order.user_id, refund, 'credit', `คืนเงินคำสั่งซื้อ ${order.order_no}`, 'system');
-      }
-      const orderItems = await client.query('SELECT product_id, qty FROM order_items WHERE order_id = $1', [id]);
-      for (const item of orderItems.rows) {
-        if (item.product_id == null) continue;
-        await client.query(
-          'UPDATE products SET stock = stock + $1, sold = GREATEST(sold - $1, 0) WHERE id = $2',
-          [item.qty, item.product_id]
-        );
+      // Refund wallet balance and restore product stock only if order was already paid
+      if (order.status !== 'pending') {
+        const refund = Number(order.total_amount);
+        if (refund > 0) {
+          await adjustWalletBalance(client, order.user_id, refund, 'credit', `คืนเงินคำสั่งซื้อ ${order.order_no}`, 'system');
+        }
+        const orderItems = await client.query('SELECT product_id, qty FROM order_items WHERE order_id = $1', [id]);
+        for (const item of orderItems.rows) {
+          if (item.product_id == null) continue;
+          await client.query(
+            'UPDATE products SET stock = stock + $1, sold = GREATEST(sold - $1, 0) WHERE id = $2',
+            [item.qty, item.product_id]
+          );
+        }
       }
     }
 

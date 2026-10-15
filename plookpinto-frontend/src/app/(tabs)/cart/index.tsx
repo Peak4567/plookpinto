@@ -165,6 +165,10 @@ export default function CartScreen() {
               <Text className="font-ibm text-slate-500 text-xs">ยอดรวมสินค้า</Text>
               <Text className="font-ibm-bold text-slate-700 text-xs">฿{subtotal.toLocaleString()}</Text>
             </View>
+            <View className="flex-row justify-between mb-1">
+              <Text className="font-ibm text-slate-500 text-xs">การจัดส่ง (ตัดระบบขนส่ง)</Text>
+              <Text className="font-ibm-bold text-emerald-600 text-xs">฿0 (ส่งมอบทันที)</Text>
+            </View>
             {appliedPromo && (
               <View className="flex-row justify-between mb-1">
                 <Text className="font-ibm text-slate-500 text-xs">ส่วนลด ({appliedPromo.code})</Text>

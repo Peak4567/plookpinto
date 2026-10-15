@@ -2,6 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import PurchaseModal from '../../../components/PurchaseModal';
 
 interface Product {
   id: number;
@@ -17,6 +18,8 @@ export default function SearchResultsScreen() {
   const [activeTab, setActiveTab] = useState('ที่เกี่ยวข้อง');
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [purchaseModalVisible, setPurchaseModalVisible] = useState(false);
 
   const tabs = ['ที่เกี่ยวข้อง', 'ล่าสุด', 'สินค้าขายดี', 'ราคา'];
 
@@ -78,7 +81,15 @@ export default function SearchResultsScreen() {
         ) : products.length > 0 ? (
           <View className="flex-row flex-wrap justify-between">
             {products.map((item) => (
-              <View key={item.id} className="w-[49%] bg-white rounded-xl mb-2 overflow-hidden border border-slate-200">
+              <TouchableOpacity
+                key={item.id}
+                onPress={() => {
+                  setSelectedProduct(item);
+                  setPurchaseModalVisible(true);
+                }}
+                activeOpacity={0.85}
+                className="w-[49%] bg-white rounded-xl mb-2 overflow-hidden border border-slate-200"
+              >
                 <Image 
                   source={{ uri: item.image_url || 'https://via.placeholder.com/150' }} 
                   className="w-full h-40 bg-slate-100" 
@@ -90,13 +101,12 @@ export default function SearchResultsScreen() {
                   </Text>
                   <View className="flex-row items-center justify-between mt-1">
                     <Text className="font-ibm-bold text-sm text-[#5b8c4d]">฿{Number(item.price).toLocaleString()}</Text>
-                    {/* Fallback to 0 if sold count is not present */}
-                    <Text className="font-ibm text-[9px] text-slate-400">
-                      ขายแล้ว {item.sold || 0}
-                    </Text>
+                    <View className="bg-[#5b8c4d] rounded-full px-2 py-0.5">
+                      <Text className="font-ibm-bold text-white text-[9px]">ซื้อ</Text>
+                    </View>
                   </View>
                 </View>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
         ) : (
@@ -105,6 +115,12 @@ export default function SearchResultsScreen() {
           </View>
         )}
       </ScrollView>
+
+      <PurchaseModal
+        visible={purchaseModalVisible}
+        product={selectedProduct}
+        onClose={() => setPurchaseModalVisible(false)}
+      />
     </View>
   );
 }

@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import PurchaseModal from '../../../components/PurchaseModal';
 
 const CARD_WIDTH = (Dimensions.get('window').width - 16 * 2 - 10) / 2;
 
@@ -27,6 +28,8 @@ export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [purchaseModalVisible, setPurchaseModalVisible] = useState(false);
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -132,6 +135,10 @@ export default function SearchScreen() {
                     <TouchableOpacity
                       key={item.id}
                       activeOpacity={0.85}
+                      onPress={() => {
+                        setSelectedProduct(item);
+                        setPurchaseModalVisible(true);
+                      }}
                       style={{ width: CARD_WIDTH, marginBottom: 10 }}
                       className="bg-white rounded-xl border border-slate-200 overflow-hidden"
                     >
@@ -148,9 +155,14 @@ export default function SearchScreen() {
                         <Text className="text-[10px] font-ibm text-slate-400 mt-0.5" numberOfLines={1}>
                           {item.shop_name}
                         </Text>
-                        <Text className="text-sm font-ibm-bold text-[#5b8c4d] mt-1">
-                          ฿{item.price.toLocaleString()}
-                        </Text>
+                        <View className="flex-row items-center justify-between mt-1">
+                          <Text className="text-sm font-ibm-bold text-[#5b8c4d]">
+                            ฿{item.price.toLocaleString()}
+                          </Text>
+                          <View className="bg-[#5b8c4d] rounded-full px-2 py-0.5">
+                            <Text className="font-ibm-bold text-white text-[9px]">ซื้อ</Text>
+                          </View>
+                        </View>
                       </View>
                     </TouchableOpacity>
                   ))}
@@ -185,6 +197,12 @@ export default function SearchScreen() {
           </View>
         )}
       </ScrollView>
+
+      <PurchaseModal
+        visible={purchaseModalVisible}
+        product={selectedProduct}
+        onClose={() => setPurchaseModalVisible(false)}
+      />
     </View>
   );
 }
