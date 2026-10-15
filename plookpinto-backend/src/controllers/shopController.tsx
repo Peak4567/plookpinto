@@ -24,16 +24,11 @@ export const applyForShop = async (req: Request, res: Response): Promise<void> =
     return;
   }
 
-<<<<<<< HEAD
   const idCardUrl = fileUrl(idCardFile.filename);
   const farmerRegUrl = farmerRegFile ? fileUrl(farmerRegFile.filename) : null;
-=======
-  const idCardUrl = `http://10.0.2.2:8001/uploads/${idCardFile.filename}`;
-  const farmerRegUrl = farmerRegFile ? `http://10.0.2.2:8001/uploads/${farmerRegFile.filename}` : null;
-  const selfieUrl = `http://10.0.2.2:8001/uploads/${selfieFile.filename}`;
+  const selfieUrl = fileUrl(selfieFile.filename);
   const ageValue = age ? Number(age) : null;
   const memberCountValue = member_count ? Number(member_count) : null;
->>>>>>> 7fe44027ab5e241096e2af30143405539168b699
 
   try {
     const result = await pool.query(

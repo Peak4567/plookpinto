@@ -63,11 +63,6 @@ export default function AdminApproveShopsScreen() {
   useEffect(() => {
     (async () => {
       try {
-<<<<<<< HEAD
-        const res = await fetch(`${API_BASE_URL}/admin/shop-requests`);
-        if (!res.ok) throw new Error();
-        setShops(await res.json());
-=======
         const { data, error } = await supabase
           .from('shops')
           .select('id, shop_name, category, status, reason, created_at, users(username, first_name, last_name, email)')
@@ -90,7 +85,6 @@ export default function AdminApproveShopsScreen() {
             reason: row.reason || undefined,
           }))
         );
->>>>>>> 7fe44027ab5e241096e2af30143405539168b699
       } catch {
         // Do not display mock data to prevent admin from approving nonexistent shops
         setShops([]);
@@ -110,21 +104,6 @@ export default function AdminApproveShopsScreen() {
   const applyDecision = async (shop: ShopRequest, decision: ShopStatus, reason?: string) => {
     setLoadingId(shop.id);
     try {
-<<<<<<< HEAD
-      const res = await fetch(`${API_BASE_URL}/admin/shop-requests/${shop.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: decision, reason }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) throw new Error(data.error || 'ไม่สามารถดำเนินการได้');
-      setShops((prev) => prev.map((s) => (s.id === shop.id ? { ...s, status: decision, reason: decision === 'rejected' ? reason : undefined } : s)));
-      if (decision !== 'pending') {
-        Alert.alert('สำเร็จ', decision === 'approved' ? 'อนุมัติร้านค้าเรียบร้อยแล้ว' : 'ส่งการปฏิเสธแล้ว');
-      }
-    } catch (error) {
-      Alert.alert('ข้อผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถดำเนินการได้');
-=======
       await supabase
         .from('shops')
         .update({ status: decision, reason: decision === 'rejected' ? reason || null : null })
@@ -133,7 +112,6 @@ export default function AdminApproveShopsScreen() {
       Alert.alert('สำเร็จ', decision === 'approved' ? 'อนุมัติร้านค้าเรียบร้อยแล้ว' : 'ส่งการปฏิเสธแล้ว');
     } catch {
       Alert.alert('ข้อผิดพลาด', 'ไม่สามารถดำเนินการได้');
->>>>>>> 7fe44027ab5e241096e2af30143405539168b699
     } finally {
       setLoadingId(null);
     }

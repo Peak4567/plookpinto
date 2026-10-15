@@ -119,14 +119,33 @@ export const adminAdjustWallet = async (req: Request, res: Response): Promise<vo
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const finalReason = reason || (type === 'credit' ? 'แอดมินเติมเงิน' : 'แอดมินหักเงิน');
     const newBalance = await adjustWalletBalance(
       client,
       String(userId),
       numAmount,
       type,
-      reason || (type === 'credit' ? 'แอดมินเติมเงิน' : 'แอดมินหักเงิน'),
+      finalReason,
       'admin'
     );
+
+    try {
+      await client.query(
+        `INSERT INTO notifications (user_id, category, title, detail, icon, icon_color, link_url, is_read)
+         VALUES ($1, 'กระเป๋าเงิน', $2, $3, 'credit-card', $4, '/wallet', false)`,
+        [
+          userId,
+          type === 'credit' ? 'เงินเข้า MyWallet สำเร็จ 💰' : 'หักเงินจาก MyWallet',
+          type === 'credit'
+            ? `แอดมินได้เติมเงินเข้ากระเป๋าของคุณจำนวน ฿${numAmount.toLocaleString()} (${finalReason})`
+            : `แอดมินได้ปรับลดยอดเงินในกระเป๋าของคุณจำนวน ฿${numAmount.toLocaleString()} (${finalReason})`,
+          type === 'credit' ? '#5b8c4d' : '#ef4444',
+        ]
+      );
+    } catch (notifErr: any) {
+      console.warn('Failed to insert wallet adjust notification:', notifErr?.message);
+    }
+
     await client.query('COMMIT');
     res.status(200).json({ success: true, message: 'ปรับยอดเงินสำเร็จ', balance: newBalance });
   } catch (error) {

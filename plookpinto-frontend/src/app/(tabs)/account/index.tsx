@@ -12,6 +12,7 @@ export default function AccountScreen() {
   const [displayName, setDisplayName] = useState('-');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [userLevel, setUserLevel] = useState('user');
+  const [hasUnreadChat, setHasUnreadChat] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -37,11 +38,40 @@ export default function AccountScreen() {
               setAvatarUrl(user.avatar_url || '');
 
               await SecureStore.setItemAsync('userLevel', user.level);
+
+              // Check unread chats
+              if (user.level === 'admin') {
+                const { count } = await supabase
+                  .from('messages')
+                  .select('id', { count: 'exact', head: true })
+                  .eq('sender_type', 'user')
+                  .eq('is_read', false);
+                setHasUnreadChat(Boolean(count && count > 0));
+              } else {
+                const { data: conv } = await supabase
+                  .from('conversations')
+                  .select('id')
+                  .eq('user_id', user.id)
+                  .maybeSingle();
+
+                if (conv) {
+                  const { count } = await supabase
+                    .from('messages')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('conversation_id', conv.id)
+                    .in('sender_type', ['admin', 'ai'])
+                    .eq('is_read', false);
+                  setHasUnreadChat(Boolean(count && count > 0));
+                } else {
+                  setHasUnreadChat(false);
+                }
+              }
             } else {
               setIsLoggedIn(false);
               setCurrentUsername('-');
               setDisplayName('-');
               setUserLevel('user');
+              setHasUnreadChat(false);
             }
 
           } else {
@@ -90,8 +120,15 @@ export default function AccountScreen() {
 
         <View className="flex-row items-center" style={{ gap: 18 }}>
           <Link href="/chat" asChild>
-            <TouchableOpacity>
+            <TouchableOpacity style={{ position: 'relative' }}>
               <FontAwesome name="comment-o" size={21} color="#475569" />
+              {hasUnreadChat && (
+                <View style={{
+                  position: 'absolute', top: -3, right: -4,
+                  width: 8, height: 8, borderRadius: 4,
+                  backgroundColor: '#ef4444',
+                }} />
+              )}
             </TouchableOpacity>
           </Link>
           <Link href="/cart" asChild>
@@ -203,6 +240,7 @@ export default function AccountScreen() {
         <Text className="mx-4 mt-6 mb-2 text-sm font-ibm-bold text-slate-800">อื่นๆ</Text>
         <View className="mx-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
           {menuItems.map((item, index) => {
+            const isChat = item.href === '/chat';
             const Content = (
               <TouchableOpacity
                 key={item.id}
@@ -218,7 +256,15 @@ export default function AccountScreen() {
                     {item.title}
                   </Text>
                 </View>
-                <FontAwesome name="chevron-right" size={12} color="#b1c2a3" />
+
+                <View className="flex-row items-center">
+                  {isChat && hasUnreadChat && (
+                    <View className="bg-red-500 rounded-full px-2 py-0.5 mr-2">
+                      <Text className="text-[10px] font-ibm-bold text-white">ข้อความใหม่</Text>
+                    </View>
+                  )}
+                  <FontAwesome name="chevron-right" size={12} color="#b1c2a3" />
+                </View>
               </TouchableOpacity>
             );
 

@@ -81,6 +81,13 @@ export default function AdminUsersScreen() {
   const [walletReason, setWalletReason] = useState('');
   const [isSavingWallet, setIsSavingWallet] = useState(false);
 
+  const [notifModalVisible, setNotifModalVisible] = useState(false);
+  const [notifTargetUser, setNotifTargetUser] = useState<User | null>(null);
+  const [notifTitle, setNotifTitle] = useState('');
+  const [notifDetail, setNotifDetail] = useState('');
+  const [notifCategory, setNotifCategory] = useState('แจ้งเตือนรายบุคคล');
+  const [isSendingNotif, setIsSendingNotif] = useState(false);
+
   useEffect(() => {
     (async () => {
       try {
@@ -173,6 +180,8 @@ export default function AdminUsersScreen() {
 
   const showActionSheet = (user: User) => {
     const opts: { text: string; onPress: () => void; style?: 'destructive' | 'cancel' }[] = [];
+    opts.push({ text: '💬 แชทกับผู้ใช้นี้', onPress: () => openChatWithUser(user) });
+    opts.push({ text: '🔔 ส่งการแจ้งเตือนถึงผู้ใช้นี้', onPress: () => openDirectNotif(user) });
     if (user.status !== 'active') opts.push({ text: '✅ คืนสถานะให้ใช้งานได้ปกติ', onPress: () => handleAction(user, 'restore') });
     if (user.status === 'active') opts.push({ text: '⏸ ระงับบัญชีชั่วคราว', onPress: () => handleAction(user, 'suspend') });
     if (user.status !== 'banned') opts.push({ text: '🚫 แบนบัญชีถาวร', onPress: () => handleAction(user, 'ban'), style: 'destructive' });
@@ -182,12 +191,84 @@ export default function AdminUsersScreen() {
     Alert.alert(`การจัดการสิทธิ์: ${user.name}`, user.email, opts);
   };
 
+  const openChatWithUser = async (user: User) => {
+    try {
+      const { data: existing } = await supabase
+        .from('conversations')
+        .select('id')
+        .eq('user_id', Number(user.id))
+        .maybeSingle();
+
+      let convId = existing?.id;
+      if (!convId) {
+        const { data: created, error } = await supabase
+          .from('conversations')
+          .insert({ user_id: Number(user.id), status: 'admin_active', needs_admin: false })
+          .select('id')
+          .single();
+        if (error || !created) throw new Error('ไม่สามารถเปิดห้องแชทได้');
+        convId = created.id;
+      } else {
+        await supabase
+          .from('conversations')
+          .update({ status: 'admin_active', updated_at: new Date().toISOString() })
+          .eq('id', convId);
+      }
+
+      router.push(`/admin/chats/${convId}?name=${encodeURIComponent(user.name)}` as any);
+    } catch (err: any) {
+      Alert.alert('เกิดข้อผิดพลาด', err.message || 'ไม่สามารถเปิดแชทได้');
+    }
+  };
+
   const openWallet = (user: User) => {
     setWalletTarget(user);
     setWalletType('credit');
     setWalletAmount('');
     setWalletReason('');
     setWalletModalVisible(true);
+  };
+
+  const openDirectNotif = (user: User) => {
+    setNotifTargetUser(user);
+    setNotifCategory('แจ้งเตือนรายบุคคล');
+    setNotifTitle('');
+    setNotifDetail('');
+    setNotifModalVisible(true);
+  };
+
+  const handleSendDirectNotif = async () => {
+    if (!notifTargetUser) return;
+    if (!notifTitle.trim()) {
+      Alert.alert('แจ้งเตือน', 'กรุณาระบุหัวข้อการแจ้งเตือน');
+      return;
+    }
+    if (!notifDetail.trim()) {
+      Alert.alert('แจ้งเตือน', 'กรุณาระบุรายละเอียดข้อความ');
+      return;
+    }
+
+    setIsSendingNotif(true);
+    try {
+      const { error } = await supabase.from('notifications').insert([
+        {
+          user_id: Number(notifTargetUser.id),
+          category: notifCategory.trim() || 'แจ้งเตือนรายบุคคล',
+          title: notifTitle.trim(),
+          detail: notifDetail.trim(),
+          icon: 'bell',
+          icon_color: '#8b5cf6',
+          is_read: false,
+        },
+      ]);
+      if (error) throw error;
+      setNotifModalVisible(false);
+      Alert.alert('สำเร็จ', `ส่งการแจ้งเตือนถึงคุณ "${notifTargetUser.name}" เรียบร้อยแล้ว`);
+    } catch (err: any) {
+      Alert.alert('เกิดข้อผิดพลาด', err.message || 'ไม่สามารถส่งการแจ้งเตือนได้');
+    } finally {
+      setIsSendingNotif(false);
+    }
   };
 
   const handleWalletAdjust = async () => {
@@ -200,16 +281,36 @@ export default function AdminUsersScreen() {
 
     setIsSavingWallet(true);
     try {
+      const finalReason = walletReason.trim() || (walletType === 'credit' ? 'แอดมินเติมเงิน' : 'แอดมินหักเงิน');
       const { data: newBalance, error } = await supabase.rpc('adjust_wallet_balance', {
         p_user_id: Number(walletTarget.id),
         p_amount: amount,
         p_type: walletType,
-        p_reason: walletReason.trim() || (walletType === 'credit' ? 'แอดมินเติมเงิน' : 'แอดมินหักเงิน'),
+        p_reason: finalReason,
         p_created_by: 'admin',
       });
       if (error) {
         throw new Error(error.message);
       }
+
+      // Send notification to the user
+      try {
+        await supabase.from('notifications').insert([
+          {
+            user_id: Number(walletTarget.id),
+            category: 'กระเป๋าเงิน',
+            title: walletType === 'credit' ? 'เงินเข้า MyWallet สำเร็จ 💰' : 'หักเงินจาก MyWallet',
+            detail:
+              walletType === 'credit'
+                ? `แอดมินได้เติมเงินเข้ากระเป๋าของคุณจำนวน ฿${amount.toLocaleString()} (${finalReason})`
+                : `แอดมินได้ปรับลดยอดเงินในกระเป๋าของคุณจำนวน ฿${amount.toLocaleString()} (${finalReason})`,
+            icon: 'credit-card',
+            icon_color: walletType === 'credit' ? '#5b8c4d' : '#ef4444',
+            link_url: '/wallet',
+            is_read: false,
+          },
+        ]);
+      } catch {}
 
       setWalletModalVisible(false);
       Alert.alert('สำเร็จ', `${walletType === 'credit' ? 'เติมเงิน' : 'หักเงิน'}เรียบร้อยแล้ว ยอดคงเหลือ ฿${Number(newBalance).toLocaleString()}`);
@@ -451,15 +552,21 @@ export default function AdminUsersScreen() {
                   </View>
                 </View>
 
-                <View className="flex-row items-center" style={{ gap: 8 }}>
-                  <TouchableOpacity onPress={() => openWallet(user)} className="w-10 h-10 items-center justify-center">
-                    <FontAwesome name="money" size={16} color="#10b981" />
+                <View className="flex-row items-center" style={{ gap: 5 }}>
+                  <TouchableOpacity onPress={() => openChatWithUser(user)} className="w-8 h-8 rounded-lg bg-teal-50 items-center justify-center active:bg-teal-100">
+                    <FontAwesome name="comments-o" size={14} color="#0d9488" />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => openEdit(user)} className="w-10 h-10 items-center justify-center">
-                    <FontAwesome name="pencil" size={15} color="#3b82f6" />
+                  <TouchableOpacity onPress={() => openDirectNotif(user)} className="w-8 h-8 rounded-lg bg-purple-50 items-center justify-center active:bg-purple-100">
+                    <FontAwesome name="bell-o" size={14} color="#8b5cf6" />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => showActionSheet(user)} className="w-10 h-10 items-center justify-center">
-                    <FontAwesome name="ellipsis-v" size={16} color="#64748b" />
+                  <TouchableOpacity onPress={() => openWallet(user)} className="w-8 h-8 rounded-lg bg-emerald-50 items-center justify-center active:bg-emerald-100">
+                    <FontAwesome name="money" size={14} color="#10b981" />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => openEdit(user)} className="w-8 h-8 rounded-lg bg-blue-50 items-center justify-center active:bg-blue-100">
+                    <FontAwesome name="pencil" size={13} color="#3b82f6" />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => showActionSheet(user)} className="w-8 h-8 rounded-lg bg-slate-50 items-center justify-center active:bg-slate-100">
+                    <FontAwesome name="ellipsis-v" size={14} color="#64748b" />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -640,6 +747,90 @@ export default function AdminUsersScreen() {
                 </Text>
               )}
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Direct Notification Modal */}
+      <Modal visible={notifModalVisible} animationType="slide" transparent>
+        <View className="flex-1 bg-black/40 justify-end">
+          <View className="bg-white rounded-t-2xl px-5 pt-6 pb-10" style={{ maxHeight: '88%' }}>
+            <View className="flex-row items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <View className="flex-row items-center">
+                <View className="w-8 h-8 rounded-lg bg-purple-100 items-center justify-center mr-2.5">
+                  <FontAwesome name="bell" size={15} color="#8b5cf6" />
+                </View>
+                <View>
+                  <Text className="font-ibm-bold text-base text-slate-800">ส่งแจ้งเตือนรายบุคคล</Text>
+                  <Text className="font-ibm text-xs text-slate-400">
+                    ถึง: {notifTargetUser?.name} (@{notifTargetUser?.id})
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity onPress={() => setNotifModalVisible(false)} className="p-1">
+                <FontAwesome name="times" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">หมวดหมู่</Text>
+              <TextInput
+                value={notifCategory}
+                onChangeText={setNotifCategory}
+                placeholder="หมวดหมู่การแจ้งเตือน"
+                placeholderTextColor="#94a3b8"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 font-ibm text-sm text-slate-800 mb-3"
+              />
+
+              <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">
+                หัวข้อแจ้งเตือน <Text className="text-red-500">*</Text>
+              </Text>
+              <TextInput
+                value={notifTitle}
+                onChangeText={setNotifTitle}
+                placeholder="เช่น อัปเดตสถานะบัญชี, แจ้งเตือนสิทธิพิเศษ"
+                placeholderTextColor="#94a3b8"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 font-ibm text-sm text-slate-800 mb-3"
+              />
+
+              <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">
+                ข้อความแจ้งเตือน <Text className="text-red-500">*</Text>
+              </Text>
+              <TextInput
+                value={notifDetail}
+                onChangeText={setNotifDetail}
+                placeholder="ระบุข้อความที่ต้องการแจ้งให้ผู้ใช้ทราบ..."
+                placeholderTextColor="#94a3b8"
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 font-ibm text-sm text-slate-800 mb-5 min-h-[80px]"
+              />
+
+              <TouchableOpacity
+                onPress={handleSendDirectNotif}
+                disabled={isSendingNotif}
+                className={`py-3.5 rounded-xl items-center flex-row justify-center ${
+                  isSendingNotif ? 'bg-purple-300' : 'bg-purple-600 active:bg-purple-700'
+                }`}
+              >
+                {isSendingNotif && <ActivityIndicator size="small" color="#ffffff" className="mr-2" />}
+                <FontAwesome name="paper-plane" size={14} color="#ffffff" />
+                <Text className="font-ibm-bold text-sm text-white ml-2">ส่งการแจ้งเตือนทันที</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setNotifModalVisible(false);
+                  router.push('/admin/notifications');
+                }}
+                className="mt-3 py-2 items-center"
+              >
+                <Text className="font-ibm text-xs text-purple-600">
+                  ไปหน้าระบบจัดการการแจ้งเตือนทั้งหมด →
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>

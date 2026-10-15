@@ -30,16 +30,86 @@ const initAuthSchema = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id VARCHAR(255);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS facebook_id VARCHAR(255);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_provider VARCHAR(50);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS gender VARCHAR(20);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS birth_date VARCHAR(20);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT;
     `);
-    console.log('✅ โครงสร้างตาราง users สำหรับ Google และ Facebook ล็อกอินพร้อมใช้งานแล้ว');
+    console.log('✅ โครงสร้างตาราง users สำหรับ Google, Facebook, และโปรไฟล์ละเอียดพร้อมใช้งานแล้ว');
   } catch (err: any) {
     console.warn('⚠️ Init social auth columns warning:', err.message);
+  }
+};
+
+const initNotificationSchema = async () => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS notifications (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        category VARCHAR(100) NOT NULL DEFAULT 'อัปเดตระบบ',
+        title VARCHAR(255) NOT NULL,
+        detail TEXT NOT NULL,
+        icon VARCHAR(50) DEFAULT 'bell',
+        icon_color VARCHAR(20) DEFAULT '#5b8c4d',
+        is_read BOOLEAN DEFAULT false,
+        link_url VARCHAR(255) DEFAULT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS user_notification_reads (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        notification_id INTEGER NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+        read_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, notification_id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
+      CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at DESC);
+    `);
+    console.log('✅ โครงสร้างตาราง notifications พร้อมใช้งานแล้ว');
+  } catch (err: any) {
+    console.warn('⚠️ Init notification schema warning:', err.message);
+  }
+};
+
+const initChatSchema = async () => {
+  try {
+    await pool.query(`
+      ALTER TABLE messages ALTER COLUMN sender_type TYPE character varying(20);
+      ALTER TABLE messages DROP CONSTRAINT IF EXISTS messages_sender_type_check;
+      ALTER TABLE messages ADD CONSTRAINT messages_sender_type_check CHECK (sender_type IN ('user', 'admin', 'ai', 'system'));
+
+      ALTER TABLE conversations ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'ai';
+      ALTER TABLE conversations ADD COLUMN IF NOT EXISTS needs_admin BOOLEAN DEFAULT false;
+      ALTER TABLE conversations ADD COLUMN IF NOT EXISTS escalated_at TIMESTAMP WITH TIME ZONE;
+      ALTER TABLE conversations ADD COLUMN IF NOT EXISTS escalation_reason TEXT;
+    `);
+    console.log('✅ โครงสร้างตาราง chat (messages & conversations) พร้อมใช้งานแล้ว');
+  } catch (err: any) {
+    console.warn('⚠️ Init chat schema warning:', err.message);
+  }
+};
+
+const initOrderSchema = async () => {
+  try {
+    await pool.query(`
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50) DEFAULT 'promptpay';
+      ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check;
+      ALTER TABLE orders ADD CONSTRAINT orders_status_check CHECK (status IN ('pending', 'paid', 'shipped', 'toShip', 'toReceive', 'toRate', 'completed', 'cancelled'));
+    `);
+    console.log('✅ โครงสร้างตาราง orders พร้อมใช้งานแล้ว');
+  } catch (err: any) {
+    console.warn('⚠️ Init order schema warning:', err.message);
   }
 };
 
 pool.on('connect', () => {
   console.log('✅ Node.js หลังบ้านเชื่อมต่อ PostgreSQL ในคอมสำเร็จแล้ว!');
   initAuthSchema().catch(() => {});
+  initNotificationSchema().catch(() => {});
+  initChatSchema().catch(() => {});
+  initOrderSchema().catch(() => {});
 });
 
 pool.on('error', (err) => {

@@ -1,11 +1,17 @@
 import { Router } from 'express';
 import { checkUserLevel, deleteUser, forgotPassword, getAllUsers, getCurrentUser, login, register, socialLogin, updateUser, updateUserAvatar } from './controllers/authController.js';
-import { getAllConversations, getConversationMessages, getMessages, sendAdminMessage, sendMessage } from './controllers/chatController.js';
-<<<<<<< HEAD
-import { createOrder, getAllOrders, getMyOrders, payOrder, updateOrderStatus } from './controllers/orderController.js';
-=======
-import { createOrder, getAllOrders, getMyOrders, getOrderById, updateOrderStatus } from './controllers/orderController.js';
->>>>>>> 7fe44027ab5e241096e2af30143405539168b699
+import {
+  escalateChat,
+  getAllConversations,
+  getConversationMessages,
+  getMessages,
+  resolveAdminChat,
+  sendAdminMessage,
+  sendMessage,
+  startAdminChatWithUser,
+  switchToAI,
+} from './controllers/chatController.js';
+import { createOrder, getAllOrders, getMyOrders, getOrderById, payOrder, updateOrderStatus } from './controllers/orderController.js';
 import { addProduct, deleteProduct, getAllProductsAdmin, getMyProducts, getPopularProducts, getProductDetail, searchProducts, togglePromoted, updateProduct, updateProductStatus } from './controllers/productController.js';
 import { createPromo, deletePromo, getActivePromos, getAllPromos, updatePromo, validatePromo } from './controllers/promoController.js';
 import { addHomeBanner, deleteHomeBanner, getHomeBanners, getSystemSettings, toggleBannerActive, updateSystemSettings, upload } from './controllers/settingsController.js';
@@ -14,6 +20,16 @@ import {
   followShop, getAllShopRequests, getMyShop, getShopFollowers, getShopMembers,
   getShopVideos, removeFollower, updateMyShop, updateShopRequest,
 } from './controllers/shopController.js';
+import {
+  createNotification,
+  deleteNotification,
+  getAllNotificationsAdmin,
+  getMyNotifications,
+  getUnreadCount,
+  markAllAsRead,
+  markNotificationAsRead,
+  updateNotification,
+} from './controllers/notificationController.js';
 import { createTicket, getAllTickets, getMyTickets, updateTicket } from './controllers/ticketController.js';
 import { adminAdjustWallet, getWallet, topUpWallet } from './controllers/walletController.js';
 
@@ -90,9 +106,13 @@ router.patch('/admin/orders/:id', updateOrderStatus);
 
 router.get('/chat/:userId', getMessages);
 router.post('/chat/:userId', sendMessage);
+router.post('/chat/:userId/escalate', escalateChat);
+router.post('/chat/:userId/switch-ai', switchToAI);
 router.get('/admin/chats', getAllConversations);
 router.get('/admin/chats/:conversationId/messages', getConversationMessages);
 router.post('/admin/chats/:conversationId/messages', sendAdminMessage);
+router.post('/admin/chats/start/:userId', startAdminChatWithUser);
+router.post('/admin/chats/:conversationId/resolve', resolveAdminChat);
 
 router.get('/system-settings', getSystemSettings);
 router.put('/system-settings', updateSystemSettings);
@@ -101,5 +121,16 @@ router.get('/home-banners', getHomeBanners);
 router.post('/home-banners', upload.single('image'), addHomeBanner);
 router.delete('/home-banners/:id', deleteHomeBanner);
 router.patch('/home-banners/:id/toggle', toggleBannerActive);
+
+// Notification Routes (User & Admin)
+router.get('/notifications/mine/:userId', getMyNotifications);
+router.get('/notifications/unread-count/:userId', getUnreadCount);
+router.post('/notifications/:id/read', markNotificationAsRead);
+router.post('/notifications/read-all', markAllAsRead);
+
+router.get('/admin/notifications', getAllNotificationsAdmin);
+router.post('/admin/notifications', createNotification);
+router.put('/admin/notifications/:id', updateNotification);
+router.delete('/admin/notifications/:id', deleteNotification);
 
 export default router;

@@ -120,13 +120,8 @@ export const togglePromoted = async (req: Request, res: Response): Promise<void>
 
 // ─── 2. Add Product ───
 export const addProduct = async (req: Request, res: Response): Promise<void> => {
-<<<<<<< HEAD
-  const { name, price, stock, added_by } = req.body;
-  const imageUrl = req.file ? fileUrl(req.file.filename) : null;
-=======
   const { name, price, stock, added_by, sale_price } = req.body;
-  const imageUrl = req.file ? `http://10.0.2.2:8001/uploads/${req.file.filename}` : null;
->>>>>>> 7fe44027ab5e241096e2af30143405539168b699
+  const imageUrl = req.file ? fileUrl(req.file.filename) : null;
 
   if (!name || price === undefined || stock === undefined || !added_by) {
     res.status(400).json({ success: false, error: 'กรุณาส่งข้อมูลสินค้ามาให้ครบถ้วน' });
@@ -161,18 +156,13 @@ export const addProduct = async (req: Request, res: Response): Promise<void> => 
 
 export const updateProduct = async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
-<<<<<<< HEAD
-  const { name, price, stock } = req.body;
+  const { name, price, stock, sale_price } = req.body;
   const imageUrl = req.file ? fileUrl(req.file.filename) : undefined;
 
   if ((price !== undefined && !isNonNegativeNumber(price)) || (stock !== undefined && !isNonNegativeInt(stock))) {
     res.status(400).json({ success: false, error: 'ราคาต้องเป็นตัวเลขที่ไม่ติดลบ และจำนวนคงเหลือต้องเป็นจำนวนเต็มที่ไม่ติดลบ' });
     return;
   }
-=======
-  const { name, price, stock, sale_price } = req.body;
-  const imageUrl = req.file ? `http://10.0.2.2:8001/uploads/${req.file.filename}` : undefined;
->>>>>>> 7fe44027ab5e241096e2af30143405539168b699
 
   const setClauses: string[] = [];
   const values: unknown[] = [];

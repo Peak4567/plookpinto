@@ -56,8 +56,13 @@ export default function WalletScreen() {
     }, [])
   );
 
-  const notReady = () =>
-    Alert.alert('ยังไม่เปิดให้บริการ', 'ระบบธนาคาร/ช่องทางเติม-ถอนเงินจริงยังไม่เปิดใช้งานในขณะนี้ครับ กรุณาติดต่อแอดมินเพื่อเติมเงินเข้ากระเป๋า');
+  const showDirectPayInfo = () => {
+    Alert.alert(
+      'ระบบการชำระเงิน PlookPinto',
+      'ปัจจุบันระบบรองรับการกดสั่งซื้อแล้วชำระเงินตรงทันทีผ่าน PromptPay QR หรือ Mobile Banking โดยไม่ต้องเติมเงินเข้ากระเป๋าอีกต่อไป\n\nส่วนการเพิ่มเงินเข้ากระเป๋า MyWallet นี้ จะได้รับการจัดการและเติมเงินจากระบบหลังบ้านของแอดมินเท่านั้น (เช่น สิทธิประโยชน์ เงินคืน หรือโปรโมชั่นพิเศษ)',
+      [{ text: 'รับทราบ' }]
+    );
+  };
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
@@ -71,7 +76,9 @@ export default function WalletScreen() {
         <View className="absolute left-0 right-0 top-14 items-center">
           <Text className="text-lg font-ibm-bold text-slate-800">MyWallet</Text>
         </View>
-        <View className="w-10" />
+        <TouchableOpacity onPress={showDirectPayInfo} className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center">
+          <FontAwesome name="info" size={14} color="#5b8c4d" />
+        </TouchableOpacity>
       </View>
 
       {isLoading ? (
@@ -80,41 +87,64 @@ export default function WalletScreen() {
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
-          <View className="mx-4 mt-5 bg-[#5b8c4d] rounded-xl p-5">
-            <Text className="text-xs font-ibm-bold text-[#e2edd9]">ยอดเงินคงเหลือ</Text>
-            <Text className="text-3xl font-ibm-bold text-white mt-1">
+          {/* Wallet Balance Card */}
+          <View className="mx-4 mt-5 bg-[#5b8c4d] rounded-2xl p-5 shadow-sm">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-xs font-ibm-bold text-[#e2edd9]">ยอดเงินคงเหลือในกระเป๋า</Text>
+              <View className="bg-white/20 px-2 py-0.5 rounded-full">
+                <Text className="text-[10px] font-ibm-bold text-white">จัดการโดยแอดมิน</Text>
+              </View>
+            </View>
+
+            <Text className="text-3xl font-ibm-bold text-white mt-1.5">
               ฿ {balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </Text>
 
-            <View className="flex-row mt-5">
+            <View className="mt-4 pt-3 border-t border-white/20 flex-row items-center justify-between">
+              <View className="flex-row items-center flex-1 mr-2">
+                <FontAwesome name="shield" size={12} color="#e2edd9" />
+                <Text className="text-[11px] font-ibm text-[#f0f9eb] ml-1.5">
+                  เพิ่มเงินโดยระบบหลังบ้านของแอดมินเท่านั้น
+                </Text>
+              </View>
               <TouchableOpacity
-                onPress={() => router.push('/wallet/topup')}
-                className="flex-1 bg-white/15 border border-white/40 rounded-xl py-2.5 mr-2 items-center flex-row justify-center"
+                onPress={() => router.push('/(tabs)/home')}
+                className="bg-white/25 rounded-xl px-3 py-1.5 active:bg-white/40"
               >
-                <FontAwesome name="plus-circle" size={13} color="white" />
-                <Text className="text-xs font-ibm-bold text-white ml-1.5">เติมเงิน</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={notReady}
-                className="flex-1 bg-white/15 border border-white/40 rounded-xl py-2.5 ml-2 items-center flex-row justify-center"
-              >
-                <FontAwesome name="arrow-circle-o-up" size={13} color="white" />
-                <Text className="text-xs font-ibm-bold text-white ml-1.5">ถอนเงิน</Text>
+                <Text className="text-xs font-ibm-bold text-white">สั่งซื้อสินค้า</Text>
               </TouchableOpacity>
             </View>
           </View>
 
+          {/* New Direct Payment Notice */}
+          <View className="mx-4 mt-4 bg-emerald-50 border border-emerald-200/80 rounded-2xl p-4 flex-row items-start">
+            <View className="w-9 h-9 rounded-xl bg-emerald-500/15 items-center justify-center mr-3 mt-0.5">
+              <FontAwesome name="bolt" size={16} color="#059669" />
+            </View>
+            <View className="flex-1">
+              <Text className="font-ibm-bold text-emerald-900 text-xs">
+                จ่ายเงินได้ทันที ไม่ต้องเติมเงินเข้ากระเป๋า
+              </Text>
+              <Text className="font-ibm text-emerald-800 text-[11px] mt-1 leading-4">
+                เมื่อกดสั่งซื้อสินค้า คุณสามารถสแกน PromptPay QR หรือโอนผ่านธนาคารเพื่อชำระเงินได้ทันทีตามราคาสินค้าเป๊ะๆ ไม่ต้องกรอกจำนวนเงิน และไม่ต้องเติมเงินเข้าสู่ระบบอีกต่อไป
+              </Text>
+            </View>
+          </View>
+
+          {/* Transaction History Section */}
           <View className="mx-4 mt-6 mb-3 flex-row items-center justify-between">
             <Text className="text-sm font-ibm-bold text-slate-800">ประวัติการทำรายการ</Text>
+            <Text className="text-[11px] font-ibm text-slate-400">ล่าสุด 50 รายการ</Text>
           </View>
 
           {transactions.length === 0 ? (
-            <View className="mx-4 bg-white rounded-xl border border-dashed border-slate-300 p-8 items-center">
-              <FontAwesome name="inbox" size={22} color="#b1c2a3" />
+            <View className="mx-4 bg-white rounded-2xl border border-dashed border-slate-300 p-8 items-center">
+              <FontAwesome name="inbox" size={24} color="#b1c2a3" />
               <Text className="text-xs font-ibm-bold text-slate-400 mt-2">ยังไม่มีประวัติการทำรายการ</Text>
+              <Text className="text-[10px] font-ibm text-slate-400 mt-0.5">เมื่อแอดมินเติมเงินหรือทำรายการ จะแสดงที่นี่</Text>
             </View>
           ) : (
-            <View className="mx-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <View className="mx-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
               {transactions.map((tx, index) => (
                 <View
                   key={tx.id}
@@ -124,7 +154,7 @@ export default function WalletScreen() {
                 >
                   <View className="flex-row items-center flex-1 pr-2">
                     <View
-                      className={`w-9 h-9 rounded-full items-center justify-center ${
+                      className={`w-9 h-9 rounded-xl items-center justify-center ${
                         tx.type === 'credit' ? 'bg-[#e2edd9]' : 'bg-red-50'
                       }`}
                     >
@@ -143,7 +173,7 @@ export default function WalletScreen() {
                   </View>
                   <Text className={`text-xs font-ibm-bold ${tx.type === 'credit' ? 'text-[#5b8c4d]' : 'text-red-500'}`}>
                     {tx.type === 'credit' ? '+' : '-'}
-                    {Number(tx.amount).toLocaleString()}
+                    {Number(tx.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                   </Text>
                 </View>
               ))}

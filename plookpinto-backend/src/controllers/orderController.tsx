@@ -8,12 +8,13 @@ interface CartItemInput {
 }
 
 export const createOrder = async (req: Request, res: Response): Promise<void> => {
-  const { user_id, items, promo_code, shipping_address, status: requestedStatus } = req.body as {
+  const { user_id, items, promo_code, shipping_address, status: requestedStatus, payment_method } = req.body as {
     user_id: number;
     items: CartItemInput[];
     promo_code?: string;
     shipping_address?: string;
     status?: string;
+    payment_method?: string;
   };
 
   if (!user_id || !Array.isArray(items) || items.length === 0) {
@@ -46,11 +47,7 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
     for (const [productId, qty] of mergedQty) {
       const item = { product_id: productId, qty };
       const productResult = await client.query(
-<<<<<<< HEAD
-        "SELECT id, name, price, stock, image_url FROM products WHERE id = $1 AND status = 'อนุมัติ' FOR UPDATE",
-=======
-        'SELECT id, name, price, stock, image_url, added_by FROM products WHERE id = $1 FOR UPDATE',
->>>>>>> 7fe44027ab5e241096e2af30143405539168b699
+        "SELECT id, name, price, stock, image_url, added_by FROM products WHERE id = $1 AND status = 'อนุมัติ' FOR UPDATE",
         [item.product_id]
       );
       if (productResult.rows.length === 0) {
@@ -96,9 +93,10 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
     }
 
     const totalAmount = subtotal - discountAmount;
+    const method = payment_method || 'promptpay';
 
-    // Only debit wallet immediately if NOT pending payment
-    if (!isPending) {
+    // Only debit wallet immediately if NOT pending payment AND method is 'wallet'
+    if (!isPending && method === 'wallet') {
       await adjustWalletBalance(client, user_id, totalAmount, 'debit', `ชำระค่าสินค้า (${resolvedItems.length} รายการ)`, 'system');
     }
 
@@ -109,9 +107,9 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
 
     const orderStatus = isPending ? 'pending' : 'paid';
     const orderResult = await client.query(
-      `INSERT INTO orders (order_no, user_id, subtotal, discount_amount, promo_code, total_amount, shipping_address, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-      [orderNo, user_id, subtotal, discountAmount, appliedPromoCode, totalAmount, shipping_address || null, orderStatus]
+      `INSERT INTO orders (order_no, user_id, subtotal, discount_amount, promo_code, total_amount, shipping_address, status, payment_method)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+      [orderNo, user_id, subtotal, discountAmount, appliedPromoCode, totalAmount, shipping_address || null, orderStatus, method]
     );
     const order = orderResult.rows[0];
 
@@ -159,7 +157,8 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
 
 export const payOrder = async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
-  const { user_id } = req.body as { user_id: number | string };
+  const { user_id, payment_method } = req.body as { user_id: number | string; payment_method?: string };
+  const method = payment_method || 'promptpay';
 
   if (!id || !user_id) {
     res.status(400).json({ success: false, error: 'ข้อมูลสำหรับชำระเงินไม่ครบถ้วน' });
@@ -216,15 +215,17 @@ export const payOrder = async (req: Request, res: Response): Promise<void> => {
 
     const totalAmount = Number(order.total_amount);
 
-    // 1. Debit Wallet
-    await adjustWalletBalance(
-      client,
-      order.user_id,
-      totalAmount,
-      'debit',
-      `ชำระค่าสินค้าคำสั่งซื้อ ${order.order_no}`,
-      'system'
-    );
+    // 1. Debit Wallet only if payment_method is 'wallet'. Otherwise, it is direct payment via PromptPay QR / Bank transfer (จำลองจ่ายเงินเลยไม่ต้องเติมเงิน)
+    if (method === 'wallet') {
+      await adjustWalletBalance(
+        client,
+        order.user_id,
+        totalAmount,
+        'debit',
+        `ชำระค่าสินค้าคำสั่งซื้อ ${order.order_no} ผ่าน MyWallet`,
+        'system'
+      );
+    }
 
     // 2. Deduct Stock
     for (const item of itemsResult.rows) {
@@ -235,16 +236,43 @@ export const payOrder = async (req: Request, res: Response): Promise<void> => {
       );
     }
 
-    // 3. Update order status to 'paid'
+    // 3. Update order status to 'paid' and record payment_method
     const updatedOrder = await client.query(
-      'UPDATE orders SET status = $1 WHERE id = $2 RETURNING *',
-      ['paid', order.id]
+      'UPDATE orders SET status = $1, payment_method = $2 WHERE id = $3 RETURNING *',
+      ['paid', method, order.id]
     );
+
+    // 4. Pay sellers their earnings
+    const earningsBySeller = new Map<string, number>();
+    for (const item of itemsResult.rows) {
+      const pRes = await client.query('SELECT added_by FROM products WHERE id = $1', [item.product_id]);
+      const addedBy = pRes.rows[0]?.added_by;
+      if (addedBy) {
+        earningsBySeller.set(addedBy, (earningsBySeller.get(addedBy) || 0) + Number(item.subtotal));
+      }
+    }
+    for (const [sellerUsername, amount] of earningsBySeller) {
+      const sellerResult = await client.query('SELECT id FROM users WHERE username = $1', [sellerUsername]);
+      if (sellerResult.rows.length === 0) continue;
+      const sellerId = sellerResult.rows[0].id;
+      await adjustWalletBalance(client, sellerId, amount, 'credit', `ขายสินค้า คำสั่งซื้อ ${order.order_no}`, 'system');
+    }
+
+    // 5. Create notification for user
+    try {
+      await client.query(
+        `INSERT INTO notifications (user_id, category, title, detail, icon, icon_color, link_url, is_read)
+         VALUES ($1, 'คำสั่งซื้อ', 'ชำระเงินคำสั่งซื้อสำเร็จแล้ว 🎉', $2, 'shopping-bag', '#5b8c4d', '/history', false)`,
+        [order.user_id, `คำสั่งซื้อ ${order.order_no} ยอด ฿${totalAmount.toLocaleString()} ได้รับการชำระเรียบร้อยแล้ว เตรียมจัดส่งสินค้า`]
+      );
+    } catch (notifErr: any) {
+      console.warn('Failed to insert order payment notification:', notifErr.message);
+    }
 
     await client.query('COMMIT');
     res.status(200).json({
       success: true,
-      message: 'ชำระเงินสำเร็จ ตัดเงินและตัดสต็อกสินค้าเรียบร้อยแล้ว',
+      message: 'ชำระเงินสำเร็จ ตัดสต็อกสินค้าเรียบร้อยแล้ว',
       order: updatedOrder.rows[0],
       items: itemsResult.rows,
     });

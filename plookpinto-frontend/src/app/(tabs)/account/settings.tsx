@@ -15,7 +15,7 @@ const ACCOUNT_ITEMS: SettingsItem[] = [
 const PREFERENCE_ITEMS: SettingsItem[] = [
   { id: 'chat-settings', title: 'การตั้งค่าแชท', icon: 'comment-o' },
   { id: 'order-settings', title: 'การตั้งค่าคำสั่งซื้อ', icon: 'list-alt' },
-  { id: 'notifications', title: 'การแจ้งเตือน', icon: 'bell-o' },
+  { id: 'notifications', title: 'การแจ้งเตือน', icon: 'bell-o', href: '/notification' },
   { id: 'privacy', title: 'ความเป็นส่วนตัว', icon: 'lock' },
   { id: 'language', title: 'ภาษา', icon: 'globe' },
 ];
