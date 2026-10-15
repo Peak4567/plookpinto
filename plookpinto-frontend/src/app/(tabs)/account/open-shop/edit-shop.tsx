@@ -3,8 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../../lib/supabase';
 
 const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'สมุนไพร', 'ไข่/นม', 'ต้นกล้า', 'ปุ๋ย', 'เครื่องมือ', 'แปรรูป', 'อื่นๆ'];
 
@@ -15,6 +14,9 @@ export default function EditShopScreen() {
   const [shopName, setShopName] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
+  const [address, setAddress] = useState('');
+  const [age, setAge] = useState('');
+  const [memberCount, setMemberCount] = useState('');
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -30,12 +32,18 @@ export default function EditShopScreen() {
           }
           setUserId(storedId);
 
-          const response = await fetch(`${API_BASE_URL}/shops/mine/${storedId}`);
-          const data = await response.json();
-          if (data.success && data.shop) {
-            setShopName(data.shop.shop_name || '');
-            setCategory(data.shop.category || '');
-            setDescription(data.shop.description || '');
+          const { data: shop } = await supabase
+            .from('shops')
+            .select('shop_name, category, description, address, age, member_count')
+            .eq('user_id', storedId)
+            .maybeSingle();
+          if (shop) {
+            setShopName(shop.shop_name || '');
+            setCategory(shop.category || '');
+            setDescription(shop.description || '');
+            setAddress(shop.address || '');
+            setAge(shop.age ? String(shop.age) : '');
+            setMemberCount(shop.member_count ? String(shop.member_count) : '');
           }
         } catch (error) {
           console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
@@ -61,19 +69,20 @@ export default function EditShopScreen() {
 
     setIsSaving(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/shops/mine/${userId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { error } = await supabase
+        .from('shops')
+        .update({
           shop_name: shopName.trim(),
-          category,
-          description: description.trim(),
-        }),
-      });
+          category: category || null,
+          description: description.trim() || null,
+          address: address.trim() || null,
+          age: age.trim() ? Number(age) : null,
+          member_count: memberCount.trim() ? Number(memberCount) : null,
+        })
+        .eq('user_id', userId);
 
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || 'บันทึกข้อมูลไม่สำเร็จ');
+      if (error) {
+        throw new Error('บันทึกข้อมูลไม่สำเร็จ');
       }
 
       Alert.alert('สำเร็จ', 'แก้ไขข้อมูลร้านค้าเรียบร้อยแล้ว', [{ text: 'ตกลง', onPress: () => router.back() }]);
@@ -133,7 +142,7 @@ export default function EditShopScreen() {
               </ScrollView>
             </View>
 
-            <View>
+            <View className="mb-4">
               <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">รายละเอียดร้านค้า</Text>
               <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
                 <TextInput
@@ -145,6 +154,48 @@ export default function EditShopScreen() {
                   numberOfLines={3}
                   textAlignVertical="top"
                 />
+              </View>
+            </View>
+
+            <View className="mb-4">
+              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ที่อยู่ร้านค้า</Text>
+              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
+                <TextInput
+                  className="text-slate-800 font-ibm-bold text-sm p-0"
+                  placeholderTextColor="#a0aec0"
+                  value={address}
+                  onChangeText={setAddress}
+                  multiline
+                  numberOfLines={2}
+                  textAlignVertical="top"
+                />
+              </View>
+            </View>
+
+            <View className="flex-row">
+              <View className="flex-1 mr-2">
+                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อายุ</Text>
+                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                  <TextInput
+                    className="text-slate-800 font-ibm-bold text-sm h-11"
+                    placeholderTextColor="#a0aec0"
+                    value={age}
+                    onChangeText={setAge}
+                    keyboardType="number-pad"
+                  />
+                </View>
+              </View>
+              <View className="flex-1 ml-2">
+                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนสมาชิกร่วมทำ</Text>
+                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                  <TextInput
+                    className="text-slate-800 font-ibm-bold text-sm h-11"
+                    placeholderTextColor="#a0aec0"
+                    value={memberCount}
+                    onChangeText={setMemberCount}
+                    keyboardType="number-pad"
+                  />
+                </View>
               </View>
             </View>
           </View>

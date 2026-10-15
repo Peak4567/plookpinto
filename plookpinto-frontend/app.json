@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "PlookPinto",
+    "name": "plookpinto",
     "slug": "plookpinto",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./src/assets/images/adaptive-icon.png",
+    "icon": "./src/assets/images/icon.png",
     "scheme": "plookpinto",
     "userInterfaceStyle": "automatic",
     "splash": {
-      "image": "./src/assets/images/adaptive-icon.png",
+      "image": "./src/assets/images/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#fbf9ec"
     },
     "ios": {
       "supportsTablet": true,
@@ -18,22 +18,29 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./src/assets/images/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./src/assets/images/adaptive-icon-foreground.png",
+        "backgroundColor": "#fbf9ec"
       },
       "package": "com.peak.plookpinto"
     },
     "web": {
       "bundler": "metro",
       "output": "static",
-      "favicon": "./src/assets/images/adaptive-icon.png"
+      "favicon": "./src/assets/images/icon.png"
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
       "expo-web-browser",
       "expo-font",
-      "expo-splash-screen"
+      "expo-splash-screen",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "อนุญาตให้ PlookPinto ใช้กล้องเพื่อถ่ายรูปสินค้าและเอกสารยืนยันตัวตน"
+        }
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true

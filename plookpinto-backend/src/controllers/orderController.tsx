@@ -41,12 +41,16 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
     await client.query('BEGIN');
 
     let subtotal = 0;
-    const resolvedItems: { product_id: number; name: string; image_url: string | null; price: number; qty: number; subtotal: number }[] = [];
+    const resolvedItems: { product_id: number; name: string; image_url: string | null; price: number; qty: number; subtotal: number; added_by: string }[] = [];
 
     for (const [productId, qty] of mergedQty) {
       const item = { product_id: productId, qty };
       const productResult = await client.query(
+<<<<<<< HEAD
         "SELECT id, name, price, stock, image_url FROM products WHERE id = $1 AND status = 'อนุมัติ' FOR UPDATE",
+=======
+        'SELECT id, name, price, stock, image_url, added_by FROM products WHERE id = $1 FOR UPDATE',
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
         [item.product_id]
       );
       if (productResult.rows.length === 0) {
@@ -65,6 +69,7 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
         price: Number(product.price),
         qty: item.qty,
         subtotal: lineSubtotal,
+        added_by: product.added_by,
       });
     }
 
@@ -121,6 +126,19 @@ export const createOrder = async (req: Request, res: Response): Promise<void> =>
       if (!isPending) {
         await client.query('UPDATE products SET stock = stock - $1, sold = sold + $1 WHERE id = $2', [item.qty, item.product_id]);
       }
+    }
+
+    // จ่ายเงินเข้ากระเป๋าเจ้าของร้านโดยตรงตามสินค้าที่ขายได้ (เต็มราคา ไม่หักส่วนลดโปรโมชั่นซึ่งเป็นต้นทุนของแพลตฟอร์ม)
+    const earningsBySeller = new Map<string, number>();
+    for (const item of resolvedItems) {
+      if (!item.added_by) continue;
+      earningsBySeller.set(item.added_by, (earningsBySeller.get(item.added_by) || 0) + item.subtotal);
+    }
+    for (const [sellerUsername, amount] of earningsBySeller) {
+      const sellerResult = await client.query('SELECT id FROM users WHERE username = $1', [sellerUsername]);
+      if (sellerResult.rows.length === 0) continue;
+      const sellerId = sellerResult.rows[0].id;
+      await adjustWalletBalance(client, sellerId, amount, 'credit', `ขายสินค้า คำสั่งซื้อ ${orderNo}`, 'system');
     }
 
     await client.query('COMMIT');
@@ -259,6 +277,27 @@ export const getMyOrders = async (req: Request, res: Response): Promise<void> =>
     res.status(200).json(orders);
   } catch (error) {
     if (error instanceof Error) console.error('Get My Orders Error:', error.message);
+    res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดในการดึงข้อมูลคำสั่งซื้อ' });
+  }
+};
+
+export const getOrderById = async (req: Request, res: Response): Promise<void> => {
+  const { id } = req.params;
+  try {
+    const orderResult = await pool.query(
+      `SELECT id, order_no, subtotal, discount_amount, promo_code, total_amount, status,
+              TO_CHAR(created_at, 'DD Mon YYYY HH24:MI') AS created_at
+       FROM orders WHERE id = $1`,
+      [id]
+    );
+    if (orderResult.rows.length === 0) {
+      res.status(404).json({ success: false, error: 'ไม่พบคำสั่งซื้อนี้' });
+      return;
+    }
+    const itemsResult = await pool.query('SELECT * FROM order_items WHERE order_id = $1', [id]);
+    res.status(200).json({ success: true, order: { ...orderResult.rows[0], items: itemsResult.rows } });
+  } catch (error) {
+    if (error instanceof Error) console.error('Get Order By Id Error:', error.message);
     res.status(500).json({ success: false, error: 'เกิดข้อผิดพลาดในการดึงข้อมูลคำสั่งซื้อ' });
   }
 };

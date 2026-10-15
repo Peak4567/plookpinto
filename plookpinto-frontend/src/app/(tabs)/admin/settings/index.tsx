@@ -1,17 +1,15 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { FileSystemUploadType, uploadAsync } from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { supabase, uploadLocalFile } from '../../../../lib/supabase';
 
 interface Banner {
   id: string;
   url: string;
   isActive: boolean;
 }
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api'; 
 
 export default function AdvancedSystemSettingsScreen() {
   const router = useRouter();
@@ -33,37 +31,34 @@ export default function AdvancedSystemSettingsScreen() {
 
   const [marketCommissionRate, setMarketCommissionRate] = useState('2.5');
   const [minWithdrawAmount, setMinWithdrawAmount] = useState('100');
+  const settingsIdRef = useRef<number | null>(null);
 
   const fetchSystemSettings = async () => {
     try {
       setIsFetching(true);
-      
-      const settingsRes = await fetch(`${API_BASE_URL}/system-settings`);
-      const bannersRes = await fetch(`${API_BASE_URL}/home-banners`);
 
-      if (settingsRes.ok) {
-        const data = await settingsRes.json();
-        setIsMaintenanceMode(data.is_maintenance_mode);
-        setAllowNewRegistrations(data.allow_new_registrations);
-        setSystemVersion(data.system_version);
-        setApiTimeout(String(data.api_timeout));
-        setRequireShopVerification(data.require_shop_verification);
-        setAutoApproveProducts(data.auto_approve_products);
-        setAllowCustomerReviews(data.allow_customer_reviews);
-        setEnableCod(data.enable_cod);
-        setMarketCommissionRate(String(data.market_commission_rate));
-        setMinWithdrawAmount(String(data.min_withdraw_amount));
-        setAppLogoUri(data.app_logo_url);
+      const [{ data: settings, error: settingsError }, { data: bannersData, error: bannersError }] = await Promise.all([
+        supabase.from('system_settings').select('*').limit(1).maybeSingle(),
+        supabase.from('home_banners').select('id, image_url, is_active').order('id', { ascending: false }),
+      ]);
+
+      if (!settingsError && settings) {
+        settingsIdRef.current = settings.id;
+        setIsMaintenanceMode(settings.is_maintenance_mode);
+        setAllowNewRegistrations(settings.allow_new_registrations);
+        setSystemVersion(settings.system_version);
+        setApiTimeout(String(settings.api_timeout));
+        setRequireShopVerification(settings.require_shop_verification);
+        setAutoApproveProducts(settings.auto_approve_products);
+        setAllowCustomerReviews(settings.allow_customer_reviews);
+        setEnableCod(settings.enable_cod);
+        setMarketCommissionRate(String(settings.market_commission_rate));
+        setMinWithdrawAmount(String(settings.min_withdraw_amount));
+        setAppLogoUri(settings.app_logo_url);
       }
 
-      if (bannersRes.ok) {
-        const bannersData = await bannersRes.json();
-        const formattedBanners = bannersData.map((b: any) => ({
-          id: String(b.id),
-          url: b.image_url,
-          isActive: b.is_active,
-        }));
-        setBanners(formattedBanners);
+      if (!bannersError && Array.isArray(bannersData)) {
+        setBanners(bannersData.map((b: any) => ({ id: String(b.id), url: b.image_url, isActive: b.is_active })));
       }
     } catch (error) {
       console.error('Error fetching settings:', error);
@@ -101,23 +96,11 @@ export default function AdvancedSystemSettingsScreen() {
       try {
         setIsLoading(true);
         const localUri = result.assets[0].uri;
-
-        const uploadResult = await uploadAsync(
-          `${API_BASE_URL}/home-banners`,
-          localUri,
-          {
-            fieldName: 'image',
-            httpMethod: 'POST',
-            uploadType: FileSystemUploadType.MULTIPART,
-          }
-        );
-
-        if (uploadResult.status === 200 || uploadResult.status === 201) {
-          Alert.alert('สำเร็จ', 'เพิ่มแบนเนอร์ใหม่ลงระบบเรียบร้อยแล้ว');
-          fetchSystemSettings();
-        } else {
-          Alert.alert('ล้มเหลว', 'เซิร์ฟเวอร์ปฏิเสธการบันทึกรูปภาพ');
-        }
+        const publicUrl = await uploadLocalFile(localUri, 'banners', 'image/jpeg');
+        const { error } = await supabase.from('home_banners').insert({ image_url: publicUrl });
+        if (error) throw error;
+        Alert.alert('สำเร็จ', 'เพิ่มแบนเนอร์ใหม่ลงระบบเรียบร้อยแล้ว');
+        fetchSystemSettings();
       } catch (error) {
         console.error('Add banner error:', error);
         Alert.alert('ล้มเหลว', 'ไม่สามารถส่งรูปภาพไปยังหลังบ้านได้');
@@ -136,13 +119,10 @@ export default function AdvancedSystemSettingsScreen() {
         onPress: async () => {
           try {
             setIsLoading(true);
-            const response = await fetch(`${API_BASE_URL}/home-banners/${id}`, {
-              method: 'DELETE',
-            });
-            if (response.ok) {
-              Alert.alert('สำเร็จ', 'ลบแบนเนอร์เรียบร้อยแล้ว');
-              setBanners(banners.filter((banner) => banner.id !== id));
-            }
+            const { error } = await supabase.from('home_banners').delete().eq('id', id);
+            if (error) throw error;
+            Alert.alert('สำเร็จ', 'ลบแบนเนอร์เรียบร้อยแล้ว');
+            setBanners(banners.filter((banner) => banner.id !== id));
           } catch (error) {
             Alert.alert('ล้มเหลว', 'ไม่สามารถสั่งลบแบนเนอร์ในระบบได้');
           } finally {
@@ -154,8 +134,11 @@ export default function AdvancedSystemSettingsScreen() {
   };
 
   const toggleBanner = async (id: string) => {
+    const target = banners.find((b) => b.id === id);
+    if (!target) return;
     try {
-      await fetch(`${API_BASE_URL}/home-banners/${id}/toggle`, { method: 'PATCH' });
+      const { error } = await supabase.from('home_banners').update({ is_active: !target.isActive }).eq('id', id);
+      if (error) throw error;
       setBanners((prev) => prev.map((b) => (b.id === id ? { ...b, isActive: !b.isActive } : b)));
     } catch (error) {
       Alert.alert('ล้มเหลว', 'ไม่สามารถอัปเดตสถานะแบนเนอร์ได้');
@@ -174,20 +157,16 @@ export default function AdvancedSystemSettingsScreen() {
         auto_approve_products: autoApproveProducts,
         allow_customer_reviews: allowCustomerReviews,
         enable_cod: enableCod,
-        marketCommissionRate: parseFloat(marketCommissionRate) || 0.00,
-        minWithdrawAmount: parseFloat(minWithdrawAmount) || 0.00,
-        app_logo_url: appLogoUri
+        market_commission_rate: parseFloat(marketCommissionRate) || 0.00,
+        min_withdraw_amount: parseFloat(minWithdrawAmount) || 0.00,
+        app_logo_url: appLogoUri,
       };
 
-      const response = await fetch(`${API_BASE_URL}/system-settings`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      if (!settingsIdRef.current) throw new Error('missing settings id');
+      const { error } = await supabase.from('system_settings').update(payload).eq('id', settingsIdRef.current);
+      if (error) throw error;
 
-      if (response.ok) {
-        Alert.alert("สำเร็จ!", "อัปเดตโครงสร้างระบบและสิทธิ์การใช้งานลงฐานข้อมูลเรียบร้อยแล้ว");
-      }
+      Alert.alert("สำเร็จ!", "อัปเดตโครงสร้างระบบและสิทธิ์การใช้งานลงฐานข้อมูลเรียบร้อยแล้ว");
     } catch (error) {
       console.error('Save system settings error:', error);
       Alert.alert('ข้อผิดพลาด', 'ไม่สามารถเก็บันทึกการปรับเปลี่ยนไปยังฐานข้อมูลได้');

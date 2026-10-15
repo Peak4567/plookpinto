@@ -3,7 +3,11 @@ import { Link, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+<<<<<<< HEAD
 import SocialAuthModal from '../../../components/SocialAuthModal';
+=======
+import { supabase } from '../../../lib/supabase';
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -22,41 +26,21 @@ export default function LoginScreen() {
     try {
       setLoading(true);
 
-      const IP_ADDRESS = '10.0.2.2'; 
-      const BACKEND_URL = `http://${IP_ADDRESS}:8001/api/login`;
-
-      const response = await fetch(BACKEND_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username: account.trim(), 
-          password: password,
-        }),
+      const { data: user, error } = await supabase.rpc('login_user', {
+        p_username: account.trim(),
+        p_password: password,
       });
 
-      const responseText = await response.text();
-      let data: any = {};
-
-      if (responseText) {
-        try {
-          data = JSON.parse(responseText);
-        } catch (e) {
-          throw new Error('เซิร์ฟเวอร์ตอบกลับด้วยข้อมูลที่ไม่ได้อยู่ในรูปแบบ JSON');
-        }
-      }
-
-      if (!response.ok) {
-        throw new Error(data.error || `เกิดข้อผิดพลาดรหัส ${response.status}`);
+      if (error) {
+        throw new Error(error.message);
       }
 
       // Store login session tokens in device SecureStore
       await SecureStore.setItemAsync('userToken', 'isLoggedIn_True');
-      await SecureStore.setItemAsync('username', data.user.username);
-      await SecureStore.setItemAsync('userId', String(data.user.id));
+      await SecureStore.setItemAsync('username', user.username);
+      await SecureStore.setItemAsync('userId', String(user.id));
 
-      Alert.alert('สำเร็จ', data.message || 'เข้าสู่ระบบเรียบร้อยแล้วครับ!', [
+      Alert.alert('สำเร็จ', 'เข้าสู่ระบบเรียบร้อยแล้วครับ!', [
         { 
           text: 'ตกลง', 
           onPress: () => {

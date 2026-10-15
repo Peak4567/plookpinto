@@ -2,7 +2,11 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+<<<<<<< HEAD
 import PurchaseModal from '../../../components/PurchaseModal';
+=======
+import { supabase } from '../../../lib/supabase';
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
 
 interface Product {
   id: number;
@@ -27,11 +31,15 @@ export default function SearchResultsScreen() {
     const fetchSearchResults = async () => {
       setIsLoading(true);
       try {
-        const response = await fetch(`http://10.0.2.2:8001/api/search-products?q=${encodeURIComponent(q as string)}`);
-        
-        if (response.ok) {
-          const data = await response.json();
-          setProducts(data);
+        const { data, error } = await supabase
+          .from('v_products_with_shop')
+          .select('id, name, price, sold, image_url, shop_name')
+          .ilike('name', `%${q}%`)
+          .eq('status', 'อนุมัติ')
+          .order('id', { ascending: false });
+
+        if (!error && data) {
+          setProducts(data as unknown as Product[]);
         }
       } catch (error) {
         console.error("Error:", error);

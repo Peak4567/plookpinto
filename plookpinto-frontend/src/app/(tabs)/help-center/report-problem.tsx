@@ -3,8 +3,7 @@ import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../lib/supabase';
 
 const TYPES: { key: string; label: string; icon: any }[] = [
   { key: 'payment', label: 'การชำระเงิน', icon: 'credit-card' },
@@ -36,16 +35,13 @@ export default function ReportProblemScreen() {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch(`${API_BASE_URL}/tickets`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId, type, subject: subject.trim(), message: message.trim() }),
+      const { data, error } = await supabase.rpc('create_ticket', {
+        p_user_id: Number(userId),
+        p_type: type,
+        p_subject: subject.trim(),
+        p_message: message.trim(),
       });
-
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || 'ส่งรายงานปัญหาไม่สำเร็จ');
-      }
+      if (error) throw new Error(error.message || 'ส่งรายงานปัญหาไม่สำเร็จ');
 
       Alert.alert('สำเร็จ', `ส่งรายงานปัญหาเรียบร้อยแล้ว (เลขที่ ${data.ticket.ticket_no})\nทีมงานจะดำเนินการโดยเร็วที่สุด`, [
         { text: 'ตกลง', onPress: () => router.back() },

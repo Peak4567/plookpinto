@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
+import { supabase } from '../../../lib/supabase';
 
 export default function AccountScreen() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -21,18 +22,21 @@ export default function AccountScreen() {
 
           if (token === 'isLoggedIn_True' && storedName) {
 
-            const response = await fetch(`http://10.0.2.2:8001/api/users/${storedName}`);
-            const data = await response.json();
+            const { data: user, error } = await supabase
+              .from('users')
+              .select('id, username, level, first_name, last_name, email, phone, address, avatar_url, house_number, village, soi, road, sub_district, district, province, postal_code')
+              .eq('username', storedName)
+              .maybeSingle();
 
-            if (data.success) {
+            if (user && !error) {
               setIsLoggedIn(true);
-              setCurrentUsername(data.user.username);
-              setUserLevel(data.user.level);
-              const fullName = [data.user.first_name, data.user.last_name].filter(Boolean).join(' ');
-              setDisplayName(fullName || data.user.username);
-              setAvatarUrl(data.user.avatar_url || '');
+              setCurrentUsername(user.username);
+              setUserLevel(user.level);
+              const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
+              setDisplayName(fullName || user.username);
+              setAvatarUrl(user.avatar_url || '');
 
-              await SecureStore.setItemAsync('userLevel', data.user.level);
+              await SecureStore.setItemAsync('userLevel', user.level);
             } else {
               setIsLoggedIn(false);
               setCurrentUsername('-');

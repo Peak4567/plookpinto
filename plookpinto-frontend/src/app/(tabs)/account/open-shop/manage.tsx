@@ -3,8 +3,7 @@ import { Link, useFocusEffect, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../../lib/supabase';
 
 interface Shop {
   shop_name: string;
@@ -16,6 +15,7 @@ interface Product {
   id: number;
   name: string;
   price: string;
+  sale_price: string | null;
   stock: number;
   status: string;
   image_url: string | null;
@@ -32,6 +32,12 @@ const QUICK_LINKS: { title: string; icon: any; href: string }[] = [
   { title: 'จำนวนคำสั่งซื้อ', icon: 'list-alt', href: '/order-count' },
   { title: 'คะแนนร้านค้า', icon: 'star', href: '/shop-rating' },
   { title: 'สินค้าคงเหลือ', icon: 'cubes', href: '/product-stock' },
+];
+
+const SHOP_MANAGEMENT_LINKS: { title: string; icon: any; href: string }[] = [
+  { title: 'สมาชิกในร้าน', icon: 'users', href: '/account/open-shop/members' },
+  { title: 'ผู้ติดตามร้าน', icon: 'heart', href: '/account/open-shop/followers' },
+  { title: 'ช่องวิดีโอร้าน', icon: 'video-camera', href: '/account/open-shop/videos' },
 ];
 
 export default function ManageShopScreen() {
@@ -54,14 +60,16 @@ export default function ManageShopScreen() {
           setUsername(storedName);
 
           const [shopRes, productsRes] = await Promise.all([
-            fetch(`${API_BASE_URL}/shops/mine/${storedId}`),
-            fetch(`${API_BASE_URL}/products/mine/${encodeURIComponent(storedName)}`),
+            supabase.from('shops').select('shop_name, category, description').eq('user_id', storedId).maybeSingle(),
+            supabase
+              .from('products')
+              .select('id, name, price, sale_price, stock, status, image_url, sold, created_at')
+              .eq('added_by', storedName)
+              .order('created_at', { ascending: false }),
           ]);
-          const shopData = await shopRes.json();
-          const productsData = await productsRes.json();
 
-          if (shopData.success) setShop(shopData.shop);
-          if (Array.isArray(productsData)) setProducts(productsData);
+          if (shopRes.data) setShop(shopRes.data);
+          if (Array.isArray(productsRes.data)) setProducts(productsRes.data as unknown as Product[]);
         } catch (error) {
           console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
         } finally {
@@ -82,9 +90,8 @@ export default function ManageShopScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const res = await fetch(`${API_BASE_URL}/products/${product.id}`, { method: 'DELETE' });
-            const data = await res.json();
-            if (!res.ok || !data.success) throw new Error(data.error || 'ลบสินค้าไม่สำเร็จ');
+            const { error } = await supabase.from('products').delete().eq('id', product.id);
+            if (error) throw new Error('ลบสินค้าไม่สำเร็จ');
             setProducts((prev) => prev.filter((p) => p.id !== product.id));
           } catch (error) {
             Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถลบสินค้าได้');
@@ -165,6 +172,18 @@ export default function ManageShopScreen() {
             ))}
           </View>
 
+          <Text className="mx-4 mt-5 text-sm font-ibm-bold text-slate-800">จัดการร้านค้า</Text>
+          <View className="mx-4 mt-2 bg-white rounded-xl border border-slate-200 flex-row py-3">
+            {SHOP_MANAGEMENT_LINKS.map((item) => (
+              <Link key={item.title} href={item.href as any} asChild>
+                <TouchableOpacity className="flex-1 items-center py-2 active:opacity-70">
+                  <FontAwesome name={item.icon} size={17} color="#5b8c4d" />
+                  <Text className="text-[10px] font-ibm-bold text-slate-600 mt-1.5 text-center">{item.title}</Text>
+                </TouchableOpacity>
+              </Link>
+            ))}
+          </View>
+
           <View className="mx-4 mt-5 flex-row items-center justify-between">
             <Text className="text-sm font-ibm-bold text-slate-800">สินค้าของฉัน</Text>
             <Link href="/account/open-shop/add-product" asChild>
@@ -196,7 +215,16 @@ export default function ManageShopScreen() {
                   </View>
                   <View className="flex-1">
                     <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={1}>{product.name}</Text>
-                    <Text className="text-xs font-ibm-bold text-[#5b8c4d] mt-0.5">฿{Number(product.price).toLocaleString()}</Text>
+                    {product.sale_price ? (
+                      <View className="flex-row items-center mt-0.5">
+                        <Text className="text-[10px] font-ibm-bold text-slate-400 mr-1.5" style={{ textDecorationLine: 'line-through' }}>
+                          ฿{Number(product.price).toLocaleString()}
+                        </Text>
+                        <Text className="text-xs font-ibm-bold text-red-500">฿{Number(product.sale_price).toLocaleString()}</Text>
+                      </View>
+                    ) : (
+                      <Text className="text-xs font-ibm-bold text-[#5b8c4d] mt-0.5">฿{Number(product.price).toLocaleString()}</Text>
+                    )}
                     <View className="flex-row items-center mt-1">
                       <View className={`px-2 py-0.5 rounded-full mr-2 ${style.bg}`}>
                         <Text className={`text-[9px] font-ibm-bold ${style.text}`}>{product.status}</Text>

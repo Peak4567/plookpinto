@@ -2,6 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { supabase } from '../../../lib/supabase';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -17,6 +18,7 @@ export default function ForgotPasswordScreen() {
     try {
       setLoading(true);
 
+<<<<<<< HEAD
       // Send request to backend Node.js API
       // Adjust IP address if testing on physical device or iOS Simulator
       const response = await fetch('http://10.0.2.2:8001/api/forgot-password', {
@@ -25,17 +27,14 @@ export default function ForgotPasswordScreen() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ username: username.trim() }),
+=======
+      const { data, error } = await supabase.rpc('forgot_password_reset', {
+        p_username: username.trim(),
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
       });
 
-      const responseText = await response.text();
-      if (!responseText) {
-        throw new Error('เซิร์ฟเวอร์หลังบ้านส่งข้อมูลกลับมาว่างเปล่า');
-      }
-
-      const data = JSON.parse(responseText);
-
-      if (!response.ok) {
-        throw new Error(data.error || 'เกิดข้อผิดพลาดในการขอรีเซ็ตรหัสผ่าน');
+      if (error) {
+        throw new Error(error.message);
       }
 
       // In production an email recovery link would be sent; mock Alert shows temp password for testing

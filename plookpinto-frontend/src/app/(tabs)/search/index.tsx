@@ -11,7 +11,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+<<<<<<< HEAD
 import PurchaseModal from '../../../components/PurchaseModal';
+=======
+import { supabase } from '../../../lib/supabase';
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
 
 const CARD_WIDTH = (Dimensions.get('window').width - 16 * 2 - 10) / 2;
 
@@ -34,10 +38,16 @@ export default function SearchScreen() {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const res = await fetch('http://10.0.2.2:8001/api/popular-products');
-        const data = await res.json();
-        if (res.ok && Array.isArray(data)) {
-          setProducts(data);
+        const { data, error } = await supabase
+          .from('v_products_with_shop')
+          .select('id, name, price, image_url, sold, shop_name')
+          .eq('status', 'อนุมัติ')
+          .order('is_promoted', { ascending: false })
+          .order('sold', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(20);
+        if (!error && Array.isArray(data)) {
+          setProducts(data as unknown as Product[]);
         }
       } catch (e) {
         console.error('fetch popular-products error:', e);

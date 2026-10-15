@@ -12,8 +12,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { supabase } from '../../../lib/supabase';
 
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
 const POLL_INTERVAL_MS = 4000;
 
 interface Message {
@@ -33,6 +33,28 @@ export default function ChatScreen() {
   const [isSending, setIsSending] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
   const userIdRef = useRef<string | null>(null);
+  const conversationIdRef = useRef<number | null>(null);
+
+  const getOrCreateConversationId = async (userId: string) => {
+    if (conversationIdRef.current) return conversationIdRef.current;
+    const { data: existing } = await supabase
+      .from('conversations')
+      .select('id')
+      .eq('user_id', Number(userId))
+      .maybeSingle();
+    if (existing) {
+      conversationIdRef.current = existing.id;
+      return existing.id;
+    }
+    const { data: created, error } = await supabase
+      .from('conversations')
+      .insert({ user_id: Number(userId) })
+      .select('id')
+      .single();
+    if (error || !created) return null;
+    conversationIdRef.current = created.id;
+    return created.id;
+  };
 
   const fetchMessages = useCallback(async () => {
     const userId = userIdRef.current || (await SecureStore.getItemAsync('userId'));
@@ -42,9 +64,14 @@ export default function ChatScreen() {
     }
     userIdRef.current = userId;
     try {
-      const res = await fetch(`${API_BASE_URL}/chat/${userId}`);
-      const data = await res.json();
-      if (data.success) setMessages(data.messages);
+      const conversationId = await getOrCreateConversationId(userId);
+      if (!conversationId) return;
+      const { data, error } = await supabase
+        .from('messages')
+        .select('id, sender_type, message, created_at')
+        .eq('conversation_id', conversationId)
+        .order('created_at', { ascending: true });
+      if (!error && Array.isArray(data)) setMessages(data as unknown as Message[]);
     } catch (error) {
       console.error('ดึงข้อความล้มเหลว:', error);
     } finally {
@@ -68,16 +95,17 @@ export default function ChatScreen() {
     setInputText('');
     setIsSending(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/chat/${userIdRef.current}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setMessages((prev) => [...prev, data.message]);
-        setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
-      }
+      const conversationId = await getOrCreateConversationId(userIdRef.current);
+      if (!conversationId) throw new Error('no conversation');
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({ conversation_id: conversationId, sender_type: 'user', message: text })
+        .select('id, sender_type, message, created_at')
+        .single();
+      if (error) throw error;
+      await supabase.from('conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId);
+      setMessages((prev) => [...prev, data as unknown as Message]);
+      setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (error) {
       console.error('ส่งข้อความล้มเหลว:', error);
     } finally {

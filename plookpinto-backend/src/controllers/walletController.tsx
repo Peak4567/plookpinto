@@ -61,6 +61,51 @@ export const getWallet = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
+const CHANNEL_LABELS: Record<string, string> = {
+  truemoney: 'TrueMoney Wallet',
+  promptpay: 'พร้อมเพย์',
+  kbank: 'ธนาคารกสิกรไทย',
+  scb: 'ธนาคารไทยพาณิชย์',
+  ktb: 'ธนาคารกรุงไทย',
+  bbl: 'ธนาคารกรุงเทพ',
+};
+
+// เติมเงินจำลอง (โหมดสาธิต) — ไม่ได้เชื่อมต่อผู้ให้บริการชำระเงินจริงใดๆ ผู้ใช้กดยืนยันเองหลังสแกน QR
+export const topUpWallet = async (req: Request, res: Response): Promise<void> => {
+  const { userId } = req.params;
+  const { amount, channel } = req.body;
+
+  const numAmount = Number(amount);
+  if (!numAmount || numAmount <= 0) {
+    res.status(400).json({ success: false, error: 'กรุณาระบุจำนวนเงินให้ถูกต้อง' });
+    return;
+  }
+
+  const channelLabel = CHANNEL_LABELS[String(channel)] || 'ช่องทางเติมเงิน';
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const newBalance = await adjustWalletBalance(
+      client,
+      String(userId),
+      numAmount,
+      'credit',
+      `เติมเงินผ่าน ${channelLabel} (โหมดสาธิต)`,
+      'user-topup'
+    );
+    await client.query('COMMIT');
+    res.status(200).json({ success: true, message: 'เติมเงินสำเร็จ', balance: newBalance });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    const message = error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการเติมเงิน';
+    console.error('Top Up Wallet Database Error:', message);
+    res.status(400).json({ success: false, error: message });
+  } finally {
+    client.release();
+  }
+};
+
 export const adminAdjustWallet = async (req: Request, res: Response): Promise<void> => {
   const { userId } = req.params;
   const { amount, type, reason } = req.body;

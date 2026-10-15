@@ -4,8 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase, uploadLocalFile } from '../../../../lib/supabase';
 
 const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'สมุนไพร', 'ไข่/นม', 'ต้นกล้า', 'ปุ๋ย', 'เครื่องมือ', 'แปรรูป', 'อื่นๆ'];
 
@@ -54,8 +53,12 @@ export default function ApplyShopScreen() {
   const [shopName, setShopName] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
+  const [address, setAddress] = useState('');
+  const [age, setAge] = useState('');
+  const [memberCount, setMemberCount] = useState('');
   const [idCardUri, setIdCardUri] = useState<string | null>(null);
   const [farmerRegUri, setFarmerRegUri] = useState<string | null>(null);
+  const [selfieUri, setSelfieUri] = useState<string | null>(null);
 
   const [status, setStatus] = useState<ShopStatus | null>(null);
   const [rejectReason, setRejectReason] = useState<string | undefined>(undefined);
@@ -73,15 +76,21 @@ export default function ApplyShopScreen() {
           }
           setUserId(storedId);
 
-          const response = await fetch(`${API_BASE_URL}/shops/mine/${storedId}`);
-          const data = await response.json();
+          const { data: shop } = await supabase
+            .from('shops')
+            .select('shop_name, category, description, address, age, member_count, status, reason')
+            .eq('user_id', storedId)
+            .maybeSingle();
 
-          if (data.success && data.shop) {
-            setShopName(data.shop.shop_name || '');
-            setCategory(data.shop.category || '');
-            setDescription(data.shop.description || '');
-            setStatus(data.shop.status);
-            setRejectReason(data.shop.reason || undefined);
+          if (shop) {
+            setShopName(shop.shop_name || '');
+            setCategory(shop.category || '');
+            setDescription(shop.description || '');
+            setAddress(shop.address || '');
+            setAge(shop.age ? String(shop.age) : '');
+            setMemberCount(shop.member_count ? String(shop.member_count) : '');
+            setStatus(shop.status);
+            setRejectReason(shop.reason || undefined);
           } else {
             setStatus(null);
           }
@@ -120,28 +129,47 @@ export default function ApplyShopScreen() {
       Alert.alert('แจ้งเตือน', 'กรุณาแนบสำเนาบัตรประชาชน (จำเป็นสำหรับการยืนยันตัวตน)');
       return;
     }
+    if (!selfieUri) {
+      Alert.alert('แจ้งเตือน', 'กรุณาแนบภาพถ่ายหน้าตัวเอง (จำเป็นสำหรับการยืนยันตัวตน)');
+      return;
+    }
+    if (!address.trim()) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกที่อยู่ร้านค้า');
+      return;
+    }
+    if (!age.trim()) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุ');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      const formData = new FormData();
-      formData.append('user_id', userId);
-      formData.append('shop_name', shopName.trim());
-      formData.append('category', category);
-      formData.append('description', description.trim());
-      formData.append('id_card', { uri: idCardUri, name: 'id_card.jpg', type: 'image/jpeg' } as any);
-      if (farmerRegUri) {
-        formData.append('farmer_registration', { uri: farmerRegUri, name: 'farmer_registration.jpg', type: 'image/jpeg' } as any);
-      }
+      const [idCardUrl, selfieUrl, farmerRegUrl] = await Promise.all([
+        uploadLocalFile(idCardUri, 'shops', 'image/jpeg'),
+        uploadLocalFile(selfieUri, 'shops', 'image/jpeg'),
+        farmerRegUri ? uploadLocalFile(farmerRegUri, 'shops', 'image/jpeg') : Promise.resolve(null),
+      ]);
 
-      const response = await fetch(`${API_BASE_URL}/shops`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'multipart/form-data' },
-        body: formData,
-      });
+      const { error } = await supabase.from('shops').upsert(
+        {
+          user_id: Number(userId),
+          shop_name: shopName.trim(),
+          category: category || null,
+          description: description.trim() || null,
+          address: address.trim(),
+          age: Number(age),
+          member_count: memberCount.trim() ? Number(memberCount) : 1,
+          id_card_url: idCardUrl,
+          selfie_url: selfieUrl,
+          farmer_registration_url: farmerRegUrl,
+          status: 'pending',
+          reason: null,
+        },
+        { onConflict: 'user_id' }
+      );
 
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || 'ส่งใบสมัครไม่สำเร็จ');
+      if (error) {
+        throw new Error('ส่งใบสมัครไม่สำเร็จ');
       }
 
       setStatus('pending');
@@ -242,7 +270,7 @@ export default function ApplyShopScreen() {
               </ScrollView>
             </View>
 
-            <View>
+            <View className="mb-4">
               <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">รายละเอียดร้านค้า</Text>
               <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
                 <TextInput
@@ -257,6 +285,51 @@ export default function ApplyShopScreen() {
                 />
               </View>
             </View>
+
+            <View className="mb-4">
+              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ที่อยู่ร้านค้า <Text className="text-red-500">*</Text></Text>
+              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
+                <TextInput
+                  className="text-slate-800 font-ibm-bold text-sm p-0"
+                  placeholder="บ้านเลขที่ ตำบล อำเภอ จังหวัด"
+                  placeholderTextColor="#a0aec0"
+                  value={address}
+                  onChangeText={setAddress}
+                  multiline
+                  numberOfLines={2}
+                  textAlignVertical="top"
+                />
+              </View>
+            </View>
+
+            <View className="flex-row">
+              <View className="flex-1 mr-2">
+                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อายุ <Text className="text-red-500">*</Text></Text>
+                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                  <TextInput
+                    className="text-slate-800 font-ibm-bold text-sm h-11"
+                    placeholder="เช่น 35"
+                    placeholderTextColor="#a0aec0"
+                    value={age}
+                    onChangeText={setAge}
+                    keyboardType="number-pad"
+                  />
+                </View>
+              </View>
+              <View className="flex-1 ml-2">
+                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนสมาชิกร่วมทำ</Text>
+                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                  <TextInput
+                    className="text-slate-800 font-ibm-bold text-sm h-11"
+                    placeholder="เช่น 3"
+                    placeholderTextColor="#a0aec0"
+                    value={memberCount}
+                    onChangeText={setMemberCount}
+                    keyboardType="number-pad"
+                  />
+                </View>
+              </View>
+            </View>
           </View>
 
           <View className="bg-white rounded-xl border border-slate-200 p-4 mb-4">
@@ -267,6 +340,13 @@ export default function ApplyShopScreen() {
               จำเป็นสำหรับการเปิดร้านค้าออนไลน์ เพื่อยืนยันตัวตนผู้ขายและป้องกันการฉ้อโกง
             </Text>
 
+            <DocumentPicker
+              label="ภาพถ่ายหน้าตัวเอง"
+              hint="ถ่ายรูปหน้าตรงให้เห็นใบหน้าชัดเจนเพื่อยืนยันตัวตน"
+              required
+              uri={selfieUri}
+              onPick={() => pickDocument(setSelfieUri)}
+            />
             <DocumentPicker
               label="สำเนาบัตรประชาชน"
               hint="ถ่ายรูปหรือแนบไฟล์บัตรประชาชนให้เห็นข้อมูลชัดเจน"

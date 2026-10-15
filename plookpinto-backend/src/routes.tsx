@@ -1,13 +1,21 @@
 import { Router } from 'express';
 import { checkUserLevel, deleteUser, forgotPassword, getAllUsers, getCurrentUser, login, register, socialLogin, updateUser, updateUserAvatar } from './controllers/authController.js';
 import { getAllConversations, getConversationMessages, getMessages, sendAdminMessage, sendMessage } from './controllers/chatController.js';
+<<<<<<< HEAD
 import { createOrder, getAllOrders, getMyOrders, payOrder, updateOrderStatus } from './controllers/orderController.js';
+=======
+import { createOrder, getAllOrders, getMyOrders, getOrderById, updateOrderStatus } from './controllers/orderController.js';
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
 import { addProduct, deleteProduct, getAllProductsAdmin, getMyProducts, getPopularProducts, getProductDetail, searchProducts, togglePromoted, updateProduct, updateProductStatus } from './controllers/productController.js';
 import { createPromo, deletePromo, getActivePromos, getAllPromos, updatePromo, validatePromo } from './controllers/promoController.js';
 import { addHomeBanner, deleteHomeBanner, getHomeBanners, getSystemSettings, toggleBannerActive, updateSystemSettings, upload } from './controllers/settingsController.js';
-import { applyForShop, getAllShopRequests, getMyShop, updateMyShop, updateShopRequest } from './controllers/shopController.js';
+import {
+  addShopMember, addShopVideo, applyForShop, deleteShopMember, deleteShopVideo,
+  followShop, getAllShopRequests, getMyShop, getShopFollowers, getShopMembers,
+  getShopVideos, removeFollower, updateMyShop, updateShopRequest,
+} from './controllers/shopController.js';
 import { createTicket, getAllTickets, getMyTickets, updateTicket } from './controllers/ticketController.js';
-import { adminAdjustWallet, getWallet } from './controllers/walletController.js';
+import { adminAdjustWallet, getWallet, topUpWallet } from './controllers/walletController.js';
 
 const router = Router();
 
@@ -39,11 +47,23 @@ router.get('/admin/products', getAllProductsAdmin);
 router.patch('/admin/products/:id/status', updateProductStatus);
 router.patch('/admin/products/:id/promote', togglePromoted);
 
-router.post('/shops', upload.fields([{ name: 'id_card', maxCount: 1 }, { name: 'farmer_registration', maxCount: 1 }]), applyForShop);
+router.post('/shops', upload.fields([{ name: 'id_card', maxCount: 1 }, { name: 'farmer_registration', maxCount: 1 }, { name: 'selfie', maxCount: 1 }]), applyForShop);
 router.get('/shops/mine/:userId', getMyShop);
 router.put('/shops/mine/:userId', updateMyShop);
 router.get('/admin/shop-requests', getAllShopRequests);
 router.patch('/admin/shop-requests/:id', updateShopRequest);
+
+router.get('/shops/:shopId/members', getShopMembers);
+router.post('/shops/:shopId/members', addShopMember);
+router.delete('/shops/:shopId/members/:memberId', deleteShopMember);
+
+router.get('/shops/:shopId/followers', getShopFollowers);
+router.post('/shops/:shopId/follow', followShop);
+router.delete('/shops/:shopId/followers/:userId', removeFollower);
+
+router.get('/shops/:shopId/videos', getShopVideos);
+router.post('/shops/:shopId/videos', upload.single('video'), addShopVideo);
+router.delete('/shops/:shopId/videos/:videoId', deleteShopVideo);
 
 router.post('/tickets', createTicket);
 router.get('/tickets/mine/:userId', getMyTickets);
@@ -51,6 +71,7 @@ router.get('/admin/tickets', getAllTickets);
 router.patch('/admin/tickets/:id', updateTicket);
 
 router.get('/wallet/:userId', getWallet);
+router.post('/wallet/:userId/topup', topUpWallet);
 router.post('/admin/wallet/:userId/adjust', adminAdjustWallet);
 
 router.get('/promo-codes/active', getActivePromos);
@@ -63,6 +84,7 @@ router.delete('/admin/promo-codes/:id', deletePromo);
 router.post('/orders', createOrder);
 router.post('/orders/:id/pay', payOrder);
 router.get('/orders/mine/:userId', getMyOrders);
+router.get('/orders/:id', getOrderById);
 router.get('/admin/orders', getAllOrders);
 router.patch('/admin/orders/:id', updateOrderStatus);
 

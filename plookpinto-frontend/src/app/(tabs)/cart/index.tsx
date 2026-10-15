@@ -1,11 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
-import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCart } from '../../../context/CartContext';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../lib/supabase';
 
 export default function CartScreen() {
   const router = useRouter();
@@ -15,6 +14,29 @@ export default function CartScreen() {
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [processingOrder, setProcessingOrder] = useState<{ id: string; order_no: string } | null>(null);
+  const [countdown, setCountdown] = useState(5);
+
+  useEffect(() => {
+    if (!processingOrder) return;
+    if (countdown <= 0) {
+      const finished = processingOrder;
+      (async () => {
+        try {
+          await supabase.from('orders').update({ status: 'shipped' }).eq('id', finished.id);
+        } catch {}
+        setProcessingOrder(null);
+        Alert.alert(
+          'เริ่มจัดส่งแล้ว',
+          `เลขที่คำสั่งซื้อ ${finished.order_no}\nสถานะ: กำลังจัดส่ง — ดูเส้นทางได้ที่ประวัติการสั่งซื้อ`,
+          [{ text: 'ตกลง', onPress: () => router.push('/history') }]
+        );
+      })();
+      return;
+    }
+    const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [processingOrder, countdown]);
 
   const discount = appliedPromo?.discount || 0;
   const total = Math.max(subtotal - discount, 0);
@@ -23,15 +45,29 @@ export default function CartScreen() {
     if (!promoCode.trim()) return;
     setIsApplyingPromo(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/promo-codes/validate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: promoCode.trim(), subtotal }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'ใช้โค้ดไม่สำเร็จ');
-      setAppliedPromo({ code: data.promo.code, discount: data.discount });
-      Alert.alert('สำเร็จ', `ใช้โค้ด ${data.promo.code} แล้ว ได้ส่วนลด ฿${data.discount.toLocaleString()}`);
+      const { data: promo, error } = await supabase
+        .from('promo_codes')
+        .select('*')
+        .ilike('code', promoCode.trim())
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (error || !promo) throw new Error('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
+      if (promo.expires_at && new Date(promo.expires_at) <= new Date()) {
+        throw new Error('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
+      }
+      if (subtotal < Number(promo.min_order_amount)) {
+        throw new Error(`ยอดสั่งซื้อขั้นต่ำ ฿${Number(promo.min_order_amount).toLocaleString()} จึงจะใช้โค้ดนี้ได้`);
+      }
+
+      let discountValue =
+        promo.discount_type === 'percent'
+          ? Math.round((subtotal * Number(promo.discount_value)) / 100)
+          : Number(promo.discount_value);
+      discountValue = Math.min(discountValue, subtotal);
+
+      setAppliedPromo({ code: promo.code, discount: discountValue });
+      Alert.alert('สำเร็จ', `ใช้โค้ด ${promo.code} แล้ว ได้ส่วนลด ฿${discountValue.toLocaleString()}`);
     } catch (error) {
       setAppliedPromo(null);
       Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถใช้โค้ดได้');
@@ -49,24 +85,19 @@ export default function CartScreen() {
 
     setIsCheckingOut(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: userId,
-          items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })),
-          promo_code: appliedPromo?.code,
-        }),
+      const { data, error } = await supabase.rpc('create_order', {
+        p_user_id: Number(userId),
+        p_items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })),
+        p_promo_code: appliedPromo?.code || null,
+        p_shipping_address: null,
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'สั่งซื้อไม่สำเร็จ');
+      if (error) throw new Error(error.message);
 
       clearCart();
       setAppliedPromo(null);
       setPromoCode('');
-      Alert.alert('สั่งซื้อสำเร็จ', `เลขที่คำสั่งซื้อ ${data.order.order_no}\nชำระเงิน ฿${Number(data.order.total_amount).toLocaleString()} ผ่าน MyWallet เรียบร้อยแล้ว`, [
-        { text: 'ตกลง', onPress: () => router.push('/history') },
-      ]);
+      setCountdown(5);
+      setProcessingOrder({ id: String(data.order.id), order_no: data.order.order_no });
     } catch (error) {
       Alert.alert('สั่งซื้อไม่สำเร็จ', error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
     } finally {
@@ -194,6 +225,19 @@ export default function CartScreen() {
           </View>
         </>
       )}
+
+      <Modal visible={!!processingOrder} transparent animationType="fade">
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,17,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+          <View className="bg-white rounded-2xl p-6 items-center" style={{ width: 260 }}>
+            <View className="w-16 h-16 rounded-full bg-[#eef4ea] items-center justify-center mb-4">
+              <FontAwesome name="motorcycle" size={28} color="#5b8c4d" />
+            </View>
+            <Text className="font-ibm-bold text-slate-800 text-sm mb-1">กำลังเตรียมจัดส่งสินค้า...</Text>
+            <Text className="font-ibm text-slate-400 text-xs mb-4">คำสั่งซื้อ {processingOrder?.order_no}</Text>
+            <Text className="font-ibm-bold text-[#5b8c4d]" style={{ fontSize: 34 }}>{countdown}</Text>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

@@ -15,8 +15,12 @@ app.use(express.json());
 
 app.use('/uploads', express.static('uploads'));
 
+const connectionString = process.env.DATABASE_URL || 'postgresql://postgres:peak@localhost:5432/plookpinto_db';
+const isLocal = connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://postgres:peak@localhost:5432/plookpinto_db',
+  connectionString,
+  ssl: isLocal ? undefined : { rejectUnauthorized: false },
 });
 
 const initAuthSchema = async () => {

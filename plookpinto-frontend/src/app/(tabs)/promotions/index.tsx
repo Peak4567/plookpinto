@@ -2,8 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
+import { supabase } from '../../../lib/supabase';
 
 interface Promo {
   id: number;
@@ -23,9 +22,13 @@ export default function PromotionsScreen() {
     useCallback(() => {
       const fetchPromos = async () => {
         try {
-          const res = await fetch(`${API_BASE_URL}/promo-codes/active`);
-          const data = await res.json();
-          if (Array.isArray(data)) setPromos(data);
+          const { data, error } = await supabase
+            .from('promo_codes')
+            .select('*')
+            .eq('is_active', true)
+            .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+            .order('created_at', { ascending: false });
+          if (!error && Array.isArray(data)) setPromos(data as unknown as Promo[]);
         } catch (error) {
           console.error('ดึงข้อมูลโปรโมชั่นล้มเหลว:', error);
         } finally {

@@ -11,11 +11,19 @@ import {
   Text,
   TouchableOpacity,
   View,
+<<<<<<< HEAD
 } from "react-native";
 import BottomNavigation from "../../../components/BottomNavigation";
 import Header from "../../../components/Header";
 import PurchaseModal from "../../../components/PurchaseModal";
 import { useCart } from "../../../context/CartContext";
+=======
+} from 'react-native';
+import BottomNavigation from '../../../components/BottomNavigation';
+import Header from '../../../components/Header';
+import { useCart } from '../../../context/CartContext';
+import { supabase } from '../../../lib/supabase';
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
 const BANNER_WIDTH = SCREEN_WIDTH;
@@ -61,6 +69,7 @@ const QUICK_ICONS = [
 ];
 
 const CATEGORIES = [
+<<<<<<< HEAD
   { icon: "🥦", label: "ผัก" },
   { icon: "🍎", label: "ผลไม้" },
   { icon: "🌾", label: "ธัญพืช" },
@@ -72,6 +81,19 @@ const CATEGORIES = [
   { icon: "🍯", label: "แปรรูป" },
   { icon: "📦", label: "อื่นๆ" },
 ];
+=======
+  { icon: 'leaf',             label: 'ผัก' },
+  { icon: 'lemon-o',          label: 'ผลไม้' },
+  { icon: 'shopping-basket',  label: 'ธัญพืช' },
+  { icon: 'flask',            label: 'สมุนไพร' },
+  { icon: 'tint',             label: 'ไข่/นม' },
+  { icon: 'pagelines',        label: 'ต้นกล้า' },
+  { icon: 'recycle',          label: 'ปุ๋ย' },
+  { icon: 'wrench',           label: 'เครื่องมือ' },
+  { icon: 'archive',          label: 'แปรรูป' },
+  { icon: 'th-large',         label: 'อื่นๆ' },
+] as const;
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
 
 const MOCK_SHOPS = [
   {
@@ -180,6 +202,7 @@ export default function HomeScreen() {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
+<<<<<<< HEAD
         const r = await fetch("http://10.0.2.2:8001/api/popular-products");
         const d = await r.json();
         if (r.ok) setPopularProducts(d);
@@ -195,6 +218,27 @@ export default function HomeScreen() {
         );
         const d = await r.json();
         if (r.ok && Array.isArray(d) && d.length > 0) setAds(d);
+=======
+        const { data, error } = await supabase
+          .from('v_products_with_shop')
+          .select('id, name, price, image_url, sold, shop_name')
+          .eq('status', 'อนุมัติ')
+          .order('is_promoted', { ascending: false })
+          .order('sold', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(20);
+        if (!error && data) setPopularProducts(data as unknown as Product[]);
+      } catch {}
+      finally { setLoading(false); }
+    };
+    const fetchAds = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('home_banners')
+          .select('id, image_url')
+          .eq('is_active', true);
+        if (!error && Array.isArray(data) && data.length > 0) setAds(data as Ad[]);
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
         else setAds(MOCK_ADS);
       } catch {
         setAds(MOCK_ADS);
@@ -402,7 +446,7 @@ export default function HomeScreen() {
                 style={{ width: (SCREEN_WIDTH - 32) / 5 }}
               >
                 <View className="w-12 h-12 rounded-xl bg-[#f5f5f5] items-center justify-center mb-1">
-                  <Text style={{ fontSize: 22 }}>{cat.icon}</Text>
+                  <FontAwesome name={cat.icon as any} size={20} color="#5b8c4d" />
                 </View>
                 <Text
                   className="font-ibm text-slate-500"

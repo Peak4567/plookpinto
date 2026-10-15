@@ -2,7 +2,11 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+<<<<<<< HEAD
 import SocialAuthModal from '../../../components/SocialAuthModal';
+=======
+import { supabase } from '../../../lib/supabase';
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -30,18 +34,13 @@ export default function RegisterScreen() {
 
     try {
       setLoading(true);
-      
-      const response = await fetch('http://10.0.2.2:8001/api/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username: username.trim(),
-          password: password,
-        }),
+
+      const { error } = await supabase.rpc('register_user', {
+        p_username: username.trim(),
+        p_password: password,
       });
 
+<<<<<<< HEAD
       // Safe parsing response to prevent unexpected end of input errors
       const responseText = await response.text();
       let data: any = {};
@@ -61,6 +60,13 @@ export default function RegisterScreen() {
 
       // Successfully saved to PostgreSQL database
       Alert.alert('สำเร็จ', data.message || 'ลงทะเบียนเข้าฐานข้อมูลในคอมเรียบร้อยแล้วครับ!', [
+=======
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      Alert.alert('สำเร็จ', 'สมัครสมาชิกสำเร็จ!', [
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
         { text: 'ตกลง', onPress: () => router.push('/account') }
       ]);
       

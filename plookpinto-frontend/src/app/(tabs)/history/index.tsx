@@ -1,10 +1,16 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
+<<<<<<< HEAD
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 const API_BASE_URL = 'http://10.0.2.2:8001/api';
+=======
+import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { formatDateTime } from '../../../lib/format';
+import { supabase } from '../../../lib/supabase';
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
 
 const TABS = [
   { id: 'all', title: 'ทั้งหมด' },
@@ -51,6 +57,7 @@ interface Order {
 }
 
 export default function OrderHistoryScreen() {
+  const router = useRouter();
   const { status } = useLocalSearchParams<{ status?: string }>();
   const initialTab = TABS.some((tab) => tab.id === status) ? (status as string) : 'all';
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -77,6 +84,33 @@ export default function OrderHistoryScreen() {
 
   useFocusEffect(
     useCallback(() => {
+<<<<<<< HEAD
+=======
+      const fetchOrders = async () => {
+        try {
+          const userId = await SecureStore.getItemAsync('userId');
+          if (!userId) {
+            setIsLoading(false);
+            return;
+          }
+          const { data, error } = await supabase
+            .from('orders')
+            .select('id, order_no, subtotal, discount_amount, promo_code, total_amount, status, created_at, order_items(*)')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false });
+
+          if (!error && Array.isArray(data)) {
+            setOrders(
+              data.map((o: any) => ({ ...o, created_at: formatDateTime(o.created_at), items: o.order_items || [] }))
+            );
+          }
+        } catch (error) {
+          console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
+        } finally {
+          setIsLoading(false);
+        }
+      };
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
       setIsLoading(true);
       fetchOrders();
     }, [])
@@ -140,7 +174,8 @@ export default function OrderHistoryScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         className="bg-white border-b border-slate-200"
-        contentContainerStyle={{ paddingHorizontal: 8 }}
+        style={{ flexGrow: 0, flexShrink: 0 }}
+        contentContainerStyle={{ paddingHorizontal: 8, alignItems: 'center' }}
       >
         {TABS.map((tab) => (
           <TouchableOpacity
@@ -168,7 +203,12 @@ export default function OrderHistoryScreen() {
             </View>
           ) : (
             filtered.map((order) => (
-              <View key={order.id} className="mx-4 mb-4 bg-white rounded-xl border border-slate-200 p-4">
+              <TouchableOpacity
+                key={order.id}
+                activeOpacity={0.8}
+                onPress={() => router.push(`/order/track/${order.id}` as any)}
+                className="mx-4 mb-4 bg-white rounded-xl border border-slate-200 p-4"
+              >
                 <View className="flex-row justify-between items-center border-b border-slate-100 pb-2 mb-3">
                   <View className="flex-row items-center">
                     <FontAwesome name="shopping-basket" size={14} color="#5b8c4d" />
@@ -206,6 +246,7 @@ export default function OrderHistoryScreen() {
                   </View>
                 </View>
 
+<<<<<<< HEAD
                 {order.status === 'pending' && (
                   <View className="mt-3 pt-3 border-t border-slate-100 flex-row items-center justify-between">
                     <View className="flex-row items-center flex-1 mr-2">
@@ -233,6 +274,15 @@ export default function OrderHistoryScreen() {
                   </View>
                 )}
               </View>
+=======
+                {(order.status === 'shipped' || order.status === 'completed') && (
+                  <View className="flex-row items-center justify-center bg-[#f1f5f2] rounded-xl py-2 mt-3">
+                    <FontAwesome name="map-marker" size={12} color="#5b8c4d" />
+                    <Text className="text-[11px] font-ibm-bold text-[#5b8c4d] ml-1.5">ดูเส้นทางจัดส่ง</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+>>>>>>> 7fe44027ab5e241096e2af30143405539168b699
             ))
           )}
         </ScrollView>
