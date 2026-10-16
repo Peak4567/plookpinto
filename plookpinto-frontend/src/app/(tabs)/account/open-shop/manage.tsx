@@ -41,6 +41,7 @@ const SHOP_MANAGEMENT_LINKS: { title: string; icon: any; href: string }[] = [
   { title: 'สมาชิกในร้าน', icon: 'users', href: '/account/open-shop/members' },
   { title: 'ผู้ติดตามร้าน', icon: 'heart', href: '/account/open-shop/followers' },
   { title: 'ช่องวิดีโอร้าน', icon: 'video-camera', href: '/account/open-shop/videos' },
+  { title: 'คูปองส่วนลดร้าน', icon: 'ticket', href: '/account/open-shop/coupons' },
 ];
 
 export default function ManageShopScreen() {

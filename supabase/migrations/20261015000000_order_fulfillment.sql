@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS public.payouts (
   recipient_user_id integer NOT NULL REFERENCES public.users(id),
   amount numeric(10,2) NOT NULL CHECK (amount > 0),
   status varchar(20) NOT NULL DEFAULT 'awaiting_account'
-    CHECK (status IN ('awaiting_account', 'pending', 'processing', 'succeeded', 'failed', 'manual_paid')),
+    CHECK (status IN ('awaiting_account', 'pending', 'processing', 'succeeded', 'failed', 'manual_paid', 'cancelled')),
   bank_code text,
   account_no text,
   account_name text,
@@ -1567,6 +1567,12 @@ BEGIN
   IF v_po.status NOT IN ('pending', 'failed', 'processing') THEN
     RAISE EXCEPTION 'ทำเครื่องหมายว่าโอนแล้วได้เฉพาะรายการที่รอโอน/กำลังโอน/โอนไม่สำเร็จ';
   END IF;
+  -- ออเดอร์ที่ยกเลิกและคืนเงินผู้ซื้อแล้ว ห้ามจ่ายเงินให้ร้านซ้ำ
+  IF v_po.kind = 'seller_payout' AND EXISTS (
+       SELECT 1 FROM orders o WHERE o.id = v_po.order_id AND o.escrow_status = 'refunded') THEN
+    RAISE EXCEPTION 'ออเดอร์นี้ถูกยกเลิกและคืนเงินผู้ซื้อแล้ว ไม่สามารถจ่ายเงินให้ร้านได้'
+      USING ERRCODE = 'P0001', DETAIL = 'ORDER_REFUNDED';
+  END IF;
 
   UPDATE payouts
   SET status = 'manual_paid', provider = 'manual', provider_ref = NULLIF(btrim(p_reference), ''),
@@ -1646,9 +1652,12 @@ AS $fn$
 BEGIN
   RETURN QUERY
   WITH picked AS (
-    SELECT id FROM payouts
-    WHERE status = 'pending'
-    ORDER BY id
+    -- ข้ามการจ่ายให้ร้านของออเดอร์ที่ถูกยกเลิกและคืนเงินผู้ซื้อแล้ว (escrow_status = refunded)
+    SELECT p.id FROM payouts p
+    WHERE p.status = 'pending'
+      AND NOT (p.kind = 'seller_payout' AND EXISTS (
+        SELECT 1 FROM orders o WHERE o.id = p.order_id AND o.escrow_status = 'refunded'))
+    ORDER BY p.id
     LIMIT GREATEST(COALESCE(p_limit, 10), 0)
     FOR UPDATE SKIP LOCKED
   ),

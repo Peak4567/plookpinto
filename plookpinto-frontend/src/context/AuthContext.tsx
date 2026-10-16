@@ -20,9 +20,25 @@ import { authSignOutEverywhere } from '../lib/api/auth';
 import { clearTrustedDeviceSecret, purgeLegacySessionKeys } from '../lib/secureStorage';
 import { getCachedProfile, setCachedProfile } from '../lib/session';
 import { clearPersistedCart } from './CartContext';
+import { unregisterCurrentDevice } from '../lib/push';
 import type { Profile } from '../types/api';
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
+
+const PUSH_DETACH_TIMEOUT_MS = 3000;
+
+/** Resolves when `promise` settles or after `ms`, whichever comes first. Never rejects. */
+function withTimeout(promise: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    promise
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+  });
+}
 
 interface AuthContextValue {
   status: AuthStatus;
@@ -171,6 +187,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setLastError(null);
     setStatus('signedOut');
+    // Stop pushes to this device for the signing-out user while the session is still valid.
+    // Capped at 3 s so a slow network never blocks sign-out; the stored token is kept on failure.
+    await withTimeout(unregisterCurrentDevice(), PUSH_DETACH_TIMEOUT_MS);
     if (opts?.everywhere) {
       // Server first, while the Bearer session is still valid: revokes all trusted devices and sessions.
       // A failure must not block the local sign-out, so it is only logged.

@@ -22,6 +22,9 @@ export interface Profile {
   phone: string | null;
   avatar_url: string | null;
   has_bank_account?: boolean;
+  /** BE-8: true เมื่อยังไม่ยอมรับ terms/privacy เวอร์ชันปัจจุบัน (แอปต้องบังคับหน้ายอมรับ) */
+  needs_consent?: boolean;
+  pending_consents?: { doc_type: string; version: number; title: string }[];
   address: {
     house_number: string | null;
     village: string | null;

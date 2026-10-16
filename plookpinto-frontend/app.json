@@ -47,6 +47,12 @@
           "cameraPermission": "อนุญาตให้ PlookPinto ใช้กล้องเพื่อสแกน QR เลขพัสดุตอนส่งมอบสินค้าให้ขนส่ง",
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#5b8c4d"
+        }
       ]
     ],
     "experiments": {

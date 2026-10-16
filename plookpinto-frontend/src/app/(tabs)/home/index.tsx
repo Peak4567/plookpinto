@@ -15,7 +15,9 @@ import {
 import BottomNavigation from '../../../components/BottomNavigation';
 import Header from '../../../components/Header';
 import { useCart } from '../../../context/CartContext';
+import { getShopRatings } from '../../../lib/api/reviews';
 import { openProductDetail } from '../../../lib/navigation';
+import { getPublicSettings } from '../../../lib/settings';
 import { supabase } from '../../../lib/supabase';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -26,8 +28,14 @@ interface Product {
   id: number;
   name: string;
   shop_name: string;
+  shop_id: number | null;
   price: number;
   image_url: string | null;
+}
+
+interface ShopRatingInfo {
+  avg: number | null;
+  count: number;
 }
 
 interface Ad {
@@ -62,11 +70,13 @@ const CATEGORIES = [
   { icon: 'th-large',         label: 'อื่นๆ' },
 ] as const;
 
+// Placeholder shop cards (no shop_id). They carry no rating: ratings shown in the app are real only
+// (get_shop_ratings, shown on product cards when count > 0).
 const MOCK_SHOPS = [
-  { id: 1, name: 'สวนผักอินทรีย์', rating: 4.9, sold: '2.1k', image: 'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=200&q=80' },
-  { id: 2, name: 'ไร่ข้าวทอง',     rating: 4.8, sold: '1.8k', image: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=200&q=80' },
-  { id: 3, name: 'สวนผลไม้ไทย',   rating: 4.7, sold: '3.2k', image: 'https://images.unsplash.com/photo-1474564862817-1704ac24f27e?w=200&q=80' },
-  { id: 4, name: 'ฟาร์มสมุนไพร',  rating: 4.9, sold: '980',  image: 'https://images.unsplash.com/photo-1463936575829-25148e1db1b8?w=200&q=80' },
+  { id: 1, name: 'สวนผักอินทรีย์', sold: '2.1k', image: 'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=200&q=80' },
+  { id: 2, name: 'ไร่ข้าวทอง',     sold: '1.8k', image: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=200&q=80' },
+  { id: 3, name: 'สวนผลไม้ไทย',   sold: '3.2k', image: 'https://images.unsplash.com/photo-1474564862817-1704ac24f27e?w=200&q=80' },
+  { id: 4, name: 'ฟาร์มสมุนไพร',  sold: '980',  image: 'https://images.unsplash.com/photo-1463936575829-25148e1db1b8?w=200&q=80' },
 ];
 
 function useCountdown() {
@@ -106,6 +116,8 @@ export default function HomeScreen() {
   const router = useRouter();
   const { addItem } = useCart();
   const [popularProducts, setPopularProducts] = useState<Product[]>([]);
+  const [shopRatings, setShopRatings] = useState<Record<number, ShopRatingInfo>>({});
+  const [aiEnabled, setAiEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [ads, setAds] = useState<Ad[]>([]);
   const [currentAdIndex, setCurrentAdIndex] = useState(0);
@@ -118,16 +130,33 @@ export default function HomeScreen() {
       try {
         const { data, error } = await supabase
           .from('v_products_with_shop')
-          .select('id, name, price, image_url, sold, shop_name')
+          .select('id, name, price, image_url, sold, shop_name, shop_id')
           .eq('status', 'อนุมัติ')
           .order('is_promoted', { ascending: false })
           .order('sold', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(20);
-        if (!error && data) setPopularProducts(data as unknown as Product[]);
+        if (!error && data) {
+          const rows = data as unknown as Product[];
+          setPopularProducts(rows);
+          // One batched call per load; shops without reviews come back with count 0 and are not shown.
+          const shopIds = Array.from(
+            new Set(rows.map((r) => r.shop_id).filter((id): id is number => typeof id === 'number'))
+          );
+          getShopRatings(shopIds)
+            .then((list) => {
+              const next: Record<number, ShopRatingInfo> = {};
+              for (const r of list) next[r.shop_id] = { avg: r.avg_rating, count: r.count };
+              setShopRatings(next);
+            })
+            .catch(() => setShopRatings({}));
+        }
       } catch {}
       finally { setLoading(false); }
     };
+    getPublicSettings()
+      .then((s) => setAiEnabled(!!s?.ai_chat_enabled))
+      .catch(() => setAiEnabled(false));
     const fetchAds = async () => {
       try {
         const { data, error } = await supabase
@@ -234,6 +263,27 @@ export default function HomeScreen() {
             </TouchableOpacity>
           ))}
         </View>
+
+        {aiEnabled && (
+          <TouchableOpacity
+            onPress={() => router.push('/(tabs)/ai-chat' as any)}
+            accessibilityRole="button"
+            accessibilityLabel="ถามผู้ช่วย AI ซื้อของ"
+            activeOpacity={0.85}
+            className="bg-white px-4 pb-3"
+          >
+            <View className="flex-row items-center bg-[#f1f7ee] border border-[#c9dcc0] rounded-xl px-3.5 py-2.5">
+              <View className="w-8 h-8 rounded-full bg-white items-center justify-center">
+                <FontAwesome name="magic" size={14} color="#5b8c4d" />
+              </View>
+              <View className="flex-1 ml-3">
+                <Text className="font-ibm-bold text-slate-800 text-xs">ถามผู้ช่วย AI ซื้อของ</Text>
+                <Text className="font-ibm text-slate-400 text-[10px] mt-0.5">ค้นหาสินค้าและร้านค้าด้วยการพิมพ์ถาม</Text>
+              </View>
+              <FontAwesome name="chevron-right" size={10} color="#94a3b8" />
+            </View>
+          </TouchableOpacity>
+        )}
 
         <View className="h-2" />
 
@@ -363,10 +413,6 @@ export default function HomeScreen() {
                 <Text className="font-ibm-bold text-slate-700 text-[10px] mt-1.5 text-center" numberOfLines={1}>
                   {shop.name}
                 </Text>
-                <View className="flex-row items-center mt-0.5">
-                  <FontAwesome name="star" size={8} color="#f59e0b" />
-                  <Text className="font-ibm text-slate-400 text-[9px] ml-0.5">{shop.rating}</Text>
-                </View>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -413,6 +459,18 @@ export default function HomeScreen() {
                     <Text className="font-ibm text-slate-400 text-[10px] mt-0.5" numberOfLines={1}>
                       {item.shop_name}
                     </Text>
+                    {(() => {
+                      const r = item.shop_id != null ? shopRatings[item.shop_id] : undefined;
+                      if (!r || r.count <= 0 || r.avg === null) return null;
+                      return (
+                        <View className="flex-row items-center mt-0.5" accessibilityLabel={`คะแนนร้าน ${r.avg.toFixed(1)} จาก 5 ดาว จาก ${r.count} รีวิว`}>
+                          <FontAwesome name="star" size={9} color="#f59e0b" />
+                          <Text className="font-ibm text-slate-500 text-[10px] ml-0.5">
+                            {r.avg.toFixed(1)} ({r.count})
+                          </Text>
+                        </View>
+                      );
+                    })()}
                     <View className="flex-row items-center justify-between mt-1">
                       <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
                         ฿{Number(item.price).toLocaleString()}

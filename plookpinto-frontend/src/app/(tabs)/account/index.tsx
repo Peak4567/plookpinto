@@ -187,7 +187,7 @@ export default function AccountScreen() {
           <View className="mx-4 mt-4">
             <Link href="/staff" asChild>
               <TouchableOpacity className="bg-white rounded-xl py-3.5 items-center justify-center border border-slate-200 active:bg-slate-50">
-                <Text className="text-xs font-ibm-bold text-slate-700 tracking-wide">จุดรับสินค้า (โรงเรียน)</Text>
+                <Text className="text-xs font-ibm-bold text-slate-700 tracking-wide">งานทีมงาน</Text>
               </TouchableOpacity>
             </Link>
           </View>

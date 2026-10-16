@@ -16,5 +16,19 @@ verify_jwt = false
 [functions.admin-migrate]
 verify_jwt = false
 
+[functions.push-dispatch]
+verify_jwt = false
+
 [functions.verify-shipment]
+verify_jwt = true
+
+[functions.admin-account-cleanup]
+verify_jwt = true
+
+# BE-12: ผู้ช่วย AI แชท (OpenRouter) — JWT + 2FA ตรวจใน _shared/auth.ts (requireUser)
+[functions.ai-chat]
+verify_jwt = true
+
+# BE-12 (ตามแผน §3.10/§5): บล็อกของ track-shipment (ตัว function เป็นของ BE-13)
+[functions.track-shipment]
 verify_jwt = true

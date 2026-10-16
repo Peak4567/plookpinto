@@ -3,9 +3,13 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Dimensions, Image, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import ReturnRequestModal, { canRequestReturn } from '../../../../components/ReturnRequestModal';
+import ShipmentTracking from '../../../../components/ShipmentTracking';
+import { formatBkkDateTimeThai, formatPickupDateThai, formatTimeThai } from '../../../../components/PickupPreviewCard';
 import {
+  autoCloseNote,
   BUYER_CAN_CONFIRM,
   CARRIER_LABEL,
+  isAwaitingHandover,
   type OrderStatus,
   ORDER_STATUS_LABEL,
   RETURN_STATUS_LABEL,
@@ -14,8 +18,12 @@ import {
 } from '../../../../lib/shipping';
 import { useRequireAuth } from '../../../../hooks/useRequireAuth';
 import { callRpc } from '../../../../lib/api/core';
+import { getOrderPickup, markOrderArrived } from '../../../../lib/api/pickup';
+import { listMyReviewableItems } from '../../../../lib/api/reviews';
 import { toThaiMessage } from '../../../../lib/errors';
+import { getPublicSettings } from '../../../../lib/settings';
 import { supabase } from '../../../../lib/supabase';
+import type { OrderPickup } from '../../../../types/api';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 const TILE_SIZE = 256;
@@ -36,13 +44,21 @@ const SCHOOL_STEPS = [
   'กำลังจัดเตรียมสินค้า',
   'กำลังนำส่งไปที่โรงเรียน',
   'สินค้าถึงโรงเรียนแล้ว รอรับ',
+  'เจ้าหน้าที่ส่งมอบแล้ว รอผู้ซื้อยืนยัน',
   'ได้รับสินค้าแล้ว',
 ];
-const SCHOOL_STEP_OF: Record<string, number> = { pending_payment: 0, paid: 1, preparing: 2, to_school: 3, ready_for_pickup: 4 };
-const AUTO_CLOSE_NOTE: Partial<Record<OrderStatus, string>> = {
-  shipped: 'หากไม่กดยืนยัน ระบบจะปิดยอดอัตโนมัติตามวันที่กำหนด',
-  ready_for_pickup: 'หากไม่กดยืนยัน ระบบจะปิดงานอัตโนมัติ ภายใน 3 วัน',
+/** ขั้นของออเดอร์รับที่โรงเรียนก่อนส่งมอบ (ready_for_pickup/unclaimed = 4); หลังส่งมอบ = 5 (ดู currentIndex) */
+const SCHOOL_STEP_OF: Record<string, number> = {
+  pending_payment: 0,
+  paid: 1,
+  preparing: 2,
+  to_school: 3,
+  ready_for_pickup: 4,
+  unclaimed: 4,
 };
+/** สถานะที่แสดงรหัสรับสินค้า (ตรงกับ get_order_pickup; ไม่แสดงเมื่อเสร็จ/ยกเลิก) */
+const PICKUP_CODE_STATUSES: string[] = ['paid', 'preparing', 'to_school', 'ready_for_pickup', 'unclaimed'];
+const DEFAULT_SCHOOL_AUTO_CLOSE_DAYS = 3;
 const RETURN_BADGE_COLOR: Record<ReturnStatus, { color: string; bg: string }> = {
   open: { color: '#d97706', bg: '#fffbeb' },
   refunded: { color: '#059669', bg: '#ecfdf5' },
@@ -133,6 +149,138 @@ function OrderTimeline({ steps, currentIndex }: { steps: string[]; currentIndex:
   );
 }
 
+/** วันปัจจุบันตามเวลาไทย (YYYY-MM-DD) */
+function bkkTodayIso(): string {
+  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+interface SchoolPickupCardProps {
+  status: string;
+  pickup: OrderPickup | null;
+  failed: boolean;
+  isArriving: boolean;
+  onArrive: () => void;
+  onRetry: () => void;
+}
+
+/** การ์ดรับสินค้าที่โรงเรียน: วัน/เวลา/จุดรับ, รหัส 4 หลักขนาดใหญ่, ปุ่มฉันถึงแล้ว, ประกาศสินค้าค้างรับ */
+function SchoolPickupCard({ status, pickup, failed, isArriving, onArrive, onRetry }: SchoolPickupCardProps) {
+  if (!pickup) {
+    return (
+      <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4 items-center">
+        {failed ? (
+          <>
+            <Text className="font-ibm text-xs text-red-500 mb-3">โหลดรายละเอียดการรับสินค้าไม่สำเร็จ</Text>
+            <TouchableOpacity onPress={onRetry} accessibilityRole="button" className="bg-[#5b8c4d] rounded-xl px-5 py-2">
+              <Text className="font-ibm-bold text-xs text-white">ลองใหม่</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <ActivityIndicator size="small" color="#5b8c4d" />
+        )}
+      </View>
+    );
+  }
+
+  const code = pickup.pickup_code;
+  const showCode = !!code && PICKUP_CODE_STATUSES.includes(status);
+  const isUnclaimed = status === 'unclaimed';
+  const arrivedAt = pickup.buyer_arrived_at;
+  const waitingForDate = status === 'ready_for_pickup' && !!pickup.pickup_date && pickup.pickup_date > bkkTodayIso();
+
+  return (
+    <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4">
+      <View className="flex-row items-center mb-3">
+        <View className="w-9 h-9 rounded-full bg-[#eef4ea] items-center justify-center">
+          <FontAwesome name="graduation-cap" size={15} color="#365c2c" />
+        </View>
+        <Text className="font-ibm-bold text-sm text-slate-800 ml-3 flex-1">การรับสินค้าที่โรงเรียน</Text>
+      </View>
+
+      <View className="flex-row items-start mb-2">
+        <FontAwesome name="map-marker" size={12} color="#64748b" style={{ marginTop: 2, width: 18 }} />
+        <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1 leading-5">{pickup.location}</Text>
+      </View>
+      <View className="flex-row items-start mb-2">
+        <FontAwesome name="calendar" size={12} color="#64748b" style={{ marginTop: 2, width: 18 }} />
+        <Text className="font-ibm-bold text-xs text-slate-700 ml-1 flex-1 leading-5">
+          {pickup.pickup_date ? formatPickupDateThai(pickup.pickup_date) : 'ยังไม่กำหนดวันรับ (แอดมินจะกำหนดให้)'}
+        </Text>
+      </View>
+      <View className="flex-row items-start">
+        <FontAwesome name="clock-o" size={12} color="#64748b" style={{ marginTop: 2, width: 18 }} />
+        <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1 leading-5">
+          เวลารับ {formatTimeThai(pickup.pickup_start_time)} – {formatTimeThai(pickup.pickup_deadline_time)}
+        </Text>
+      </View>
+
+      {showCode && code && (
+        <View
+          className="items-center bg-[#f1f5f2] rounded-xl py-5 mt-4"
+          accessible
+          accessibilityLabel={`รหัสรับสินค้า ${code.split('').join(' ')}`}
+        >
+          <Text className="font-ibm text-[11px] text-slate-500">รหัสรับสินค้า (แสดงให้เจ้าหน้าที่)</Text>
+          <Text className="font-ibm-bold mt-1" style={{ fontSize: 40, letterSpacing: 8, color: '#365c2c' }} selectable>
+            {code}
+          </Text>
+        </View>
+      )}
+
+      {waitingForDate && pickup.pickup_date && (
+        <Text className="font-ibm text-[11px] text-slate-500 mt-3 leading-4">
+          มารับได้ตั้งแต่วัน {formatPickupDateThai(pickup.pickup_date)}
+        </Text>
+      )}
+
+      {arrivedAt ? (
+        <View className="flex-row items-center bg-emerald-50 rounded-xl px-3 py-2.5 mt-4">
+          <FontAwesome name="check-circle" size={13} color="#059669" />
+          <Text className="font-ibm-bold text-xs text-emerald-700 ml-2 flex-1">
+            แจ้งว่าถึงแล้วเมื่อ {formatBkkDateTimeThai(arrivedAt)}
+          </Text>
+        </View>
+      ) : (
+        pickup.can_mark_arrived && (
+          <View className="mt-4">
+            <TouchableOpacity
+              onPress={onArrive}
+              disabled={isArriving}
+              accessibilityRole="button"
+              className="bg-[#5b8c4d] py-3.5 rounded-xl items-center flex-row justify-center"
+            >
+              {isArriving ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <>
+                  <FontAwesome name="map-marker" size={13} color="#fff" />
+                  <Text className="font-ibm-bold text-white text-sm ml-2">ฉันถึงแล้ว</Text>
+                </>
+              )}
+            </TouchableOpacity>
+            <Text className="font-ibm text-[10px] text-slate-400 text-center mt-2">กดเมื่อคุณมาถึงจุดรับสินค้าแล้ว</Text>
+          </View>
+        )
+      )}
+
+      {isUnclaimed && (
+        <View className="bg-amber-50 border border-amber-200 rounded-xl p-3 mt-4">
+          <View className="flex-row items-center">
+            <FontAwesome name="exclamation-triangle" size={12} color="#b45309" />
+            <Text className="font-ibm-bold text-xs text-amber-800 ml-2 flex-1">เลยกำหนดรับของวันนี้แล้ว</Text>
+          </View>
+          <Text className="font-ibm text-[11px] text-amber-800 mt-1.5 leading-4">
+            คุณยังรับสินค้าได้ในวันเปิดทำการถัดไป (ไม่รับประกันความสดใหม่) หากมีข้อสงสัยกรุณาติดต่อเจ้าหน้าที่
+          </Text>
+          {pickup.postponed_count > 0 && (
+            <Text className="font-ibm text-[11px] text-amber-700 mt-1">เลื่อนวันรับแล้ว {pickup.postponed_count} ครั้ง</Text>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
 interface OrderDetail {
   id: string;
   order_no: string;
@@ -147,6 +295,7 @@ interface OrderDetail {
   payment_id: number | null;
   return_status: ReturnStatus | null;
   completed_at: string | null;
+  handed_over_at: string | null;
   items: { id: number; product_name: string; qty: number }[];
 }
 
@@ -157,6 +306,10 @@ export default function OrderTrackScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isConfirming, setIsConfirming] = useState(false);
   const [returnModalVisible, setReturnModalVisible] = useState(false);
+  const [pickup, setPickup] = useState<OrderPickup | null>(null);
+  const [pickupFailed, setPickupFailed] = useState(false);
+  const [isArriving, setIsArriving] = useState(false);
+  const [autoCloseDays, setAutoCloseDays] = useState(DEFAULT_SCHOOL_AUTO_CLOSE_DAYS);
   const progress = useRef(new Animated.Value(0.08)).current;
   const [progressPct, setProgressPct] = useState(8);
 
@@ -164,26 +317,82 @@ export default function OrderTrackScreen() {
 
   const { ready } = useRequireAuth();
 
+  const fetchPickup = useCallback(async (orderId: string) => {
+    try {
+      setPickup(await getOrderPickup(Number(orderId)));
+      setPickupFailed(false);
+    } catch {
+      setPickup(null);
+      setPickupFailed(true);
+    }
+  }, []);
+
   const fetchOrder = useCallback(async () => {
     if (!ready) return;
     try {
       const { data, error } = await supabase
         .from('orders')
-        .select('id, order_no, total_amount, status, delivery_method, shipping_address, cancel_reason, created_at, tracking_number, carrier, payment_id, return_status, completed_at, order_items(*)')
+        .select('id, order_no, total_amount, status, delivery_method, shipping_address, cancel_reason, created_at, tracking_number, carrier, payment_id, return_status, completed_at, handed_over_at, order_items(*)')
         .eq('id', id)
         .maybeSingle();
-      if (!error && data) setOrder({ ...(data as any), items: (data as any).order_items || [] });
+      if (!error && data) {
+        setOrder({ ...(data as any), items: (data as any).order_items || [] });
+        if ((data as any).delivery_method === 'school') await fetchPickup(String(id));
+      }
     } catch (error) {
       console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
     } finally {
       setIsLoading(false);
     }
-  }, [id, ready]);
+  }, [id, ready, fetchPickup]);
 
   useFocusEffect(
     useCallback(() => {
       fetchOrder();
     }, [fetchOrder])
+  );
+
+  // วันปิดยอดอัตโนมัติของรับที่โรงเรียน: จาก get_public_settings (fallback 3 วัน)
+  React.useEffect(() => {
+    let active = true;
+    getPublicSettings()
+      .then((s) => {
+        const days = s?.fulfillment?.school_auto_close_days;
+        if (active && typeof days === 'number' && days > 0) setAutoCloseDays(days);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Review entry point: only for completed orders, re-checked whenever the screen regains focus
+  // (the buyer may have just written a review on /review/[orderId]).
+  const [reviewInfo, setReviewInfo] = useState<{ total: number; reviewed: number } | null>(null);
+  const [reviewsEnabled, setReviewsEnabled] = useState(true);
+  const orderId = Number(id) > 0 ? Number(id) : null;
+  const orderStatus = order?.status ?? null;
+  useFocusEffect(
+    useCallback(() => {
+      if (orderId === null || orderStatus !== 'completed') {
+        setReviewInfo(null);
+        return;
+      }
+      let active = true;
+      Promise.all([
+        listMyReviewableItems({ p_order_id: orderId }).catch(() => []),
+        getPublicSettings().catch(() => null),
+      ]).then(([rows, settings]) => {
+        if (!active) return;
+        setReviewsEnabled(settings?.allow_customer_reviews !== false);
+        setReviewInfo(
+          rows.length > 0 ? { total: rows.length, reviewed: rows.filter((r) => r.review !== null).length } : null
+        );
+      });
+      return () => {
+        active = false;
+      };
+    }, [orderId, orderStatus])
   );
 
   const runConfirm = async () => {
@@ -199,11 +408,25 @@ export default function OrderTrackScreen() {
     }
   };
 
+  const runMarkArrived = async () => {
+    if (!order) return;
+    setIsArriving(true);
+    try {
+      await markOrderArrived(Number(order.id));
+      await fetchPickup(order.id);
+    } catch (error) {
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
+    } finally {
+      setIsArriving(false);
+    }
+  };
+
   const confirmReceived = () => {
+    const schoolPickup = order?.delivery_method === 'school';
     Alert.alert(
       'ยืนยันการรับสินค้า',
-      order?.status === 'ready_for_pickup'
-        ? 'ยืนยันว่ารับสินค้าที่โรงเรียนเรียบร้อยแล้ว'
+      schoolPickup
+        ? 'ยืนยันว่าคุณได้รับสินค้าที่โรงเรียนเรียบร้อยแล้ว'
         : 'ยืนยันว่าได้รับสินค้าแล้ว ระบบจะโอนเงินให้ร้านค้าทันที',
       [
         { text: 'ยกเลิก', style: 'cancel' },
@@ -241,10 +464,19 @@ export default function OrderTrackScreen() {
   const lineAngle = (Math.atan2(dy, dx) * 180) / Math.PI;
 
   const isSchool = order?.delivery_method === 'school';
+  // handed_over_at: จาก get_order_pickup ก่อน; ถ้าไม่มี (backend เก่า) ใช้ค่าจากแถว orders ของผู้ซื้อ
+  const handedOverAt = pickup?.handed_over_at ?? order?.handed_over_at ?? null;
+  const awaitingHandover = !!order && isAwaitingHandover(order, handedOverAt);
   const steps = isSchool ? SCHOOL_STEPS : HOME_STEPS;
   const stepOf = isSchool ? SCHOOL_STEP_OF : HOME_STEP_OF;
-  const currentIndex = order?.status === 'completed' ? steps.length : stepOf[order?.status ?? ''] ?? -1;
-  const canConfirm = !!order && BUYER_CAN_CONFIRM.includes(order.status as OrderStatus) && order.return_status !== 'open';
+  const currentIndex =
+    order?.status === 'completed'
+      ? steps.length
+      : isSchool && !awaitingHandover && (order?.status === 'ready_for_pickup' || order?.status === 'unclaimed')
+        ? 5
+        : stepOf[order?.status ?? ''] ?? -1;
+  const canConfirm =
+    !!order && BUYER_CAN_CONFIRM.includes(order.status as OrderStatus) && order.return_status !== 'open' && !awaitingHandover;
   const canReturn = !!order && canRequestReturn(order);
   const returnBadge = order?.return_status ? RETURN_BADGE_COLOR[order.return_status] : null;
 
@@ -269,7 +501,9 @@ export default function OrderTrackScreen() {
                 <FontAwesome name="graduation-cap" size={15} color="#365c2c" />
               </View>
               <Text className="font-ibm-bold text-xs text-slate-800 ml-3 flex-1 leading-5">
-                จุดรับสินค้า: โรงเรียนชลประทานวิทยา (ประตู 7) · 15:30–17:30 น.
+                {pickup
+                  ? `จุดรับสินค้า: ${pickup.location} · ${formatTimeThai(pickup.pickup_start_time)}–${formatTimeThai(pickup.pickup_deadline_time)}`
+                  : 'จุดรับสินค้า: โรงเรียนชลประทานวิทยา (ประตู 7)'}
               </Text>
             </View>
           ) : (
@@ -341,6 +575,17 @@ export default function OrderTrackScreen() {
             </View>
           )}
 
+          {isSchool && (
+            <SchoolPickupCard
+              status={order.status}
+              pickup={pickup ? { ...pickup, handed_over_at: handedOverAt } : null}
+              failed={pickupFailed}
+              isArriving={isArriving}
+              onArrive={runMarkArrived}
+              onRetry={() => fetchPickup(String(order.id))}
+            />
+          )}
+
           <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4">
             <View className="flex-row items-center justify-between mb-3">
               <Text className="font-ibm-bold text-sm text-slate-800">{order.order_no}</Text>
@@ -409,6 +654,14 @@ export default function OrderTrackScreen() {
             </View>
           </View>
 
+          {order.delivery_method === 'home' && order.tracking_number ? (
+            <ShipmentTracking
+              orderId={Number(order.id)}
+              carrier={order.carrier}
+              trackingNumber={order.tracking_number}
+            />
+          ) : null}
+
           {order.status === 'cancelled' ? (
             <View className="mx-4 mt-4 bg-red-50 border border-red-200 rounded-xl p-4 flex-row items-center">
               <FontAwesome name="times-circle" size={16} color="#dc2626" />
@@ -448,6 +701,13 @@ export default function OrderTrackScreen() {
             </TouchableOpacity>
           )}
 
+          {awaitingHandover && (
+            <View className="mx-4 mt-4 bg-amber-50 border border-amber-200 rounded-xl p-3 flex-row items-center">
+              <FontAwesome name="clock-o" size={13} color="#b45309" />
+              <Text className="font-ibm-bold text-xs text-amber-800 ml-2 flex-1">รอเจ้าหน้าที่ส่งมอบสินค้า</Text>
+            </View>
+          )}
+
           {canConfirm && (
             <View className="mx-4 mt-4">
               <TouchableOpacity
@@ -465,10 +725,23 @@ export default function OrderTrackScreen() {
                 )}
               </TouchableOpacity>
               <Text className="font-ibm text-[10px] text-slate-400 text-center mt-2">
-                {AUTO_CLOSE_NOTE[order.status as OrderStatus]}
+                {autoCloseNote(order.status, autoCloseDays)}
               </Text>
             </View>
           )}
+
+          {reviewInfo && reviewsEnabled ? (
+            <TouchableOpacity
+              onPress={() => router.push(`/review/${orderId}` as any)}
+              accessibilityRole="button"
+              className="mx-4 mt-3 bg-white border border-amber-400 py-3.5 rounded-xl items-center flex-row justify-center"
+            >
+              <FontAwesome name="star" size={13} color="#d97706" />
+              <Text className="font-ibm-bold text-sm text-amber-600 ml-2">
+                {reviewInfo.reviewed > 0 ? 'ดู/แก้ไขรีวิว' : 'รีวิวสินค้า'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
 
           {canReturn && (
             <TouchableOpacity

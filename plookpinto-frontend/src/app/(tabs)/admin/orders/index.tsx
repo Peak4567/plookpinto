@@ -13,7 +13,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { formatPickupDateThai } from '../../../../components/PickupPreviewCard';
 import { callRpc } from '../../../../lib/api/core';
+import { adminListUnscheduledPickups, adminSetPickupDate, getOrderPickup, type UnscheduledPickupRow } from '../../../../lib/api/pickup';
 import { toThaiMessage } from '../../../../lib/errors';
 import { formatDate, formatDateTime } from '../../../../lib/format';
 import {
@@ -45,11 +47,15 @@ interface Order {
   auto_close_at: string | null;
   shipped_at: string | null;
   payment_id: number | null;
+  pickup_date: string | null;
 }
 
 type ResolveDecision = 'refund' | 'reject';
 
 const CANCELLABLE: OrderStatus[] = ['pending_payment', 'paid', 'preparing', 'to_school'];
+/** สถานะที่แอดมินเปลี่ยนวันรับได้ (ตรงกับ admin_set_pickup_date) */
+const PICKUP_DATE_EDITABLE: string[] = ['paid', 'preparing', 'to_school', 'ready_for_pickup', 'unclaimed'];
+const PICKUP_CODE_VIEWABLE: string[] = ['paid', 'preparing', 'to_school', 'ready_for_pickup', 'unclaimed'];
 
 const RETURN_STATUS_COLOR: Record<ReturnStatus, { color: string; bg: string }> = {
   open: { color: '#d97706', bg: '#fffbeb' },
@@ -65,12 +71,29 @@ function isValidDateString(value: string) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
+type CostBearer = 'school' | 'shop_clawback';
+
+const COST_BEARER_OPTIONS: { value: CostBearer; label: string; hint: string }[] = [
+  {
+    value: 'school',
+    label: 'โรงเรียนรับภาระ (school)',
+    hint: 'คืนเงินให้ผู้ซื้อจากเงินโครงการ บันทึกเป็นต้นทุนของโรงเรียน ร้านไม่ถูกหัก',
+  },
+  {
+    value: 'shop_clawback',
+    label: 'หักจากร้าน (shop_clawback)',
+    hint: 'คืนเงินให้ผู้ซื้อ และหักยอดเท่ากันจากการจ่ายเงินงวดถัดไปของร้าน',
+  },
+];
+
 export default function AdminOrdersScreen() {
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isFetching, setIsFetching] = useState(true);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+  /** §8 item 9: who bears the money when the seller was already paid (school orders only). */
+  const [cancelBearer, setCancelBearer] = useState<CostBearer | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [resolveTarget, setResolveTarget] = useState<{ order: Order; decision: ResolveDecision } | null>(null);
   const [resolveNote, setResolveNote] = useState('');
@@ -78,12 +101,26 @@ export default function AdminOrdersScreen() {
   const [dateTarget, setDateTarget] = useState<Order | null>(null);
   const [dateInput, setDateInput] = useState('');
   const [isSavingDate, setIsSavingDate] = useState(false);
+  const [tab, setTab] = useState<'all' | 'unscheduled'>('all');
+  const [unscheduled, setUnscheduled] = useState<UnscheduledPickupRow[]>([]);
+  const [pickupTarget, setPickupTarget] = useState<{ orderId: number; orderNo: string } | null>(null);
+  const [pickupDateInput, setPickupDateInput] = useState('');
+  const [pickupReasonInput, setPickupReasonInput] = useState('');
+  const [isSavingPickup, setIsSavingPickup] = useState(false);
+
+  const fetchUnscheduled = async () => {
+    try {
+      setUnscheduled(await adminListUnscheduledPickups());
+    } catch {
+      setUnscheduled([]);
+    }
+  };
 
   const fetchOrders = async () => {
     try {
       const { data, error } = await supabase
         .from('orders')
-        .select('id, order_no, total_amount, status, created_at, delivery_method, escrow_status, seller_username, return_status, return_ticket_id, auto_close_at, shipped_at, payment_id, users(username, first_name, last_name), order_items(id)')
+        .select('id, order_no, total_amount, status, created_at, delivery_method, escrow_status, seller_username, return_status, return_ticket_id, auto_close_at, shipped_at, payment_id, pickup_date, users(username, first_name, last_name), order_items(id)')
         .order('created_at', { ascending: false });
       if (error || !Array.isArray(data)) {
         setOrders([]);
@@ -109,6 +146,7 @@ export default function AdminOrdersScreen() {
             auto_close_at: o.auto_close_at ?? null,
             shipped_at: o.shipped_at ?? null,
             payment_id: o.payment_id ?? null,
+            pickup_date: o.pickup_date ?? null,
           };
         })
       );
@@ -117,16 +155,69 @@ export default function AdminOrdersScreen() {
     } finally {
       setIsFetching(false);
     }
+    fetchUnscheduled();
   };
 
   useEffect(() => {
     fetchOrders();
   }, []);
 
+  const openPickupDate = (orderId: number, orderNo: string, currentDate: string | null) => {
+    setPickupTarget({ orderId, orderNo });
+    setPickupDateInput(currentDate ?? '');
+    setPickupReasonInput('');
+  };
+
+  const submitPickupDate = async () => {
+    if (!pickupTarget) return;
+    const date = pickupDateInput.trim();
+    const reason = pickupReasonInput.trim();
+    if (!isValidDateString(date)) {
+      Alert.alert('รูปแบบวันที่ไม่ถูกต้อง', 'กรุณากรอกวันที่แบบ YYYY-MM-DD เช่น 2026-10-22');
+      return;
+    }
+    if (reason.length < 3) {
+      Alert.alert('กรุณาระบุเหตุผล', 'เหตุผลต้องมีอย่างน้อย 3 ตัวอักษร');
+      return;
+    }
+    setIsSavingPickup(true);
+    try {
+      const res = await adminSetPickupDate(pickupTarget.orderId, date, reason);
+      setPickupTarget(null);
+      Alert.alert('บันทึกวันรับแล้ว', `วันรับ: ${formatPickupDateThai(res.pickup_date)}\nรหัสรับใหม่: ${res.pickup_code}`);
+      await fetchOrders();
+    } catch (error) {
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
+    } finally {
+      setIsSavingPickup(false);
+    }
+  };
+
+  const showPickupCode = async (order: Order) => {
+    try {
+      const pickup = await getOrderPickup(Number(order.id));
+      if (!pickup.pickup_code) {
+        Alert.alert('ยังไม่มีรหัสรับ', 'ออเดอร์นี้ยังไม่มีรหัสรับสินค้า');
+        return;
+      }
+      Alert.alert(
+        `รหัสรับ ${order.order_no}`,
+        `วันรับ: ${formatPickupDateThai(pickup.pickup_date)}\nรหัส: ${pickup.pickup_code}`
+      );
+    } catch (error) {
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
+    }
+  };
+
   const openCancel = (order: Order) => {
     setCancelTarget(order);
     setCancelReason('');
+    setCancelBearer(null);
   };
+
+  /** School order already at the school (seller paid at staff_receive) -> admin must choose who bears it. */
+  const needsCostBearer = (order: Order | null): boolean =>
+    !!order && order.delivery_method === 'school' && (order.status === 'ready_for_pickup' || order.status === 'unclaimed');
 
   const submitCancel = async () => {
     if (!cancelTarget) return;
@@ -135,9 +226,14 @@ export default function AdminOrdersScreen() {
       Alert.alert('กรุณาระบุเหตุผล', 'ต้องระบุเหตุผลที่ยกเลิกคำสั่งซื้อ');
       return;
     }
+    const bearer = needsCostBearer(cancelTarget) ? cancelBearer : null;
+    if (needsCostBearer(cancelTarget) && !bearer) {
+      Alert.alert('กรุณาเลือกผู้รับต้นทุน', 'คำสั่งซื้อโรงเรียนนี้ร้านอาจได้รับเงินแล้ว ต้องเลือกว่าใครรับภาระ');
+      return;
+    }
     setIsCancelling(true);
     try {
-      await callRpc('cancel_order', { p_order_id: Number(cancelTarget.id), p_reason: reason });
+      await callRpc('cancel_order', { p_order_id: Number(cancelTarget.id), p_reason: reason, p_cost_bearer: bearer });
       setCancelTarget(null);
       await fetchOrders();
     } catch (error) {
@@ -236,7 +332,56 @@ export default function AdminOrdersScreen() {
           </Text>
         </View>
 
-        {orders.length === 0 ? (
+        <View className="flex-row mb-3" style={{ gap: 8 }}>
+          {([
+            { id: 'all', title: 'ทั้งหมด' },
+            { id: 'unscheduled', title: `ยังไม่มีวันรับ (${unscheduled.length})` },
+          ] as const).map((t) => (
+            <TouchableOpacity
+              key={t.id}
+              onPress={() => setTab(t.id)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === t.id }}
+              className={`flex-1 py-2.5 rounded-xl items-center border ${tab === t.id ? 'bg-[#5b8c4d] border-[#5b8c4d]' : 'bg-white border-slate-200'}`}
+            >
+              <Text className={`font-ibm-bold text-xs ${tab === t.id ? 'text-white' : 'text-slate-600'}`}>{t.title}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {tab === 'unscheduled' ? (
+          unscheduled.length === 0 ? (
+            <View className="items-center justify-center py-24">
+              <FontAwesome name="calendar-check-o" size={28} color="#94a3b8" />
+              <Text className="font-ibm-bold text-base text-slate-600 mt-4">ไม่มีออเดอร์ที่รอกำหนดวันรับ</Text>
+            </View>
+          ) : (
+            unscheduled.map((row) => (
+              <View key={row.order_id} className="bg-white rounded-xl border border-slate-200 mb-3 p-3.5">
+                <View className="flex-row items-center justify-between mb-1.5">
+                  <Text className="font-ibm-bold text-sm text-slate-800">{row.order_no}</Text>
+                  <Text className="font-ibm-bold text-[10px] text-amber-700">
+                    {ORDER_STATUS_LABEL[row.status as OrderStatus] || row.status}
+                  </Text>
+                </View>
+                {row.seller_username && (
+                  <Text className="font-ibm text-xs text-slate-500">ผู้ขาย: {row.seller_username}</Text>
+                )}
+                <Text className="font-ibm text-xs text-slate-400 mt-0.5">
+                  ชำระเมื่อ {row.paid_at ? formatDateTime(row.paid_at) : formatDateTime(row.created_at)}
+                </Text>
+                <Text className="font-ibm-bold text-sm text-[#5b8c4d] mt-1.5">฿{Number(row.total_amount).toLocaleString()}</Text>
+                <TouchableOpacity
+                  onPress={() => openPickupDate(row.order_id, row.order_no, null)}
+                  accessibilityRole="button"
+                  className="bg-[#5b8c4d] py-2.5 rounded-xl items-center mt-3"
+                >
+                  <Text className="font-ibm-bold text-xs text-white">กำหนดวันรับ</Text>
+                </TouchableOpacity>
+              </View>
+            ))
+          )
+        ) : orders.length === 0 ? (
           <View className="items-center justify-center py-24">
             <FontAwesome name="shopping-cart" size={28} color="#94a3b8" />
             <Text className="font-ibm-bold text-base text-slate-600 mt-4">ยังไม่มีคำสั่งซื้อ</Text>
@@ -281,6 +426,26 @@ export default function AdminOrdersScreen() {
                   </View>
                 )}
                 <Text className="font-ibm-bold text-sm text-[#5b8c4d] mt-1.5">฿{Number(order.total_amount).toLocaleString()}</Text>
+
+                {order.delivery_method === 'school' && (
+                  <View className="flex-row items-center justify-between bg-slate-50 rounded-xl px-3 py-2 mt-2.5">
+                    <Text className="font-ibm text-xs text-slate-600 flex-1 pr-2">
+                      วันรับ: {order.pickup_date ? formatPickupDateThai(order.pickup_date) : 'ยังไม่กำหนด'}
+                    </Text>
+                    <View className="flex-row" style={{ gap: 6 }}>
+                      {PICKUP_CODE_VIEWABLE.includes(order.status) && order.pickup_date && (
+                        <TouchableOpacity onPress={() => showPickupCode(order)} className="bg-white border border-slate-200 py-1.5 px-3 rounded-lg">
+                          <Text className="font-ibm-bold text-[11px] text-slate-600">ดูรหัสรับ</Text>
+                        </TouchableOpacity>
+                      )}
+                      {PICKUP_DATE_EDITABLE.includes(order.status) && (
+                        <TouchableOpacity onPress={() => openPickupDate(Number(order.id), order.order_no, order.pickup_date)} className="bg-white border border-slate-200 py-1.5 px-3 rounded-lg">
+                          <Text className="font-ibm-bold text-[11px] text-slate-600">เปลี่ยนวันรับ</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  </View>
+                )}
 
                 {order.delivery_method === 'home' && order.status === 'shipped' && (
                   <View className="flex-row items-center justify-between bg-slate-50 rounded-xl px-3 py-2 mt-2.5">
@@ -351,6 +516,32 @@ export default function AdminOrdersScreen() {
               className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-5"
               style={{ minHeight: 90 }}
             />
+            {needsCostBearer(cancelTarget) && (
+              <View className="mb-5">
+                <Text className="font-ibm-bold text-xs text-slate-600 mb-1">ผู้รับต้นทุน (จำเป็น)</Text>
+                <Text className="font-ibm text-[11px] text-amber-700 mb-2">
+                  คำสั่งซื้อโรงเรียนนี้อาจโอนเงินให้ร้านแล้ว เลือกว่าใครรับภาระการคืนเงินครั้งนี้ (บันทึกในรายงานและตรวจสอบได้)
+                </Text>
+                {COST_BEARER_OPTIONS.map((opt) => {
+                  const active = cancelBearer === opt.value;
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      onPress={() => setCancelBearer(opt.value)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: active }}
+                      className={`flex-row items-start rounded-xl border p-3 mb-2 ${active ? 'border-[#5b8c4d] bg-[#e2edd9]' : 'border-slate-200 bg-white'}`}
+                    >
+                      <FontAwesome name={active ? 'dot-circle-o' : 'circle-o'} size={16} color={active ? '#5b8c4d' : '#94a3b8'} />
+                      <View className="flex-1 ml-3">
+                        <Text className="font-ibm-bold text-xs text-slate-800">{opt.label}</Text>
+                        <Text className="font-ibm text-[11px] text-slate-500 mt-0.5">{opt.hint}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
             <TouchableOpacity
               onPress={submitCancel}
               disabled={isCancelling}
@@ -403,6 +594,52 @@ export default function AdminOrdersScreen() {
                 <Text className="font-ibm-bold text-sm text-white">
                   {resolveTarget?.decision === 'refund' ? 'ยืนยันคืนเงินให้ผู้ซื้อ' : 'ยืนยันปฏิเสธคำขอ'}
                 </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal visible={!!pickupTarget} animationType="slide" transparent onRequestClose={() => setPickupTarget(null)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-black/40 justify-end">
+          <View className="bg-white rounded-t-xl px-5 pt-6 pb-10">
+            <View className="flex-row items-center justify-between mb-3">
+              <Text className="font-ibm-bold text-base text-slate-800">กำหนดวันรับ {pickupTarget?.orderNo}</Text>
+              <TouchableOpacity onPress={() => setPickupTarget(null)} accessibilityRole="button" accessibilityLabel="ปิด">
+                <FontAwesome name="times" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            </View>
+            <Text className="font-ibm text-xs text-slate-500 mb-3">
+              ระบบจะออกรหัสรับใหม่ให้ออเดอร์นี้ และข้ามเพดานรอบรับได้ วันที่ต้องเป็นวันทำการและไม่ย้อนหลัง
+            </Text>
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">วันรับ (YYYY-MM-DD)</Text>
+            <TextInput
+              value={pickupDateInput}
+              onChangeText={setPickupDateInput}
+              placeholder="เช่น 2026-10-22"
+              placeholderTextColor="#94a3b8"
+              keyboardType="numbers-and-punctuation"
+              autoCapitalize="none"
+              accessibilityLabel="วันรับสินค้า"
+              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-3"
+            />
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">เหตุผล (อย่างน้อย 3 ตัวอักษร)</Text>
+            <TextInput
+              value={pickupReasonInput}
+              onChangeText={setPickupReasonInput}
+              placeholder="เช่น ลูกค้าขอเปลี่ยนวัน"
+              placeholderTextColor="#94a3b8"
+              accessibilityLabel="เหตุผลการเปลี่ยนวันรับ"
+              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-5"
+            />
+            <TouchableOpacity
+              onPress={submitPickupDate}
+              disabled={isSavingPickup}
+              accessibilityRole="button"
+              className={`py-4 rounded-xl items-center ${isSavingPickup ? 'bg-slate-300' : 'bg-[#6b9649]'}`}
+            >
+              {isSavingPickup ? <ActivityIndicator color="white" /> : (
+                <Text className="font-ibm-bold text-sm text-white">บันทึกวันรับ</Text>
               )}
             </TouchableOpacity>
           </View>

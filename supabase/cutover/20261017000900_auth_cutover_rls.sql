@@ -143,9 +143,12 @@ $$;
 create or replace function app._cutover_client_allowlist()
 returns text[]
 language sql
-immutable
+stable
 as $$
-  select array[
+  -- ค่าเดิม (wrapper/ฟังก์ชันระบบ) ∪ ทะเบียน app.client_rpc_registry − signature ที่ถูกแทนที่ (supersedes)
+  -- signature ที่ไม่มีฟังก์ชันจริงยังคงอยู่ใน list (เพื่อให้ self-check ตรวจจับ)
+  with cand as (
+    select unnest(array[
     'public.create_order(jsonb,text,text,text)', 'public.get_payment(integer)', 'public.get_seller_orders()',
     'public.seller_confirm_order(integer)', 'public.seller_mark_dropoff(integer)',
     'public.buyer_confirm_received(integer)', 'public.request_return(integer,text)',
@@ -161,7 +164,17 @@ as $$
     'public.admin_list_shop_requests(text)', 'public.admin_review_shop(integer,text,text)',
     'public.admin_set_user_status(integer,text,text,boolean)',
     'public.get_upload_limits()'
-  ]::text[];
+  ]::text[]) as sig
+    union
+    select r.sig from app.client_rpc_registry r
+  )
+  select coalesce(array_agg(c.sig order by c.sig), array[]::text[])
+  from cand c
+  -- ตัด signature ที่ถูกแทนที่ออก (เทียบเป็นข้อความ เพื่อให้ใช้ได้แม้ฟังก์ชันเดิมถูก drop แล้ว — PORT-V3-PLAN §3.1 ก)
+  where c.sig not in (
+          select r.supersedes from app.client_rpc_registry r
+          where r.supersedes is not null
+        );
 $$;
 
 -- ----------------------------------------------------------------------------
@@ -373,7 +386,7 @@ begin
       create view public.v_products_with_shop as
       select
         p.id, p.name, p.price, p.image_url, p.sold,
-        s.shop_name, p.stock, p.status, p.is_promoted, p.created_at
+        s.shop_name, p.stock, p.status, p.is_promoted, p.created_at, s.id as shop_id
       from public.products p
       left join public.users u on u.username = p.added_by
       left join public.shops s on s.user_id = u.id
@@ -735,6 +748,33 @@ begin
 end;
 $$;
 
+-- 14c) ฟังก์ชันภายใน (_*) และ trigger function ใน public ที่ไม่อยู่ใน allow-list: ไม่ให้ PUBLIC/anon
+--      (authenticated คงสิทธิ์เฉพาะ _app_version_num ที่ CHECK constraint ของ system_settings เรียกระหว่าง admin แก้ค่า)
+do $$
+declare
+  r record;
+  v_allow oid[] := array(
+    select to_regprocedure(sig)::oid from unnest(app._cutover_client_allowlist()) sig
+    where to_regprocedure(sig) is not null
+  );
+begin
+  for r in
+    select p.oid, p.proname::text as fname, pg_get_function_identity_arguments(p.oid) as fargs
+    from pg_catalog.pg_proc p
+    join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and not (p.oid = any (v_allow))
+      and (p.proname like '\_%' or p.prorettype = 'trigger'::regtype)
+      and not exists (select 1 from pg_catalog.pg_depend d where d.objid = p.oid and d.deptype = 'e')
+  loop
+    execute format('revoke all on function public.%I(%s) from public, anon', r.fname, r.fargs);
+    if r.fname = '_app_version_num' then
+      execute format('grant execute on function public.%I(%s) to authenticated', r.fname, r.fargs);
+    end if;
+  end loop;
+end;
+$$;
+
 -- ----------------------------------------------------------------------------
 -- 15) service-only: svc_* และ RPC ฝั่งระบบ — anon/authenticated ไม่มีสิทธิ์, service_role มีสิทธิ์
 -- ----------------------------------------------------------------------------
@@ -762,42 +802,30 @@ $$;
 -- 16) Wrapper (identity-free) ที่ต้องเรียกได้โดย authenticated (ยืนยันหลังเพิกถอน)
 -- ----------------------------------------------------------------------------
 
+-- ----------------------------------------------------------------------------
+-- 16) Wrapper / ทะเบียน RPC (allow-list) ที่ client เรียกได้: authenticated (+ anon เฉพาะ anon_ok)
+-- ----------------------------------------------------------------------------
+
 do $$
 declare
   v_sig text;
-  v_missing text[] := array[]::text[];
-  v_grants text[] := array[
-    'public.create_order(jsonb,text,text,text)', 'public.get_payment(integer)', 'public.get_seller_orders()',
-    'public.seller_confirm_order(integer)', 'public.seller_mark_dropoff(integer)',
-    'public.buyer_confirm_received(integer)', 'public.request_return(integer,text)',
-    'public.get_my_bank_account()', 'public.upsert_my_bank_account(text,text,text)',
-    'public.create_ticket(text,text,text)', 'public.get_my_profile()',
-    'public.get_pickup_orders()', 'public.staff_receive_order(integer)', 'public.staff_reject_order(integer,text)',
-    'public.cancel_order(integer,text)', 'public.admin_resolve_return(integer,text,text)',
-    'public.admin_set_auto_close(integer,timestamptz)', 'public.admin_set_user_level(integer,text)',
-    'public.admin_list_payouts(text)', 'public.admin_retry_payout(integer)',
-    'public.admin_mark_payout_paid(integer,text)', 'public.admin_reconciliation(date)',
-    'public.seller_adjust_stock(integer,integer,text,text)', 'public.get_stock_movements(integer,integer)',
-    'public.submit_shop_application(jsonb)', 'public.get_my_shop()', 'public.get_my_shop_followers()',
-    'public.admin_list_shop_requests(text)', 'public.admin_review_shop(integer,text,text)',
-    'public.admin_set_user_status(integer,text,text,boolean)'
-  ];
+  v_anon boolean;
 begin
-  foreach v_sig in array v_grants loop
+  foreach v_sig in array app._cutover_client_allowlist() loop
     if to_regprocedure(v_sig) is null then
-      v_missing := array_append(v_missing, v_sig);
-    else
-      execute format('grant execute on function %s to authenticated', v_sig);
-      execute format('revoke all on function %s from anon', v_sig);
+      raise exception 'cutover: ไม่พบฟังก์ชันตาม allow-list/registry: %', v_sig
+        using errcode = 'P0002', detail = 'REGISTRY_SIGNATURE_MISSING';
+    end if;
+    -- get_upload_limits และ registry.anon_ok เท่านั้นที่ anon เรียกได้
+    v_anon := v_sig = 'public.get_upload_limits()' or exists (
+      select 1 from app.client_rpc_registry r where r.sig = v_sig and r.anon_ok
+    );
+    execute format('revoke all on function %s from public, anon', v_sig);
+    execute format('grant execute on function %s to authenticated', v_sig);
+    if v_anon then
+      execute format('grant execute on function %s to anon', v_sig);
     end if;
   end loop;
-  if array_length(v_missing, 1) > 0 then
-    raise exception 'cutover: ไม่พบ wrapper ที่ต้องมี: %', v_missing
-      using errcode = 'P0002', detail = 'WRAPPER_MISSING';
-  end if;
-
-  -- get_upload_limits เป็น RPC เดียวที่ anon เรียกได้
-  execute 'grant execute on function public.get_upload_limits() to anon, authenticated';
 end;
 $$;
 
@@ -880,9 +908,28 @@ begin
   end loop;
 
   -- a) definer ที่เรียกได้จาก client ต้องอยู่ใน allow-list
-  if array_length(v_allow, 1) is distinct from array_length(app._cutover_client_allowlist(), 1) then
-    v_fail := array_append(v_fail, 'allowlist_signature_missing');
-  end if;
+  for r in select unnest(app._cutover_client_allowlist()) as s loop
+    if to_regprocedure(r.s) is null then
+      v_fail := array_append(v_fail, 'registry_signature_missing:' || r.s);
+    end if;
+  end loop;
+  -- anon เรียกได้เฉพาะ get_upload_limits และ registry.anon_ok
+  for r in
+    select p.oid, p.proname::text as fname, pg_get_function_identity_arguments(p.oid) as fargs
+    from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')
+      and not exists (select 1 from pg_catalog.pg_depend d where d.objid = p.oid and d.deptype = 'e') -- ไม่รวมฟังก์ชันของ extension (เช่น pgcrypto)
+  loop
+    if not exists (
+      select 1 from (
+        select to_regprocedure('public.get_upload_limits()') as o
+        union all
+        select to_regprocedure(x.sig) from app.client_rpc_registry x where x.anon_ok
+      ) ok where ok.o = r.oid
+    ) then
+      v_fail := array_append(v_fail, 'anon_open:' || r.fname || '(' || r.fargs || ')');
+    end if;
+  end loop;
   for r in
     select p.oid, p.proname::text as fname, pg_get_function_identity_arguments(p.oid) as fargs
     from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
@@ -916,6 +963,15 @@ begin
           end if;
         end if;
       end loop;
+    end loop;
+  end loop;
+
+  -- c0) ทะเบียน RPC ไม่มีสิทธิ์ให้ client
+  foreach v_role in array v_roles loop
+    foreach v_priv in array v_all loop
+      if has_table_privilege(v_role, 'app.client_rpc_registry', v_priv) then
+        v_fail := array_append(v_fail, 'registry_client_privilege:' || v_role || ':' || v_priv);
+      end if;
     end loop;
   end loop;
 

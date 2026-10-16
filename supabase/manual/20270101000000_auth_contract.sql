@@ -146,7 +146,7 @@ begin
              where table_schema = 'public' and table_name = 'users' and column_name = 'password_hash') then
     raise exception 'contract self-check FAILED: users.password_hash ยังอยู่';
   end if;
-  if to_regprocedure('public.create_order(jsonb,text,text,text)') is null
+  if to_regprocedure('public.create_order(jsonb,text,text,text,text)') is null
      or to_regprocedure('public.get_my_profile()') is null then
     raise exception 'contract self-check FAILED: wrapper หายไป';
   end if;

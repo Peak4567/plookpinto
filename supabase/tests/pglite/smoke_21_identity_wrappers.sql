@@ -37,6 +37,23 @@ select public.upsert_my_bank_account(
   p_bank_code => 'SCB', p_account_no => '3333333333', p_account_name => 'Seller Two');
 
 -- ---------------------------------------------------------------------------
+-- BE-5: create_order (wrapper) ต้องยอมรับเอกสารปัจจุบันก่อน (app.require_consent) — ผู้ซื้อยอมรับทั้งหมดก่อนสั่งซื้อ
+do $t$
+declare
+  v_items jsonb;
+  v_user text;
+begin
+  foreach v_user in array array['t21_buyer', 't21_buyer2'] loop
+    perform test.login_as(v_user, true);
+    select jsonb_agg(jsonb_build_object('doc_type', d ->> 'doc_type', 'version', (d ->> 'version')::int))
+      into v_items
+    from jsonb_array_elements(public.get_current_legal_documents()) d;
+    perform public.accept_legal_documents(v_items, 'reaccept');
+  end loop;
+  perform test.logout();
+end
+$t$;
+
 -- Fixture: คำสั่งซื้อ 3 รายการ (ผ่าน wrapper ของผู้ซื้อ)
 --   A: buyer ซื้อ p1 จาก seller1 (school, 200)  B: buyer2 ซื้อ p2 จาก seller2 (home, 100)
 --   C: buyer ซื้อ p1 (school) — ใช้ทดสอบ cancel

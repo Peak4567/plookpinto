@@ -3,7 +3,7 @@
  * these instead of RPCs, so action names and I/O shapes live in one place (`src/types/api.ts`).
  *
  * `callEdge` unwraps the envelope and throws `ApiError`; resolve `ApiError.code` with `toThaiMessage`.
- * Consent (V3) is intentionally absent; see the `CONSENT HOOK` markers in the server function.
+ * Consent: `register` and `signup_complete` require the current terms/privacy versions (see types).
  */
 import { callEdge } from './core';
 import type {
@@ -29,6 +29,7 @@ import type {
   AuthRevokeDeviceInput,
   AuthRevokeDeviceOutput,
   AuthSignOutEverywhereOutput,
+  AuthSignupCompleteInput,
   AuthSignupCompleteOutput,
   AuthStepUpCompleteInput,
   AuthStepUpCompleteOutput,
@@ -45,8 +46,8 @@ export function authRegister(input: AuthRegisterInput): Promise<AuthRegisterOutp
 }
 
 /** Binds the freshly verified signup session. Requires the Bearer session from `verifyOtp`. */
-export function authSignupComplete(): Promise<AuthSignupCompleteOutput> {
-  return callEdge<AuthSignupCompleteOutput>(FN, { action: 'signup_complete' });
+export function authSignupComplete(input: AuthSignupCompleteInput): Promise<AuthSignupCompleteOutput> {
+  return callEdge<AuthSignupCompleteOutput>(FN, { action: 'signup_complete', ...input });
 }
 
 /**

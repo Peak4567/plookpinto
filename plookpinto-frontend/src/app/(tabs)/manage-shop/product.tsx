@@ -1,6 +1,6 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -11,7 +11,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ReviewList } from '../../../components/ReviewList';
+import { StarRating } from '../../../components/StarRating';
 import { useCart } from '../../../context/CartContext';
+import { getProductReviews, type ReviewItem, type ReviewSummary } from '../../../lib/api/reviews';
+import { toThaiMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
 
@@ -29,6 +33,7 @@ interface ProductData {
 }
 
 const APPROVED_STATUS = 'อนุมัติ';
+const REVIEW_PAGE_SIZE = 10;
 
 export default function ProductDetailScreen() {
   const router = useRouter();
@@ -122,6 +127,57 @@ export default function ProductDetailScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, retryKey]);
+
+  // Reviews for this product (get_product_reviews). Declared before the early returns below.
+  const reviewProductId = Number(id) > 0 ? Number(id) : null;
+  const [reviewSummary, setReviewSummary] = useState<ReviewSummary | null>(null);
+  const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsLoadingMore, setReviewsLoadingMore] = useState(false);
+  const [reviewsError, setReviewsError] = useState(false);
+  const [reviewsHasMore, setReviewsHasMore] = useState(false);
+  // Latest-request guard: a slow page for a previous product/offset never overwrites newer data.
+  const reviewsReqRef = useRef(0);
+
+  const loadReviews = useCallback(async (productId: number, offset: number) => {
+    const reqId = ++reviewsReqRef.current;
+    const isFirstPage = offset === 0;
+    if (isFirstPage) {
+      setReviewsLoading(true);
+      setReviewsError(false);
+    } else {
+      setReviewsLoadingMore(true);
+    }
+    try {
+      const res = await getProductReviews({ p_product_id: productId, p_limit: REVIEW_PAGE_SIZE, p_offset: offset });
+      if (reqId !== reviewsReqRef.current) return;
+      setReviewSummary(res.summary);
+      setReviewItems((prev) => (isFirstPage ? res.items : [...prev, ...res.items]));
+      setReviewsHasMore(res.items.length === REVIEW_PAGE_SIZE);
+    } catch (err) {
+      if (reqId !== reviewsReqRef.current) return;
+      // First-page failure replaces the list with a retry state; a failed "load more" keeps the
+      // items already shown and leaves the "ดูรีวิวเพิ่มเติม" button for another try.
+      if (isFirstPage) setReviewsError(true);
+      console.error('โหลดรีวิวสินค้าไม่สำเร็จ:', toThaiMessage(err));
+    } finally {
+      if (reqId === reviewsReqRef.current) {
+        setReviewsLoading(false);
+        setReviewsLoadingMore(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    setReviewSummary(null);
+    setReviewItems([]);
+    setReviewsHasMore(false);
+    if (reviewProductId === null) {
+      setReviewsLoading(false);
+      return;
+    }
+    void loadReviews(reviewProductId, 0);
+  }, [reviewProductId, loadReviews]);
 
   if (isLoading && !product) {
     return (
@@ -249,10 +305,15 @@ export default function ProductDetailScreen() {
             <Text className="font-ibm-bold text-[#5b8c4d] text-2xl">
               ฿{price.toLocaleString()}
             </Text>
-            <View className="flex-row items-center" style={{ gap: 4 }}>
-              <FontAwesome name="star" size={12} color="#f59e0b" />
-              <Text className="font-ibm text-slate-500 text-xs">4.9  (234 รีวิว)</Text>
-            </View>
+            {reviewSummary && reviewSummary.count > 0 && reviewSummary.avg_rating !== null ? (
+              <View className="flex-row items-center" style={{ gap: 4 }}>
+                <StarRating value={reviewSummary.avg_rating} size={12} />
+                <Text className="font-ibm-bold text-xs text-slate-700">{reviewSummary.avg_rating.toFixed(1)}</Text>
+                <Text className="font-ibm text-slate-400 text-xs">({reviewSummary.count} รีวิว)</Text>
+              </View>
+            ) : (
+              <Text className="font-ibm text-slate-400 text-xs">ยังไม่มีรีวิว</Text>
+            )}
           </View>
 
           {/* Tags */}
@@ -276,10 +337,7 @@ export default function ProductDetailScreen() {
             <Text style={{ fontSize: 16 }}>🌱</Text>
           </View>
           <View className="flex-1">
-            <Text className="font-ibm-bold text-slate-700 text-sm">ปลูกปิ่นโต</Text>
-            <Text className="font-ibm text-slate-400 text-[10px] mt-0.5">
-              {product.shop_name}  ·  คะแนน 4.9 ⭐
-            </Text>
+            <Text className="font-ibm-bold text-slate-700 text-sm">{product.shop_name ?? 'ร้านค้า'}</Text>
           </View>
           <FontAwesome name="chevron-right" size={12} color="#94a3b8" />
         </TouchableOpacity>
@@ -310,6 +368,25 @@ export default function ProductDetailScreen() {
         </View>
 
         <View className="h-2 bg-[#f5f5f5]" />
+
+        {/* ── Reviews ── */}
+        <View className="bg-[#f8f9fa] px-4 py-4">
+          <Text className="font-ibm-bold text-slate-800 text-sm mb-3">รีวิวจากผู้ซื้อ</Text>
+          <ReviewList
+            summary={reviewSummary}
+            items={reviewItems}
+            loading={reviewsLoading}
+            loadingMore={reviewsLoadingMore}
+            hasMore={reviewsHasMore}
+            error={reviewsError}
+            onRetry={() => {
+              if (reviewProductId !== null) void loadReviews(reviewProductId, reviewItems.length);
+            }}
+            onLoadMore={() => {
+              if (reviewProductId !== null) void loadReviews(reviewProductId, reviewItems.length);
+            }}
+          />
+        </View>
 
         {/* ── Quantity ── */}
         <View className="bg-white px-4 py-4 flex-row items-center justify-between">

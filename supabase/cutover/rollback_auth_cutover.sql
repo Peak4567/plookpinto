@@ -141,7 +141,7 @@ begin
     execute 'drop view public.v_products_with_shop';
     execute $v$
       create view public.v_products_with_shop as
-      select p.id, p.name, p.price, p.image_url, p.sold, s.shop_name, p.stock, p.status, p.is_promoted, p.created_at
+      select p.id, p.name, p.price, p.image_url, p.sold, s.shop_name, p.stock, p.status, p.is_promoted, p.created_at, s.id as shop_id
       from public.products p
       left join public.users u on u.username = p.added_by
       left join public.shops s on s.user_id = u.id
@@ -195,10 +195,31 @@ begin
 end;
 $$;
 
+-- 7b) ทะเบียน RPC (client_rpc_registry): คืนสิทธิ์ตามที่ migration ของแต่ละฟังก์ชันกำหนด (expand)
+--     ยกเว้น signature ที่ถูกแทนที่ (supersedes) และ anon เฉพาะ anon_ok
+do $$
+declare
+  r record;
+begin
+  for r in
+    select x.sig, x.anon_ok
+    from app.client_rpc_registry x
+    where not exists (select 1 from app.client_rpc_registry y where y.supersedes = x.sig)
+  loop
+    if to_regprocedure(r.sig) is not null then
+      execute format('grant execute on function %s to authenticated', r.sig);
+      if r.anon_ok then
+        execute format('grant execute on function %s to anon', r.sig);
+      end if;
+    end if;
+  end loop;
+end;
+$$;
+
 -- 8) ตรวจว่า wrapper ยังอยู่ (ไม่ถูกลบโดย rollback)
 do $$
 begin
-  if to_regprocedure('public.create_order(jsonb,text,text,text)') is null
+  if to_regprocedure('public.create_order(jsonb,text,text,text,text)') is null
      or to_regprocedure('public.get_my_profile()') is null then
     raise exception 'rollback: ไม่พบ wrapper ที่ควรคงอยู่ ตรวจสอบสถานะฐานข้อมูลก่อนดำเนินการต่อ';
   end if;

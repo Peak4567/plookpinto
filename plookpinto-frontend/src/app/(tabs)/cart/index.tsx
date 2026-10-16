@@ -4,9 +4,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCart } from '../../../context/CartContext';
 import { useRequireAuth } from '../../../hooks/useRequireAuth';
+import PickupPreviewCard from '../../../components/PickupPreviewCard';
 import { callRpc } from '../../../lib/api/core';
+import { previewCoupon, type CouponCartItem } from '../../../lib/api/coupons';
+import { previewPickupDate } from '../../../lib/api/pickup';
 import { toThaiMessage } from '../../../lib/errors';
 import { DELIVERY_METHOD_LABEL, type DeliveryMethod } from '../../../lib/shipping';
+import type { PickupPreview } from '../../../types/api';
 import { supabase } from '../../../lib/supabase';
 import { escapeLike, roundMoney } from '../../../lib/validate';
 
@@ -36,18 +40,23 @@ function DeliveryOption({
   method,
   subtitle,
   selected,
+  disabled = false,
   onPress,
 }: {
   method: DeliveryMethod;
   subtitle: string;
   selected: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
     <TouchableOpacity
       onPress={onPress}
+      disabled={disabled}
       activeOpacity={0.8}
-      className={`flex-1 rounded-xl border p-3 ${selected ? 'border-[#5b8c4d] bg-[#f1f5f2]' : 'border-slate-200 bg-white'}`}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, disabled }}
+      className={`flex-1 rounded-xl border p-3 ${selected ? 'border-[#5b8c4d] bg-[#f1f5f2]' : 'border-slate-200 bg-white'} ${disabled ? 'opacity-50' : ''}`}
     >
       <View className="flex-row items-center justify-between mb-2">
         <FontAwesome name={method === 'home' ? 'truck' : 'graduation-cap'} size={16} color={selected ? '#5b8c4d' : '#94a3b8'} />
@@ -66,6 +75,16 @@ type AppliedPromo = {
   min_order_amount: number;
 };
 
+/**
+ * Coupon (`coupons` table, FE-4) applied to the cart. `discount` is the server quote for the cart
+ * at the time of the last check; it is re-checked whenever the cart changes. Only ONE of
+ * promo / coupon can be applied (server: PROMO_COUPON_EXCLUSIVE).
+ */
+type AppliedCoupon = {
+  code: string;
+  discount: number;
+};
+
 /** Discount is recomputed from the CURRENT subtotal, so editing the cart after applying a code stays correct. */
 function promoDiscount(promo: AppliedPromo, subtotal: number): number {
   if (subtotal < promo.min_order_amount) return 0;
@@ -76,6 +95,10 @@ function promoDiscount(promo: AppliedPromo, subtotal: number): number {
   return roundMoney(Math.max(0, Math.min(raw, subtotal)));
 }
 
+function toCouponItems(list: { product_id: number; qty: number }[]): CouponCartItem[] {
+  return list.map((i) => ({ product_id: i.product_id, qty: i.qty }));
+}
+
 export default function CartScreen() {
   const router = useRouter();
   const { items, loaded, setQty, removeItem, subtotal, clearCart, replaceItems } = useCart();
@@ -83,9 +106,11 @@ export default function CartScreen() {
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const appliedPromoRef = useRef<AppliedPromo | null>(null);
+  const appliedCouponRef = useRef<AppliedCoupon | null>(null);
 
   const [promoCode, setPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('school');
@@ -93,12 +118,51 @@ export default function CartScreen() {
   const [sellerCount, setSellerCount] = useState(0);
   const [shippingAddress, setShippingAddress] = useState<string | null>(null);
   const [isAddressLoading, setIsAddressLoading] = useState(false);
+  const [pickupPreview, setPickupPreview] = useState<PickupPreview | null>(null);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
 
   appliedPromoRef.current = appliedPromo;
+  appliedCouponRef.current = appliedCoupon;
+  // School delivery is blocked when the owner switch is off or orders are paused (preview.enabled=false).
+  const schoolBlocked = pickupPreview !== null && !pickupPreview.enabled;
+  // Checkout/apply guards: a ref flips synchronously so a double tap cannot fire a second request.
+  const checkoutLockRef = useRef(false);
+  const applyLockRef = useRef(false);
+
+  // Blocked school delivery (switch off / orders paused) must not stay selected: fall back to home.
+  useEffect(() => {
+    if (schoolBlocked && deliveryMethod === 'school') setDeliveryMethod('home');
+  }, [schoolBlocked, deliveryMethod]);
   const discount = appliedPromo ? promoDiscount(appliedPromo, subtotal) : 0;
+  const couponDiscount = appliedCoupon ? Math.min(appliedCoupon.discount, Math.max(subtotal - discount, 0)) : 0;
   const productIdKey = items.map((i) => i.product_id).join(',');
+  const cartKey = items.map((i) => `${i.product_id}x${i.qty}`).join(',');
   const shippingTotal = deliveryMethod === 'home' ? homeFee * sellerCount : 0;
-  const total = Math.max(subtotal - discount, 0) + shippingTotal;
+  const total = Math.max(subtotal - discount - couponDiscount, 0) + shippingTotal;
+
+  // Re-quote an applied coupon whenever the cart changes (qty, removals, price updates).
+  useEffect(() => {
+    const current = appliedCouponRef.current;
+    if (!current || itemsRef.current.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await previewCoupon(current.code, toCouponItems(itemsRef.current));
+        if (cancelled) return;
+        if (res.valid) {
+          setAppliedCoupon({ code: res.code, discount: res.discount_total });
+        } else {
+          setAppliedCoupon(null);
+          Alert.alert('คูปองถูกยกเลิก', res.message ?? 'คูปองนี้ใช้กับตะกร้าปัจจุบันไม่ได้แล้ว');
+        }
+      } catch {
+        // transient failure: keep the last quote; checkout re-validates on the server anyway
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [cartKey]);
 
   useEffect(() => {
     const loadFee = async () => {
@@ -160,6 +224,24 @@ export default function CartScreen() {
     }, [deliveryMethod, loadShippingAddress])
   );
 
+  // Estimate of the school pickup date for the current cart (preview only; the real date is set at payment).
+  const loadPickupPreview = useCallback(async () => {
+    setIsPreviewLoading(true);
+    try {
+      setPickupPreview(await previewPickupDate());
+    } catch {
+      setPickupPreview(null);
+    } finally {
+      setIsPreviewLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (ready) loadPickupPreview();
+    }, [ready, loadPickupPreview])
+  );
+
   // Re-check the cart against the DB every time this screen gains focus: prices, stock and
   // products that were unpublished since they were added are updated or removed.
   useFocusEffect(
@@ -218,8 +300,14 @@ export default function CartScreen() {
     }, [loaded, replaceItems])
   );
 
+  /**
+   * One input for both code kinds. A code found in the legacy `promo_codes` table is applied as a
+   * promo (school-funded, unchanged). Otherwise the code is checked as a coupon on the server
+   * (`preview_coupon`). Codes are unique across both tables (`coupon_assert_code_free`).
+   */
   const handleApplyPromo = async () => {
-    if (!promoCode.trim()) return;
+    if (!promoCode.trim() || applyLockRef.current) return;
+    applyLockRef.current = true;
     setIsApplyingPromo(true);
     try {
       const { data: promo, error } = await supabase
@@ -229,33 +317,47 @@ export default function CartScreen() {
         .eq('is_active', true)
         .maybeSingle();
 
-      if (error || !promo) throw new Error('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
-      if (promo.expires_at && new Date(promo.expires_at) <= new Date()) {
-        throw new Error('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
-      }
-      if (subtotal < Number(promo.min_order_amount)) {
-        throw new Error(`ยอดสั่งซื้อขั้นต่ำ ฿${Number(promo.min_order_amount).toLocaleString()} จึงจะใช้โค้ดนี้ได้`);
+      if (!error && promo) {
+        if (promo.expires_at && new Date(promo.expires_at) <= new Date()) {
+          throw new Error('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
+        }
+        if (subtotal < Number(promo.min_order_amount)) {
+          throw new Error(`ยอดสั่งซื้อขั้นต่ำ ฿${Number(promo.min_order_amount).toLocaleString()} จึงจะใช้โค้ดนี้ได้`);
+        }
+
+        const rule: AppliedPromo = {
+          code: promo.code,
+          discount_type: promo.discount_type,
+          discount_value: Number(promo.discount_value),
+          min_order_amount: Number(promo.min_order_amount) || 0,
+        };
+        const discountValue = promoDiscount(rule, subtotal);
+
+        setAppliedCoupon(null);
+        setAppliedPromo(rule);
+        Alert.alert('สำเร็จ', `ใช้โค้ด ${promo.code} แล้ว ได้ส่วนลด ฿${discountValue.toLocaleString()}`);
+        return;
       }
 
-      const rule: AppliedPromo = {
-        code: promo.code,
-        discount_type: promo.discount_type,
-        discount_value: Number(promo.discount_value),
-        min_order_amount: Number(promo.min_order_amount) || 0,
-      };
-      const discountValue = promoDiscount(rule, subtotal);
+      const quote = await previewCoupon(promoCode.trim(), toCouponItems(itemsRef.current));
+      if (!quote.valid) {
+        throw new Error(quote.message ?? 'โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
+      }
 
-      setAppliedPromo(rule);
-      Alert.alert('สำเร็จ', `ใช้โค้ด ${promo.code} แล้ว ได้ส่วนลด ฿${discountValue.toLocaleString()}`);
-    } catch (error) {
       setAppliedPromo(null);
+      setAppliedCoupon({ code: quote.code, discount: quote.discount_total });
+      Alert.alert('สำเร็จ', `ใช้คูปอง ${quote.code} แล้ว ได้ส่วนลด ฿${quote.discount_total.toLocaleString()}`);
+    } catch (error) {
+      // A newly typed invalid code must not clear a code that is already applied.
       Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถใช้โค้ดได้');
     } finally {
+      applyLockRef.current = false;
       setIsApplyingPromo(false);
     }
   };
 
   const handleCheckout = async () => {
+    if (checkoutLockRef.current) return;
     if (!ready || !profile) {
       Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนสั่งซื้อสินค้าครับ');
       return;
@@ -264,7 +366,12 @@ export default function CartScreen() {
       Alert.alert('ผิดพลาด', 'กรุณาเพิ่มที่อยู่จัดส่งก่อน');
       return;
     }
+    if (deliveryMethod === 'school' && schoolBlocked) {
+      Alert.alert('ปิดรับสินค้าที่โรงเรียน', 'ขณะนี้ปิดรับสินค้าที่โรงเรียนชั่วคราว กรุณาเลือกจัดส่งถึงบ้าน');
+      return;
+    }
 
+    checkoutLockRef.current = true;
     setIsCheckingOut(true);
     try {
       const data = await callRpc<{ payment?: { id?: number } }>('create_order', {
@@ -272,17 +379,20 @@ export default function CartScreen() {
         p_promo_code: appliedPromo?.code || null,
         p_shipping_address: deliveryMethod === 'home' ? shippingAddress : null,
         p_delivery_method: deliveryMethod,
+        p_coupon_code: appliedCoupon?.code || null,
       });
 
       const paymentId = data?.payment?.id;
       if (!paymentId) throw new Error('ไม่พบรายการชำระเงิน กรุณาตรวจสอบที่หน้าประวัติการสั่งซื้อ');
       clearCart();
       setAppliedPromo(null);
+      setAppliedCoupon(null);
       setPromoCode('');
       router.replace(`/payment/${paymentId}` as any);
     } catch (error) {
       Alert.alert('สั่งซื้อไม่สำเร็จ', toThaiMessage(error));
     } finally {
+      checkoutLockRef.current = false;
       setIsCheckingOut(false);
     }
   };
@@ -356,7 +466,7 @@ export default function CartScreen() {
               <TextInput
                 value={promoCode}
                 onChangeText={setPromoCode}
-                placeholder="กรอกโค้ดส่วนลด"
+                placeholder="กรอกโค้ดส่วนลด / คูปอง"
                 placeholderTextColor="#a0aec0"
                 autoCapitalize="characters"
                 className="flex-1 ml-2.5 font-ibm-bold text-sm text-slate-800"
@@ -371,13 +481,31 @@ export default function CartScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            <TouchableOpacity
+              onPress={() => router.push('/coupons' as any)}
+              accessibilityRole="link"
+              className="flex-row items-center justify-between px-1 py-2.5"
+            >
+              <View className="flex-row items-center">
+                <FontAwesome name="ticket" size={13} color="#5b8c4d" />
+                <Text className="font-ibm-bold text-xs text-[#5b8c4d] ml-2">คูปองของฉัน</Text>
+              </View>
+              <FontAwesome name="chevron-right" size={11} color="#cbd5e1" />
+            </TouchableOpacity>
 
             <Text className="font-ibm-bold text-slate-800 text-sm mt-5 mb-2">วิธีรับสินค้า</Text>
             <View className="flex-row gap-2.5">
               <DeliveryOption
                 method="school"
-                subtitle="ไม่มีค่าส่ง · รับได้ช่วง 15:30–17:30 น."
+                subtitle={
+                  schoolBlocked
+                    ? 'ขณะนี้ปิดรับชั่วคราว'
+                    : pickupPreview
+                      ? `ไม่มีค่าส่ง · รับได้ ${pickupPreview.pickup_start_time}–${pickupPreview.pickup_deadline_time} น.`
+                      : 'ไม่มีค่าส่ง · รับที่โรงเรียน'
+                }
                 selected={deliveryMethod === 'school'}
+                disabled={schoolBlocked}
                 onPress={() => setDeliveryMethod('school')}
               />
               <DeliveryOption
@@ -387,6 +515,14 @@ export default function CartScreen() {
                 onPress={() => setDeliveryMethod('home')}
               />
             </View>
+
+            {(deliveryMethod === 'school' || schoolBlocked) && (
+              <PickupPreviewCard
+                preview={pickupPreview}
+                loading={isPreviewLoading}
+                onRetry={loadPickupPreview}
+              />
+            )}
 
             {deliveryMethod === 'home' && (
               <View className="bg-white rounded-xl border border-slate-200 p-3 mt-3">
@@ -419,6 +555,12 @@ export default function CartScreen() {
               <View className="flex-row justify-between mb-1">
                 <Text className="font-ibm text-slate-500 text-xs">ส่วนลด ({appliedPromo.code})</Text>
                 <Text className="font-ibm-bold text-red-500 text-xs">-฿{discount.toLocaleString()}</Text>
+              </View>
+            )}
+            {appliedCoupon && (
+              <View className="flex-row justify-between mb-1">
+                <Text className="font-ibm text-slate-500 text-xs">คูปอง ({appliedCoupon.code})</Text>
+                <Text className="font-ibm-bold text-red-500 text-xs">-฿{couponDiscount.toLocaleString()}</Text>
               </View>
             )}
             <View className="flex-row justify-between mb-1">

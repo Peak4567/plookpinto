@@ -53,6 +53,7 @@ const REASON_LABEL: Record<string, string> = {
   seller_restock: 'เติมสต็อก',
   seller_adjust: 'ปรับสต็อกโดยผู้ขาย',
   admin_adjust: 'ปรับสต็อกโดยแอดมิน',
+  qc_reject: 'ตัดสต็อกจากการตีกลับ (ตรวจรับสินค้า)',
 };
 
 /** Parses the adjust amount. "restock" must be a positive integer; "adjust" may start with "-" or "+". */

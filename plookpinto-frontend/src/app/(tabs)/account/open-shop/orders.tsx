@@ -2,6 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import ShipmentTracking from '../../../../components/ShipmentTracking';
 import { useRequireAuth } from '../../../../hooks/useRequireAuth';
 import { callRpc } from '../../../../lib/api/core';
 import { toThaiMessage } from '../../../../lib/errors';
@@ -291,6 +292,17 @@ export default function SellerOrdersScreen() {
                       <Text className="font-ibm-bold text-xs text-[#7c3aed] ml-2">
                         {CARRIER_LABEL[order.carrier || ''] || order.carrier} · {order.tracking_number}
                       </Text>
+                    </View>
+                  )}
+
+                  {order.tracking_number && !isSchool && (
+                    <View className="mt-2">
+                      <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">ติดตามพัสดุ</Text>
+                      <ShipmentTracking
+                        orderId={Number(order.id)}
+                        carrier={order.carrier}
+                        trackingNumber={order.tracking_number}
+                      />
                     </View>
                   )}
 

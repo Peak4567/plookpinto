@@ -31,6 +31,8 @@ interface ShopRow {
   id_card_url: string | null;
   selfie_url: string | null;
   farmer_registration_url: string | null;
+  /** Seller MOU version accepted when the application was sent (null = not accepted / older rows). */
+  mou_version?: number | null;
 }
 
 interface ShopRequestRow {
@@ -52,6 +54,7 @@ interface ShopRequest {
   owner_email: string;
   category: string;
   submitted_at: string;
+  mou_version: number | null;
   status: ShopStatus;
   reason?: string;
   docs: { label: string; path: string }[];
@@ -89,6 +92,7 @@ function toShopRequest(row: ShopRequestRow): ShopRequest {
     owner_email: owner?.email || '',
     category: shop.category || 'ไม่ระบุหมวดหมู่',
     submitted_at: String(shop.created_at).slice(0, 10),
+    mou_version: shop.mou_version ?? null,
     status: shop.status,
     reason: shop.reason || undefined,
     docs,
@@ -319,6 +323,17 @@ export default function AdminApproveShopsScreen() {
                       <View className="flex-row items-center bg-slate-50 px-2 py-1 rounded-xl mb-1">
                         <FontAwesome name="calendar" size={10} color="#64748b" />
                         <Text className="font-ibm text-[10px] text-slate-500 ml-1.5">{shop.submitted_at}</Text>
+                      </View>
+                      <View
+                        className={`flex-row items-center px-2 py-1 rounded-xl mb-1 ${shop.mou_version ? 'bg-emerald-50' : 'bg-amber-50'}`}
+                      >
+                        <FontAwesome name="file-text-o" size={10} color={shop.mou_version ? '#059669' : '#d97706'} />
+                        <Text
+                          className="font-ibm text-[10px] ml-1.5"
+                          style={{ color: shop.mou_version ? '#059669' : '#d97706' }}
+                        >
+                          {shop.mou_version ? `MOU เวอร์ชัน ${shop.mou_version}` : 'ยังไม่ได้ยอมรับ MOU'}
+                        </Text>
                       </View>
                     </View>
 

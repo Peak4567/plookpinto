@@ -17,12 +17,20 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { loginComplete } from '../../../lib/authFlow';
 import { authResendOtp, authSignupComplete } from '../../../lib/api/auth';
+import { ApiError } from '../../../lib/api/core';
 import { toThaiMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 const OTP_LENGTH = 6;
+
+/** Positive integer consent version from route params, or null when missing/invalid. */
+function toVersion(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n >= 1 ? n : null;
+}
 
 /**
  * Shared OTP screen (AUTH-MIGRATION-DESIGN §A.4, §K Q2):
@@ -40,12 +48,17 @@ export default function VerifyOtpScreen() {
     challenge_id?: string | string[];
     email?: string | string[];
     masked_email?: string | string[];
+    accepted_terms_version?: string | string[];
+    accepted_privacy_version?: string | string[];
   }>();
 
   const mode: 'login' | 'signup' = firstParam(rawParams.mode) === 'signup' ? 'signup' : 'login';
   const challengeId = firstParam(rawParams.challenge_id);
   const email = firstParam(rawParams.email);
   const maskedEmail = firstParam(rawParams.masked_email) || email;
+  // Consent versions chosen on the register screen; sent to signup_complete (server requires them).
+  const acceptedTermsVersion = toVersion(firstParam(rawParams.accepted_terms_version));
+  const acceptedPrivacyVersion = toVersion(firstParam(rawParams.accepted_privacy_version));
 
   const [code, setCode] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
@@ -105,6 +118,10 @@ export default function VerifyOtpScreen() {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลการยืนยันตัวตน กรุณาเริ่มต้นใหม่');
       return;
     }
+    if (mode === 'signup' && (acceptedTermsVersion === null || acceptedPrivacyVersion === null)) {
+      Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลการยอมรับเอกสาร กรุณาลงทะเบียนใหม่');
+      return;
+    }
 
     verifyingRef.current = true;
     setIsVerifying(true);
@@ -122,7 +139,10 @@ export default function VerifyOtpScreen() {
 
       try {
         if (mode === 'signup') {
-          const { profile } = await authSignupComplete();
+          const { profile } = await authSignupComplete({
+            accepted_terms_version: acceptedTermsVersion ?? 0,
+            accepted_privacy_version: acceptedPrivacyVersion ?? 0,
+          });
           sessionPendingBindRef.current = false;
           setAuthBindPending(false);
           if (!mountedRef.current) return;
@@ -137,7 +157,15 @@ export default function VerifyOtpScreen() {
         router.replace('/home');
       } catch (bindErr) {
         await dropPendingSession();
-        Alert.alert('ผิดพลาด', toThaiMessage(bindErr));
+        if (bindErr instanceof ApiError && bindErr.code === 'CONSENT_OUTDATED') {
+          // The account exists but no consent was recorded. After login the app asks the user
+          // to accept the new versions (ConsentGate), so send them to login instead of register.
+          Alert.alert('เอกสารมีการอัปเดต', 'เอกสารกฎหมายมีการปรับปรุง กรุณาเข้าสู่ระบบแล้วยอมรับเอกสารฉบับใหม่', [
+            { text: 'ตกลง', onPress: () => router.replace('/login') },
+          ]);
+        } else {
+          Alert.alert('ผิดพลาด', toThaiMessage(bindErr));
+        }
       }
     } finally {
       setAuthBindPending(false);

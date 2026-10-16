@@ -18,15 +18,15 @@ const ACCOUNT_ITEMS: SettingsItem[] = [
 const PREFERENCE_ITEMS: SettingsItem[] = [
   { id: 'chat-settings', title: 'การตั้งค่าแชท', icon: 'comment-o' },
   { id: 'order-settings', title: 'การตั้งค่าคำสั่งซื้อ', icon: 'list-alt' },
-  { id: 'notifications', title: 'การแจ้งเตือน', icon: 'bell-o' },
-  { id: 'privacy', title: 'ความเป็นส่วนตัว', icon: 'lock' },
+  { id: 'notifications', title: 'การแจ้งเตือน', icon: 'bell-o', href: '/account/notifications' },
+  { id: 'privacy', title: 'ความเป็นส่วนตัว', icon: 'lock', href: '/account/privacy' },
   { id: 'language', title: 'ภาษา', icon: 'globe' },
 ];
 
 const SUPPORT_ITEMS: SettingsItem[] = [
   { id: 'help', title: 'ศูนย์ช่วยเหลือ', icon: 'support', href: '/help-center' },
-  { id: 'rules', title: 'กฎข้อบังคับ', icon: 'gavel' },
-  { id: 'policy', title: 'นโยบาย PlookPinto', icon: 'file-text-o' },
+  { id: 'rules', title: 'ข้อกำหนดการใช้งาน', icon: 'gavel', href: '/legal/terms' },
+  { id: 'policy', title: 'นโยบาย PlookPinto', icon: 'file-text-o', href: '/legal/privacy' },
   { id: 'rate', title: 'ให้คะแนนแอพ', icon: 'star-o' },
   { id: 'about', title: 'เกี่ยวกับ', icon: 'info-circle' },
 ];

@@ -157,3 +157,29 @@ node run.mjs --second-pass --smoke
 **ผลทดสอบ WP-1**
 - `node run.mjs --second-pass --smoke`: exit 0, smoke_00/10/11 รวม 34 PASSED, migration ทั้งหมดรันซ้ำได้
 - การทดสอบพฤติกรรมเพิ่มเติม (สคริปต์ชั่วคราว ไม่ได้เก็บในรีโป): สิทธิ์ anon/authenticated ของ helper, svc, `password_hash`, trusted device (hash only, 30 วัน, revoke), step-up (ใช้ครั้งเดียว, 10 นาที), ledger ธนาคารไม่มีเลขเต็ม ผ่านทั้งหมด (สิ่งที่ยังไม่บังคับก่อน cutover คือ RLS ของ `users`)
+
+## 8. ดัชนี RPC ของ migration ชุด V3 (`20261018*`)
+
+สรุปจากหัวไฟล์และนิยามใน `supabase/migrations/20261018*.sql` เรียงตามลำดับการรัน
+รายละเอียดสัญญา (request/response/error) อยู่ในไฟล์ migration และ `docs/PORT-V3-PLAN.md`
+ตัวที่ระบุ "(แทนที่)" คือนิยามเดิมถูกเขียนทับ (คัดนิยามล่าสุดแล้ว) ตัวที่ขึ้นต้น `svc_` เรียกได้เฉพาะ service_role
+
+| Migration | วัตถุประสงค์ | RPC ที่เกี่ยวข้อง |
+|---|---|---|
+| `20261018000050_client_rpc_registry` | ทะเบียน RPC ที่ client เรียกได้ (ใช้ตอน cutover) | helper `app.register_client_rpc` (ไม่มี RPC ฝั่งแอป) |
+| `20261018000100_v3_orders_columns` | คอลัมน์การตั้งค่าและออเดอร์สำหรับรับที่โรงเรียน, วันปิด, รหัสรับ, เหตุการณ์รอบรับ | ไม่มี RPC (ตาราง `closed_dates`, `pickup_codes`, `pickup_events` และ trigger กันคอลัมน์ป้องกัน) |
+| `20261018000200_pickup_core` | จัดรอบรับ, รหัส 4 หลัก, ตรวจวันทำการ, ดูรอบ/ทำเครื่องหมายถึงแล้ว, วันปิด, ค่าตั้งค่าสาธารณะ | `preview_pickup_date`, `mark_order_arrived`, `get_order_pickup`, `admin_set_pickup_date`, `admin_list_unscheduled_pickups`, `list_closed_dates`, `admin_set_closed_date`, `admin_remove_closed_date`, `get_public_settings`, `confirm_payment` (แทนที่) |
+| `20261018000300_pickup_staff_ops` | งานหน้างานที่โรงเรียน: ส่งมอบด้วยรหัส, ผู้ซื้อยืนยันรับเอง, ของไม่ถูกรับ, เลื่อนรอบ, ปิดวันอัตโนมัติ | `staff_list_pickup_orders`, `staff_pack_list`, `staff_handover_order`, `staff_mark_unclaimed`, `staff_postpone_order`, `buyer_confirm_received`, `auto_complete_orders`, `svc_close_pickup_day` |
+| `20261018000400_legal_consent` | เอกสารกฎหมาย (เพิ่มได้อย่างเดียว), การยอมรับ, MOU ผู้ขาย, บังคับยอมรับก่อนใช้งาน | `get_current_legal_documents`, `get_legal_document`, `accept_legal_documents`, `get_my_consents`, `admin_list_legal_versions`, `admin_publish_legal_document`, `get_my_profile`, `submit_shop_application` (แทนที่), `svc_get_current_legal_versions`, `svc_record_consents` |
+| `20261018000500_push_outbox` | ลงทะเบียนโทเคน push, คิวแจ้งเตือน, ส่งผ่าน service | `register_push_token`, `unregister_push_token`, `svc_outbox_claim`, `svc_outbox_report`, `svc_outbox_cleanup` |
+| `20261018000600_inbox` | กล่องข้อความในแอป, นับยังไม่อ่าน, ประกาศจากแอดมิน | `list_my_inbox`, `get_inbox_unread_count`, `mark_inbox_read`, `mark_all_inbox_read`, `admin_send_announcement`, `admin_list_announcements`, `admin_delete_announcement`, `admin_search_users_for_announcement` |
+| `20261018000650_order_notify_triggers` | trigger ส่งแจ้งเตือนเมื่อสถานะออเดอร์/การจ่าย/เหตุการณ์รับเปลี่ยน, เตือนรับของ, ตั้งค่าระบบฝั่งแอดมิน | `svc_enqueue_pickup_reminders`, `admin_update_system_settings` (แทนที่) |
+| `20261018000700_coupons_checkout` | คูปองร้าน/โรงเรียน, สูตรยอดและ payout, จอง/คืนโควตา, สร้าง/ยกเลิกออเดอร์ใหม่, รายงานกระทบยอดและ subsidy | `create_order` (แทนที่), `cancel_order` (แทนที่), `preview_coupon`, `list_my_coupons`, `seller_create_coupon`, `seller_list_coupons`, `seller_set_coupon_active`, `seller_list_payout_adjustments`, `admin_create_coupon`, `admin_set_coupon_enabled`, `admin_void_coupon`, `admin_list_coupons`, `admin_list_payout_adjustments`, `admin_reconciliation`, `admin_subsidy_report`, `get_public_settings` (แทนที่) |
+| `20261018000900_account_deletion` | ขอลบบัญชี → แอดมินอนุมัติ → ปกปิดข้อมูลส่วนตัว | `request_account_deletion`, `cancel_account_deletion_request`, `get_my_deletion_request`, `admin_list_deletion_requests`, `admin_process_deletion`, `svc_mark_deletion_cleanup_done` |
+| `20261018001000_qc` | QC รับ/ตีกลับสินค้า (ตัดสต็อกผ่าน ledger, กันซ้ำด้วย uuid) | `list_qc_criteria`, `admin_upsert_qc_criteria`, `staff_search_products`, `staff_record_qc`, `staff_list_qc_records`, `admin_list_qc_records`, `admin_ack_qc_shortfall`, `admin_qc_shop_stats` |
+| `20261018001100_reviews` | รีวิวสินค้าและคะแนนร้าน, ร้านตอบกลับ, แอดมินซ่อน/จัดการรีวิว | `list_my_reviewable_items`, `upsert_product_review`, `delete_my_review`, `get_product_reviews`, `get_shop_rating_summary`, `get_shop_ratings`, `seller_reply_review`, `seller_list_reviews`, `admin_list_reviews`, `admin_moderate_review` |
+| `20261018001200_ai_chat` | ผู้ช่วย AI: ตั้งค่า, คีย์ OpenRouter ใน Vault, โควตาต่อวัน, ประวัติแชท | `get_ai_settings`, `admin_update_ai_settings`, `admin_set_ai_api_key`, `admin_clear_ai_api_key`, `list_my_ai_sessions`, `get_ai_session_messages`, `delete_my_ai_session`, `svc_ai_get_runtime_config`, `svc_ai_usage_reserve`, `svc_ai_usage_add_tokens`, `svc_ai_session_history`, `svc_ai_append_exchange`, `svc_ai_product_context` |
+| `20261018001300_kri_tracking` | KRI dashboard (แอดมิน, อ่านอย่างเดียว), แคชข้อมูลติดตามพัสดุ | `admin_kri_dashboard`, `get_order_tracking_target`, `svc_tracking_cache_get`, `svc_tracking_cache_put` |
+| `20261018001400_cron_v3` | pg_cron ของ V3 (ปิดวัน, เตือนรับของ, push, เก็บกวาด) เรียก Edge `push-dispatch` ผ่าน pg_net | `svc_invoke_push_dispatch` (ต้องมี Vault `plk.project_url` และ `plk.cron.secret`, ไม่มีก็ข้าม) |
+
+**หมายเหตุการลงทะเบียน:** RPC ที่ client เรียกได้ทุกตัวลงทะเบียนท้ายไฟล์ด้วย `app.register_client_rpc` และ cutover (`20261017000900`) อ่านทะเบียนนี้เพื่อ grant ให้ `authenticated` (และ `anon` เฉพาะ `anon_ok`) จึงต้องรัน cutover หลัง migration ชุดนี้ทั้งหมด (ดู `AUTH-DEPLOY-STEPS.md` ขั้นที่ 8)

@@ -1,3 +1,5 @@
+import type { OrderStatus } from '../lib/shipping';
+
 /**
  * Shared request/response contract types for the auth layer (AUTH-MIGRATION-DESIGN §C, §F, §K).
  * Subset of the V2 `src/types/api.ts`; consent (V3) fields are removed. Screens import from here
@@ -57,6 +59,17 @@ export interface Profile {
   /** true when the user has a payout bank account (`upsert_my_bank_account`). */
   has_bank_account: boolean;
   shop: { id: number; status: 'pending' | 'approved' | 'rejected'; shop_name: string } | null;
+  /** true when terms/privacy (current versions) are not yet accepted (`get_my_profile`). */
+  needs_consent?: boolean;
+  /** Current terms/privacy versions the user has not accepted yet. */
+  pending_consents?: PendingConsent[];
+}
+
+/** A legal document version the user still has to accept (`get_my_profile().pending_consents`). */
+export interface PendingConsent {
+  doc_type: 'terms' | 'privacy' | 'seller_mou';
+  version: number;
+  title: string;
 }
 
 export interface AuthSessionTokens {
@@ -100,13 +113,24 @@ export interface AuthRegisterInput {
   password: string;
   first_name?: string;
   last_name?: string;
+  /** Required by the server (`CONSENT_REQUIRED`): current terms version the user accepted. */
+  accepted_terms_version: number;
+  /** Required by the server (`CONSENT_REQUIRED`): current privacy version the user accepted. */
+  accepted_privacy_version: number;
 }
 export interface AuthRegisterOutput {
   email: string;
   masked_email: string;
 }
 
-/** action `signup_complete`: called with the Bearer session from `verifyOtp({type:'email'})`. */
+/**
+ * action `signup_complete`: called with the Bearer session from `verifyOtp({type:'email'})`.
+ * The same consent versions as `register` are required and recorded here (`CONSENT_OUTDATED` = 409).
+ */
+export interface AuthSignupCompleteInput {
+  accepted_terms_version: number;
+  accepted_privacy_version: number;
+}
 export interface AuthSignupCompleteOutput {
   profile: Profile;
 }
@@ -240,4 +264,107 @@ export interface AuthRevokeDeviceOutput {
 /** action `sign_out_everywhere`: revokes all trusted devices and all sessions of the user. */
 export interface AuthSignOutEverywhereOutput {
   signed_out: true;
+}
+
+// ---------------------------------------------------------------------------
+// Shared types for the V3 port (docs/PORT-V3-PLAN.md FE-0). Contracts follow §3.2/§3.4/§3.7;
+// the backend WPs must return these shapes. Names are stable: later FE packages import from here.
+// ---------------------------------------------------------------------------
+
+/** Pickup (school) — `preview_pickup_date()` (authenticated; estimate only). */
+export interface PickupPreview {
+  enabled: boolean;
+  pickup_date: string | null; // 'YYYY-MM-DD' (Asia/Bangkok)
+  is_after_cutoff: boolean;
+  order_cutoff_time: string; // 'HH:MI'
+  pickup_start_time: string;
+  pickup_deadline_time: string;
+  location: string;
+  cap_remaining: number | null;
+  is_estimate: true;
+}
+
+/** Pickup (school) — `get_order_pickup(p_order_id)`. `pickup_code` is shown to the buyer/admin only (null otherwise). */
+export interface OrderPickup {
+  order_id: number;
+  status: OrderStatus;
+  pickup_date: string | null; // 'YYYY-MM-DD'
+  pickup_code: string | null; // 4 digits
+  buyer_arrived_at: string | null;
+  location: string;
+  pickup_start_time: string; // 'HH:MI'
+  pickup_deadline_time: string; // 'HH:MI'
+  can_mark_arrived: boolean;
+  postponed_count: number;
+  /** เวลาที่เจ้าหน้าที่ส่งมอบแล้ว (null = ยังไม่ส่งมอบ). ผู้ซื้อกด "ได้รับสินค้าแล้ว" ได้เมื่อมีค่านี้เท่านั้น. */
+  handed_over_at?: string | null;
+}
+
+/** Pickup (school) — `mark_order_arrived(p_order_id)`. */
+export interface MarkArrivedOutput {
+  order_id: number;
+  buyer_arrived_at: string;
+}
+
+/**
+ * Pickup (staff) — `staff_handover_order(p_order_id, p_code)` success (BE-2, ASSUMED until BE-2 lands).
+ * Per PORT-V3-PLAN §8.1 this only records the physical handover (`handed_over_at/by`); it does NOT
+ * complete the order. The buyer's "ได้รับสินค้าแล้ว" completes it.
+ */
+export interface HandoverOutput {
+  ok: true;
+  order_id: number;
+  handed_over_at: string;
+  handover_seconds: number | null;
+  was_unclaimed: boolean;
+}
+
+/** Coupons (§3.4 / §8.3–4). `shop` = deducted from that shop's payout; `school` = school-funded. */
+export type CouponFunder = 'shop' | 'school';
+
+/** Public settings subset used by the escrow app (`get_public_settings()` — see lib/settings.ts). */
+export interface PublicFulfillment {
+  /** Separate switch (§8.6), independent of `orders_paused`. Same value as `school_delivery_enabled`. */
+  pickup_enabled: boolean;
+  school_delivery_enabled: boolean;
+  shipping_enabled: boolean;
+  pickup_location: string;
+  order_cutoff_time: string;
+  pickup_start_time: string;
+  pickup_deadline_time: string;
+  pickup_reminder_minutes: number;
+  pickup_max_advance_days: number;
+  daily_order_cap: number | null;
+  weekends_closed: boolean;
+  /** Optional: วันปิดยอดอัตโนมัติของออเดอร์รับที่โรงเรียนหลังพร้อมรับ (ค่าเริ่มต้น 3 ถ้าไม่มี). */
+  school_auto_close_days?: number;
+}
+
+export interface PublicLegalVersions {
+  terms: number;
+  privacy: number;
+  seller_mou: number;
+}
+
+export interface PublicSettings {
+  is_maintenance_mode: boolean;
+  allow_new_registrations: boolean;
+  version: PublicSettingsVersion;
+  image_limit: { enabled: boolean; max_kb: number; max_dimension: number; jpeg_quality: number };
+  refund_window_hours: number;
+  ai_chat_enabled: boolean;
+  orders_paused: boolean;
+  orders_paused_message: string | null;
+  coupon_valid_days: number;
+  fulfillment: PublicFulfillment;
+  legal: PublicLegalVersions;
+  /** Optional: older backends may omit it. */
+  allow_customer_reviews?: boolean;
+}
+
+export interface PublicSettingsVersion {
+  latest: string | null;
+  min_supported: string | null;
+  store_url: string | null;
+  message: string | null;
 }

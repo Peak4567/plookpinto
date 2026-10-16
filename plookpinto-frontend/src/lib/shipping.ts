@@ -1,8 +1,9 @@
 // ขั้นตอนคำสั่งซื้อ (ดู docs/ORDER_FLOW_SPEC.md และ docs/PAYMENT_SPEC.md)
 //   ส่งถึงบ้าน:      pending_payment -> paid -> preparing -> shipped -> completed
 //   รับที่โรงเรียน:  pending_payment -> paid -> preparing -> to_school -> ready_for_pickup -> completed
+//   ready_for_pickup -> unclaimed เมื่อเลยกำหนดรับ (ยังรับได้ในวันเปิดถัดไป; PORT-V3-PLAN §8)
 export type OrderStatus =
-  | 'pending_payment' | 'paid' | 'preparing' | 'shipped' | 'to_school' | 'ready_for_pickup' | 'completed' | 'cancelled';
+  | 'pending_payment' | 'paid' | 'preparing' | 'shipped' | 'to_school' | 'ready_for_pickup' | 'unclaimed' | 'completed' | 'cancelled';
 export type ReturnStatus = 'open' | 'refunded' | 'rejected';
 export type PayoutStatus = 'awaiting_account' | 'pending' | 'processing' | 'succeeded' | 'failed' | 'manual_paid';
 export type DeliveryMethod = 'home' | 'school';
@@ -15,6 +16,7 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   shipped: 'กำลังขนส่ง รอรับสินค้า',
   to_school: 'กำลังนำส่งไปที่โรงเรียน',
   ready_for_pickup: 'สินค้ามาถึงโรงเรียนแล้ว รอรับสินค้า',
+  unclaimed: 'เลยกำหนดรับ รับได้ในวันเปิดถัดไป (ไม่รับประกันความสดใหม่)',
   completed: 'ได้รับสินค้าแล้ว',
   cancelled: 'ยกเลิกแล้ว',
 };
@@ -26,6 +28,7 @@ export const ORDER_STATUS_COLOR: Record<OrderStatus, { color: string; bg: string
   shipped: { color: '#7c3aed', bg: '#f5f3ff' },
   to_school: { color: '#7c3aed', bg: '#f5f3ff' },
   ready_for_pickup: { color: '#0891b2', bg: '#ecfeff' },
+  unclaimed: { color: '#b45309', bg: '#fef3c7' },
   completed: { color: '#059669', bg: '#ecfdf5' },
   cancelled: { color: '#dc2626', bg: '#fef2f2' },
 };
@@ -76,7 +79,20 @@ export const BANKS: { code: string; name: string }[] = [
 export const BUYER_CAN_REQUEST_RETURN: OrderStatus[] = ['shipped', 'ready_for_pickup', 'completed'];
 
 /** สถานะที่ผู้ซื้อกด "ได้รับสินค้าแล้ว" ได้ */
-export const BUYER_CAN_CONFIRM: OrderStatus[] = ['shipped', 'ready_for_pickup'];
+export const BUYER_CAN_CONFIRM: OrderStatus[] = ['shipped', 'ready_for_pickup', 'unclaimed'];
+
+/** สถานะของออเดอร์รับที่โรงเรียนที่ยังเปิดรับของอยู่ (แท็บ "รอรับ"/การ์ดรับของ). */
+export const PICKUP_ACTIVE_STATUSES: OrderStatus[] = ['paid', 'preparing', 'to_school', 'ready_for_pickup', 'unclaimed'];
+
+/** ออเดอร์รับที่โรงเรียน (delivery_method = school). */
+export function isSchoolPickupOrder(order: { delivery_method?: string | null }): boolean {
+  return order.delivery_method === 'school';
+}
+
+/** true เมื่อเป็นออเดอร์รับที่โรงเรียนและสถานะยังเปิดรับของ (รวม unclaimed). */
+export function isPickupPending(order: { delivery_method?: string | null; status: string }): boolean {
+  return isSchoolPickupOrder(order) && (PICKUP_ACTIVE_STATUSES as string[]).includes(order.status);
+}
 
 export const CARRIER_LABEL: Record<string, string> = {
   thailandpost: 'ไปรษณีย์ไทย',
@@ -94,4 +110,23 @@ export function extractTrackingNumber(raw: string): string | null {
 export function trackingUrl(carrier: string | null, trackingNumber: string) {
   if (carrier === 'thailandpost') return `https://track.thailandpost.co.th/?trackNumber=${trackingNumber}`;
   return null;
+}
+
+/**
+ * ออเดอร์รับที่โรงเรียนที่พร้อมรับ/ค้างรับ แต่เจ้าหน้าที่ยังไม่ส่งมอบ (`handed_over_at` ว่าง).
+ * ระหว่างนี้ผู้ซื้อยังกด "ได้รับสินค้าแล้ว" ไม่ได้ (PORT-V3-PLAN §8.1).
+ */
+export function isAwaitingHandover(
+  order: { delivery_method?: string | null; status: string },
+  handedOverAt: string | null | undefined
+): boolean {
+  return isSchoolPickupOrder(order) && (order.status === 'ready_for_pickup' || order.status === 'unclaimed') && !handedOverAt;
+}
+
+/** ข้อความปิดยอดอัตโนมัติ/คำแนะนำใต้ปุ่มยืนยัน (days = school_auto_close_days จาก get_public_settings, ค่าเริ่มต้น 3). */
+export function autoCloseNote(status: string, schoolAutoCloseDays: number = 3): string | undefined {
+  if (status === 'shipped') return 'หากไม่กดยืนยัน ระบบจะปิดยอดอัตโนมัติตามวันที่กำหนด';
+  if (status === 'ready_for_pickup') return `หากไม่กดยืนยัน ระบบจะปิดงานอัตโนมัติ ภายใน ${schoolAutoCloseDays} วัน`;
+  if (status === 'unclaimed') return 'กดยืนยันเมื่อรับสินค้าที่โรงเรียนแล้ว';
+  return undefined;
 }

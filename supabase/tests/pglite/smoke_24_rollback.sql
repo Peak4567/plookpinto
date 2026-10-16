@@ -125,7 +125,7 @@ begin
   if not exists (select 1 from pg_trigger where tgname = 'users_guard_client_cols' and not tgisinternal) then
     raise exception 'TEST7 FAILED: trigger users_guard_client_cols หายหลัง rollback';
   end if;
-  if to_regprocedure('public.create_order(jsonb,text,text,text)') is null
+  if to_regprocedure('public.create_order(jsonb,text,text,text,text)') is null
      or to_regprocedure('public.get_my_profile()') is null
      or to_regprocedure('public.svc_session_user(uuid,uuid)') is null then
     raise exception 'TEST7 FAILED: wrapper/svc หายไปหลัง rollback';

@@ -137,6 +137,63 @@ function amrHasOtp(claims: Record<string, unknown>): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Consent (BE-8): เอกสารกฎหมาย terms / privacy — ค่าปัจจุบันอ่านจาก DB เท่านั้น (ไม่เชื่อค่าที่ client ส่งมา)
+// ---------------------------------------------------------------------------
+const CONSENT_REQUIRED_MSG = "กรุณายอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัวก่อนดำเนินการ";
+const CONSENT_OUTDATED_MSG = "เอกสารมีการอัปเดต กรุณาอ่านและยอมรับเวอร์ชันล่าสุด";
+
+interface LegalVersions {
+  terms: number;
+  privacy: number;
+  seller_mou: number;
+}
+
+// เวอร์ชันปัจจุบันจาก DB (svc_get_current_legal_versions)
+async function getCurrentLegalVersions(): Promise<LegalVersions> {
+  const svc = serviceClient();
+  const { data, error } = await svc.rpc("svc_get_current_legal_versions");
+  const row = data as Partial<LegalVersions> | null;
+  if (error || !row || typeof row.terms !== "number" || typeof row.privacy !== "number") {
+    console.error("svc_get_current_legal_versions error:", error?.message);
+    throw new AppError("INTERNAL", 500, "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง");
+  }
+  return {
+    terms: row.terms,
+    privacy: row.privacy,
+    seller_mou: typeof row.seller_mou === "number" ? row.seller_mou : 0,
+  };
+}
+
+// อ่านเวอร์ชันที่ผู้ใช้ยอมรับจาก body — ไม่ครบ/ไม่ใช่จำนวนเต็มบวก => CONSENT_REQUIRED
+function readAcceptedVersions(body: Body): { terms: number; privacy: number } {
+  const isVersion = (v: unknown): v is number =>
+    typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 999_999_999;
+  const terms = body.accepted_terms_version;
+  const privacy = body.accepted_privacy_version;
+  if (!isVersion(terms) || !isVersion(privacy)) {
+    throw new AppError("CONSENT_REQUIRED", 400, CONSENT_REQUIRED_MSG);
+  }
+  return { terms, privacy };
+}
+
+// เวอร์ชันที่ยอมรับต้องตรงกับเวอร์ชันปัจจุบันทั้งสองฉบับ ไม่เช่นนั้น => CONSENT_OUTDATED (409)
+function assertAcceptedCurrent(
+  accepted: { terms: number; privacy: number },
+  current: LegalVersions,
+): void {
+  if (accepted.terms !== current.terms || accepted.privacy !== current.privacy) {
+    throw new AppError("CONSENT_OUTDATED", 409, CONSENT_OUTDATED_MSG, {
+      current: { terms: current.terms, privacy: current.privacy },
+    });
+  }
+}
+
+// ip ส่งเข้า inet ของ DB เฉพาะรูปแบบที่ถูกต้อง (header แปลก ๆ ไม่ทำให้ signup พัง)
+function ipForDb(ip: string | null): string | null {
+  return ip && /^[0-9a-fA-F:.]{2,45}$/.test(ip) ? ip : null;
+}
+
+// ---------------------------------------------------------------------------
 // Trusted device (K Q2) และ step-up (K Q6) helpers
 // ---------------------------------------------------------------------------
 
@@ -240,7 +297,9 @@ async function doRegister(body: Body, ip: string | null): Promise<unknown> {
   await assertLimit(`register:ip:${ip ?? "unknown"}`, 3600, 10, { failClosed: true });
   await assertLimit(`register:email:${emailInput}`, 3600, 3, { failClosed: true });
 
-  // CONSENT HOOK: register — V3 จะตรวจการยอมรับเอกสารเวอร์ชันปัจจุบันที่จุดนี้ (ยังไม่บันทึกอะไร; บันทึกตอน signup_complete)
+  // CONSENT HOOK: register — ตรวจการยอมรับเอกสารเวอร์ชันปัจจุบัน (ยังไม่บันทึกอะไร; บันทึกตอน signup_complete)
+  const accepted = readAcceptedVersions(body);
+  assertAcceptedCurrent(accepted, await getCurrentLegalVersions());
 
   const svc = serviceClient();
 
@@ -381,8 +440,36 @@ async function doSignupComplete(req: Request, body: Body, ip: string | null): Pr
     throw new AppError("NOT_AUTHENTICATED", 401, "เซสชันไม่ถูกต้อง");
   }
 
-  // CONSENT HOOK: signup_complete — V3 จะบันทึกการยอมรับเอกสาร (svc_record_consents) ที่จุดนี้ก่อนผูกเซสชัน
-  // (ถ้าล้มเหลวต้องไม่มีการผูกเซสชันเกิดขึ้น)
+  // CONSENT HOOK: signup_complete — ตรวจซ้ำก่อนผูกเซสชัน แล้วบันทึกการยอมรับ (ล้มเหลว = ไม่ผูกเซสชัน)
+  const accepted = readAcceptedVersions(body);
+  const currentLegal = await getCurrentLegalVersions();
+  assertAcceptedCurrent(accepted, currentLegal);
+
+  const userAgentRaw = req.headers.get("user-agent");
+  const { error: consentError } = await svc.rpc("svc_record_consents", {
+    p_user_id: userRow.id,
+    p_items: [
+      { doc_type: "terms", version: accepted.terms },
+      { doc_type: "privacy", version: accepted.privacy },
+    ],
+    p_source: "signup",
+    p_ip: ipForDb(ip),
+    p_user_agent: userAgentRaw ? userAgentRaw.slice(0, 200) : null,
+  });
+  if (consentError) {
+    // SQL ใช้ DETAIL = รหัส (PostgREST ส่งเป็น error.details)
+    const detail = (consentError as { details?: string }).details ?? "";
+    if (detail === "CONSENT_OUTDATED") {
+      throw new AppError("CONSENT_OUTDATED", 409, CONSENT_OUTDATED_MSG, {
+        current: { terms: currentLegal.terms, privacy: currentLegal.privacy },
+      });
+    }
+    if (detail === "CONSENT_REQUIRED") {
+      throw new AppError("CONSENT_REQUIRED", 400, CONSENT_REQUIRED_MSG);
+    }
+    console.error("signup_complete record consents error:", consentError.message);
+    throw new AppError("INTERNAL", 500, "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง");
+  }
 
   // บันทึกว่าเซสชันนี้ผ่าน 2FA แล้ว ผ่าน RPC service-only (private schema ไม่
   // ถูก expose ผ่าน PostgREST ตรง ๆ แม้แต่ service_role ก็ต้องผ่าน RPC)
@@ -852,7 +939,7 @@ async function doLoginComplete(req: Request, body: Body, ip: string | null): Pro
     details: { new_device: deviceSecretIssued !== null },
   });
 
-  // CONSENT HOOK: login_complete — V3 จะตรวจ needs_consent (get_my_profile) ที่จุดนี้ก่อนคืนโปรไฟล์ (ดู J.4)
+  // CONSENT HOOK: login_complete — ไม่บล็อก; โปรไฟล์ที่คืนมี needs_consent/pending_consents จาก get_my_profile (แอปบังคับหน้ายอมรับ)
   const profile = await getMyProfileWithJwt(jwt);
   return deviceSecretIssued ? { profile, ...deviceSecretIssued } : { profile };
 }

@@ -6,6 +6,9 @@ import { Text, TextInput } from 'react-native';
 import { AppUpdateGate } from '../../components/AppUpdateGate';
 import { AuthProvider } from '../../context/AuthContext';
 import { CartProvider } from '../../context/CartContext';
+import { InboxProvider } from '../../context/InboxContext';
+import { ConsentGate } from '../../components/ConsentGate';
+import { PushRegistrar } from '../../components/PushRegistrar';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -36,7 +39,12 @@ export default function RootLayout() {
     <AuthProvider>
       <CartProvider>
         <AppUpdateGate>
-          <Stack screenOptions={{ headerShown: false }} />
+          <ConsentGate>
+            <InboxProvider>
+              <PushRegistrar />
+              <Stack screenOptions={{ headerShown: false }} />
+            </InboxProvider>
+          </ConsentGate>
         </AppUpdateGate>
       </CartProvider>
     </AuthProvider>

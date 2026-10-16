@@ -15,6 +15,23 @@ insert into public.users (username, level, first_name) values
   ('t22_other',  'user',  'Other'),
   ('t22_admin',  'admin', 'Admin');
 
+-- BE-8: การยื่นใบสมัครต้องยอมรับ MOU ผู้ขาย/terms/privacy เวอร์ชันปัจจุบันก่อน (ดู 20261018000400)
+-- ผู้ขายยอมรับเอกสารปัจจุบันทั้งหมดด้วยการเรียก accept_legal_documents (source shop_apply)
+do $t$
+declare
+  v_items jsonb;
+  v_user text;
+begin
+  foreach v_user in array array['t22_owner', 't22_other'] loop
+    perform test.login_as(v_user, true);
+    select jsonb_agg(jsonb_build_object('doc_type', d ->> 'doc_type', 'version', (d ->> 'version')::int))
+      into v_items
+    from jsonb_array_elements(public.get_current_legal_documents()) d;
+    perform public.accept_legal_documents(v_items, 'shop_apply');
+  end loop;
+end
+$t$;
+
 -- ---------------------------------------------------------------------------
 -- TEST1: ยื่นใบสมัครเปิดร้าน => ร้านสถานะ pending และ get_my_shop คืนข้อมูลของตนเอง
 -- ---------------------------------------------------------------------------

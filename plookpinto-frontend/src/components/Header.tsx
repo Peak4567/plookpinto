@@ -3,9 +3,12 @@ import { Link, useRouter } from 'expo-router';
 import React from 'react';
 import { Image, Text, TouchableOpacity, View } from 'react-native';
 import LogoImg from '../assets/images/logo.png';
+import { useInbox } from '../context/InboxContext';
 
 export default function Header() {
   const router = useRouter();
+  const { unreadCount } = useInbox();
+  const badgeText = unreadCount > 99 ? '99+' : String(unreadCount);
 
   return (
     <View className="bg-white pt-14 pb-2 px-4">
@@ -20,13 +23,23 @@ export default function Header() {
 
         <View className="flex-row items-center" style={{ gap: 16 }}>
           <Link href="/notification" asChild>
-            <TouchableOpacity style={{ position: 'relative' }}>
+            <TouchableOpacity
+              style={{ position: 'relative' }}
+              accessibilityRole="button"
+              accessibilityLabel={unreadCount > 0 ? `การแจ้งเตือน ยังไม่อ่าน ${unreadCount} รายการ` : 'การแจ้งเตือน'}
+            >
               <FontAwesome name="bell-o" size={22} color="#475569" />
-              <View style={{
-                position: 'absolute', top: -2, right: -2,
-                width: 8, height: 8, borderRadius: 4,
-                backgroundColor: '#5b8c4d',
-              }} />
+              {unreadCount > 0 ? (
+                <View
+                  style={{
+                    position: 'absolute', top: -6, right: -8,
+                    minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4,
+                    backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center',
+                  }}
+                >
+                  <Text className="font-ibm-bold text-white" style={{ fontSize: 9, lineHeight: 11 }}>{badgeText}</Text>
+                </View>
+              ) : null}
             </TouchableOpacity>
           </Link>
           <Link href="/cart" asChild>

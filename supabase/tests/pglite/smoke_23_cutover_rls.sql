@@ -29,6 +29,23 @@ select public.upsert_my_bank_account(
   p_user_id => (select id from public.users where username = 't23_seller1'),
   p_bank_code => 'KBANK', p_account_no => '4444444444', p_account_name => 'Seller One');
 
+-- BE-5: create_order (wrapper) ต้องยอมรับเอกสารปัจจุบันก่อน (app.require_consent) — ผู้ซื้อยอมรับทั้งหมดก่อนสั่งซื้อ
+do $t$
+declare
+  v_items jsonb;
+  v_user text;
+begin
+  foreach v_user in array array['t23_buyer', 't23_buyer2'] loop
+    perform test.login_as(v_user, true);
+    select jsonb_agg(jsonb_build_object('doc_type', d ->> 'doc_type', 'version', (d ->> 'version')::int))
+      into v_items
+    from jsonb_array_elements(public.get_current_legal_documents()) d;
+    perform public.accept_legal_documents(v_items, 'reaccept');
+  end loop;
+  perform test.logout();
+end
+$t$;
+
 -- คำสั่งซื้อ: A (buyer, p1, ชำระแล้ว), B (buyer2, p2, ชำระแล้ว), C (buyer, p1, ยังไม่ชำระ)
 do $t$
 declare
@@ -524,10 +541,10 @@ declare
   v_priv text;
 begin
   foreach v_sig in array array[
-    'public.create_order(jsonb,text,text,text)', 'public.get_payment(integer)', 'public.get_seller_orders()',
+    'public.create_order(jsonb,text,text,text,text)', 'public.get_payment(integer)', 'public.get_seller_orders()',
     'public.seller_confirm_order(integer)', 'public.buyer_confirm_received(integer)', 'public.request_return(integer,text)',
     'public.get_my_bank_account()', 'public.upsert_my_bank_account(text,text,text)', 'public.create_ticket(text,text,text)',
-    'public.get_pickup_orders()', 'public.staff_receive_order(integer)', 'public.cancel_order(integer,text)',
+    'public.get_pickup_orders()', 'public.staff_receive_order(integer)', 'public.cancel_order(integer,text,text)',
     'public.admin_resolve_return(integer,text,text)', 'public.admin_set_user_level(integer,text)',
     'public.admin_list_payouts(text)', 'public.seller_adjust_stock(integer,integer,text,text)',
     'public.get_stock_movements(integer,integer)', 'public._restock_order(integer)'

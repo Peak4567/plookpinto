@@ -1,8 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link, useRouter } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import { Link, useRouter, type Href } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { authRegister } from '../../../lib/api/auth';
+import { ApiError } from '../../../lib/api/core';
+import { getCurrentLegalDocuments } from '../../../lib/api/legal';
 import { toThaiMessage } from '../../../lib/errors';
 import { isValidEmail } from '../../../lib/validate';
 
@@ -17,6 +19,32 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const loadingRef = useRef(false);
+  // Current legal versions the user must accept (PDPA). Fetched fresh on mount and on retry.
+  const [termsVersion, setTermsVersion] = useState<number | null>(null);
+  const [privacyVersion, setPrivacyVersion] = useState<number | null>(null);
+  const [legalLoading, setLegalLoading] = useState(true);
+  const [legalError, setLegalError] = useState<string | null>(null);
+  const [consentTicked, setConsentTicked] = useState(false);
+
+  const loadLegalVersions = useCallback(async () => {
+    setLegalLoading(true);
+    setLegalError(null);
+    try {
+      const docs = await getCurrentLegalDocuments({ p_doc_types: ['terms', 'privacy'] });
+      setTermsVersion(docs.find((d) => d.doc_type === 'terms')?.version ?? null);
+      setPrivacyVersion(docs.find((d) => d.doc_type === 'privacy')?.version ?? null);
+    } catch (err) {
+      setTermsVersion(null);
+      setPrivacyVersion(null);
+      setLegalError(toThaiMessage(err));
+    } finally {
+      setLegalLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadLegalVersions();
+  }, [loadLegalVersions]);
 
   const handleRegister = async () => {
     if (loadingRef.current) return;
@@ -43,20 +71,48 @@ export default function RegisterScreen() {
       Alert.alert('แจ้งเตือน', 'รหัสผ่านทั้งสองช่องไม่ตรงกันครับ');
       return;
     }
+    if (termsVersion === null || privacyVersion === null) {
+      Alert.alert('แจ้งเตือน', 'ยังโหลดเอกสารกฎหมายไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+      return;
+    }
+    if (!consentTicked) {
+      Alert.alert('แจ้งเตือน', 'กรุณายอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัวก่อนลงทะเบียน');
+      return;
+    }
 
     loadingRef.current = true;
     setLoading(true);
     try {
-      const result = await authRegister({ username: trimmedUsername, email: trimmedEmail, password });
+      const result = await authRegister({
+        username: trimmedUsername,
+        email: trimmedEmail,
+        password,
+        accepted_terms_version: termsVersion,
+        accepted_privacy_version: privacyVersion,
+      });
       setPassword('');
       setConfirmPassword('');
       // Account created; the user must confirm the email OTP before the session is bound.
+      // The accepted versions travel with the OTP screen, which sends them to signup_complete.
       router.replace({
         pathname: '/login/verify-otp',
-        params: { mode: 'signup', email: result.email, masked_email: result.masked_email },
+        params: {
+          mode: 'signup',
+          email: result.email,
+          masked_email: result.masked_email,
+          accepted_terms_version: String(termsVersion),
+          accepted_privacy_version: String(privacyVersion),
+        },
       });
     } catch (error) {
-      Alert.alert('ล้มเหลว', toThaiMessage(error));
+      if (error instanceof ApiError && error.code === 'CONSENT_OUTDATED') {
+        // Documents were republished while the form was open: re-read them and ask again.
+        setConsentTicked(false);
+        Alert.alert('เอกสารมีการอัปเดต', toThaiMessage(error));
+        void loadLegalVersions();
+      } else {
+        Alert.alert('ล้มเหลว', toThaiMessage(error));
+      }
     } finally {
       loadingRef.current = false;
       setLoading(false);
@@ -179,12 +235,55 @@ export default function RegisterScreen() {
             </View>
           </View>
 
+          <View className="mb-5">
+            {legalLoading ? (
+              <View className="flex-row items-center">
+                <ActivityIndicator size="small" color="#5b8c4d" />
+                <Text className="text-[11px] font-ibm text-slate-500 ml-2">กำลังโหลดเอกสารกฎหมาย...</Text>
+              </View>
+            ) : legalError ? (
+              <View className="items-start">
+                <Text className="text-[11px] font-ibm-bold text-red-600">{legalError}</Text>
+                <TouchableOpacity onPress={() => void loadLegalVersions()} className="mt-2" accessibilityRole="button">
+                  <Text className="text-xs font-ibm-bold text-[#5b8c4d] underline">ลองใหม่</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity
+                onPress={() => setConsentTicked((v) => !v)}
+                disabled={loading}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: consentTicked, disabled: loading }}
+                className="flex-row items-start"
+              >
+                <FontAwesome
+                  name={consentTicked ? 'check-square' : 'square-o'}
+                  size={20}
+                  color={consentTicked ? '#5b8c4d' : '#94a3b8'}
+                  style={{ marginTop: 1 }}
+                />
+                <Text className="flex-1 text-xs font-ibm text-slate-600 ml-2.5 leading-5">
+                  ฉันได้อ่านและยอมรับ{' '}
+                  <Text className="font-ibm-bold text-[#5b8c4d]" onPress={() => router.push('/legal/terms' as Href)}>
+                    ข้อกำหนดการใช้งาน
+                  </Text>{' '}
+                  และ{' '}
+                  <Text className="font-ibm-bold text-[#5b8c4d]" onPress={() => router.push('/legal/privacy' as Href)}>
+                    นโยบายความเป็นส่วนตัว
+                  </Text>
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
           <TouchableOpacity
-            className="bg-[#6b9649] rounded-xl py-3 items-center justify-center active:bg-[#587d3c]"
+            className={`rounded-xl py-3 items-center justify-center ${
+              loading || !consentTicked || legalLoading || legalError ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+            }`}
             onPress={handleRegister}
-            disabled={loading}
+            disabled={loading || !consentTicked || legalLoading || !!legalError}
             accessibilityRole="button"
-            accessibilityState={{ disabled: loading, busy: loading }}
+            accessibilityState={{ disabled: loading || !consentTicked, busy: loading }}
           >
             {loading ? (
               <ActivityIndicator size="small" color="#ffffff" />

@@ -81,9 +81,19 @@ export default function AdminDashboardScreen() {
     { id: 5, title: 'จัดการคำสั่งซื้อ', description: 'ดูออเดอร์และอัปเดตสถานะการจัดส่ง', icon: 'shopping-cart', route: '/admin/orders' },
     { id: 10, title: 'การโอนเงิน', description: 'โอนเงินให้ร้านค้าและคืนเงินผู้ซื้อ, สรุปยอดรายวัน', icon: 'exchange', route: '/admin/payouts' },
     { id: 6, title: 'จัดการโปรโมชั่น', description: 'สร้างและเปิด/ปิดโค้ดส่วนลด', icon: 'gift', route: '/admin/promotions' },
+    { id: 14, title: 'คูปองส่วนลด', description: 'ออกคูปองร้าน/โรงเรียน, เปิดใช้ตามขอบเขต, ยกเลิก', icon: 'ticket', route: '/admin/coupons' },
     { id: 7, title: 'แชทสนับสนุนลูกค้า', description: 'ตอบแชทจากผู้ใช้งานทุกคน', icon: 'comments', route: '/admin/chats' },
     { id: 8, title: 'รายงานปัญหา (Tickets)', description: 'ข้อร้องเรียนจากผู้ซื้อและผู้ขาย', icon: 'warning', route: '/admin/tickets' },
     { id: 9, title: 'ตั้งค่าระบบหลัก', description: 'เปิด/ปิด ปรับปรุงเซิร์ฟเวอร์ & แบนเนอร์', icon: 'cogs', route: '/admin/settings' },
+    { id: 11, title: 'วันหยุด / วันปิดรับสินค้า', description: 'กำหนดวันที่ไม่รับสินค้าที่โรงเรียน', icon: 'calendar-times-o', route: '/admin/closed-dates' },
+    { id: 12, title: 'ข้อกำหนด & นโยบาย (PDPA)', description: 'อัปโหลดเอกสาร .md และดูประวัติเวอร์ชัน', icon: 'file-text-o', route: '/admin/legal' },
+    { id: 13, title: 'ส่งประกาศ / แจ้งเตือน', description: 'ส่งข้อความถึงผู้ใช้ตามกลุ่ม พร้อมแจ้งเตือนเด้ง', icon: 'bullhorn', route: '/admin/notifications' },
+    { id: 15, title: 'เกณฑ์ตรวจรับสินค้า (QC)', description: 'จัดการเกณฑ์และรูปตัวอย่างสำหรับเจ้าหน้าที่ตรวจรับ', icon: 'check-square-o', route: '/admin/qc-criteria' },
+    { id: 16, title: 'รายงานตรวจรับ / ตีกลับ', description: 'อัตราตีกลับรายร้าน และรายการที่เกินสต็อกต้องจัดการ', icon: 'bar-chart', route: '/admin/qc-reports' },
+    { id: 17, title: 'คำขอลบบัญชี', description: 'อนุมัติหรือไม่อนุมัติคำขอลบบัญชีและลบข้อมูลส่วนบุคคล', icon: 'user-times', route: '/admin/deletion-requests' },
+    { id: 25, title: 'รีวิวสินค้า', description: 'ค้นหา ซ่อน/แสดงรีวิวของผู้ซื้อ', icon: 'star', route: '/admin/reviews' },
+    { id: 26, title: 'ตั้งค่าผู้ช่วย AI', description: 'เปิด/ปิด, โมเดล OpenRouter, คีย์ และโควตาการใช้งาน', icon: 'comment-o', route: '/admin/ai' },
+    { id: 27, title: 'ตัวชี้วัด KRI การรับสินค้า', description: 'เวลาส่งมอบที่โรงเรียน, อัตราไม่มารับ, อัตราตีกลับ QC', icon: 'line-chart', route: '/admin/kri' },
   ];
 
   return (
