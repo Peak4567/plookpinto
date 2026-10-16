@@ -105,6 +105,19 @@ export const ERROR_MESSAGES_TH: Record<string, string> = {
   QC_QTY_INVALID: 'จำนวนไม่ถูกต้อง',
   DATE_INVALID: 'วันที่ไม่ถูกต้อง',
   TOKEN_INVALID: 'โทเคนแจ้งเตือนไม่ถูกต้อง',
+
+  // Reviews & ratings (supabase/DESIGN-REVIEWS.md C / E)
+  REVIEWS_DISABLED: 'ระบบรีวิวปิดอยู่ชั่วคราว',
+  REVIEW_NOT_ELIGIBLE: 'รีวิวได้เฉพาะสินค้าในคำสั่งซื้อที่ได้รับแล้ว',
+  REVIEW_WINDOW_CLOSED: 'เลยกำหนดเวลารีวิวแล้ว',
+  REVIEW_EDIT_EXPIRED: 'แก้ไขรีวิวได้ภายใน 7 วันหลังรีวิว',
+  REVIEW_NOT_FOUND: 'ไม่พบรีวิว',
+  RATING_INVALID: 'กรุณาให้คะแนน 1–5 ดาว',
+
+  // In-app inbox & announcements (supabase/DESIGN-NOTIFICATIONS.md D)
+  AUDIENCE_INVALID: 'กลุ่มผู้รับไม่ถูกต้อง',
+  RECIPIENTS_REQUIRED: 'กรุณาเลือกผู้รับอย่างน้อย 1 คน',
+  ROUTE_INVALID: 'ลิงก์ในแอปไม่ถูกต้อง',
 };
 
 const DEFAULT_MESSAGE_TH = 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง';

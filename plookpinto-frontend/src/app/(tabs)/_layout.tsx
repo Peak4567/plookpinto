@@ -8,6 +8,7 @@ import { ConsentGate } from '../../components/ConsentGate';
 import { PushRegistrar } from '../../components/PushRegistrar';
 import { AuthProvider } from '../../context/AuthContext';
 import { CartProvider } from '../../context/CartContext';
+import { InboxProvider } from '../../context/InboxContext';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -41,13 +42,15 @@ export default function RootLayout() {
       <CartProvider>
         <AppUpdateGate>
           <ConsentGate>
-            <PushRegistrar />
-            <Stack screenOptions={{ headerShown: false }}>
-              {/* Bottom-tab destinations cross-fade (native-driven, no JS cost); other screens keep the default slide. */}
-              {TAB_ROOTS.map((name) => (
-                <Stack.Screen key={name} name={name} options={{ animation: 'fade', animationDuration: 200 }} />
-              ))}
-            </Stack>
+            <InboxProvider>
+              <PushRegistrar />
+              <Stack screenOptions={{ headerShown: false }}>
+                {/* Bottom-tab destinations cross-fade (native-driven, no JS cost); other screens keep the default slide. */}
+                {TAB_ROOTS.map((name) => (
+                  <Stack.Screen key={name} name={name} options={{ animation: 'fade', animationDuration: 200 }} />
+                ))}
+              </Stack>
+            </InboxProvider>
           </ConsentGate>
         </AppUpdateGate>
       </CartProvider>

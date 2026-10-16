@@ -1,9 +1,11 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { listMyReviewableItems, type ReviewableItem } from '../../../lib/api/reviews';
 import { formatDateTime } from '../../../lib/format';
 import { ORDER_STATUS_COLOR, formatThaiDateShort, orderStatusLabel } from '../../../lib/labels';
+import { getPublicSettings } from '../../../lib/settings';
 import { getSession } from '../../../lib/session';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
@@ -47,6 +49,18 @@ function normalizeTab(status?: string): string {
   return LEGACY_STATUS_PARAM[status] ?? 'all';
 }
 
+/** Groups eligible review lines by order: `total` lines, `reviewed` of them already have a review. */
+function buildReviewState(rows: ReviewableItem[]): Record<number, { total: number; reviewed: number }> {
+  const acc: Record<number, { total: number; reviewed: number }> = {};
+  for (const row of rows) {
+    const entry = acc[row.order_id] ?? { total: 0, reviewed: 0 };
+    entry.total += 1;
+    if (row.review) entry.reviewed += 1;
+    acc[row.order_id] = entry;
+  }
+  return acc;
+}
+
 interface OrderItem {
   id: number;
   product_name: string;
@@ -81,6 +95,9 @@ export default function OrderHistoryScreen() {
   const [userId, setUserId] = useState<string | null>(null);
   const userIdRef = useRef<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Reviews: per-order count of reviewable lines and how many already have the buyer's review.
+  const [reviewByOrder, setReviewByOrder] = useState<Record<number, { total: number; reviewed: number }>>({});
+  const [reviewsEnabled, setReviewsEnabled] = useState(true);
 
   useEffect(() => {
     setActiveTab(normalizeTab(statusParam));
@@ -125,6 +142,14 @@ export default function OrderHistoryScreen() {
             setOrders(
               data.map((o: any) => ({ ...o, created_at: formatDateTime(o.created_at), items: o.order_items || [] }))
             );
+            // Eligible lines only (picked_up/completed + inside the review window); failures just hide the buttons.
+            const [reviewable, settings] = await Promise.all([
+              listMyReviewableItems().catch(() => [] as ReviewableItem[]),
+              getPublicSettings().catch(() => null),
+            ]);
+            if (!isActive) return;
+            setReviewByOrder(buildReviewState(reviewable));
+            setReviewsEnabled(settings?.allow_customer_reviews !== false);
           }
         } catch (error) {
           console.error('ดึงข้อมูลคำสั่งซื้อล้มเหลว:', error);
@@ -278,6 +303,20 @@ export default function OrderHistoryScreen() {
                     <FontAwesome name="map-marker" size={12} color="#5b8c4d" />
                     <Text className="text-[11px] font-ibm-bold text-[#5b8c4d] ml-1.5">ดูเส้นทางจัดส่ง</Text>
                   </View>
+                ) : null}
+
+                {reviewsEnabled && reviewByOrder[Number(order.id)] && (order.status === 'picked_up' || order.status === 'completed') ? (
+                  <TouchableOpacity
+                    onPress={() => router.push(`/review/${order.id}` as Href)}
+                    accessibilityRole="button"
+                    accessibilityLabel={reviewByOrder[Number(order.id)].reviewed > 0 ? 'ดู/แก้ไขรีวิว' : 'รีวิวสินค้า'}
+                    className="flex-row items-center justify-center bg-amber-50 border border-amber-200 rounded-xl py-2 mt-2"
+                  >
+                    <FontAwesome name="star" size={12} color="#d97706" />
+                    <Text className="text-[11px] font-ibm-bold text-amber-600 ml-1.5">
+                      {reviewByOrder[Number(order.id)].reviewed > 0 ? 'ดู/แก้ไขรีวิว' : 'รีวิวสินค้า'}
+                    </Text>
+                  </TouchableOpacity>
                 ) : null}
               </TouchableOpacity>
             ))

@@ -54,6 +54,8 @@ const V3_MIGRATION_FILES = [
   '20261013001000_qc.sql',                    // M10 BE-8
   '20261013001100_finance_kri.sql',           // M11 BE-9
   '20261013001200_cron_jobs_v3.sql',          // M12 BE-1
+  '20261014000100_reviews.sql',               // M13 reviews (DESIGN-REVIEWS)
+  '20261014000200_inbox.sql',                 // M14 inbox + announcements (DESIGN-NOTIFICATIONS)
 ];
 
 // Build the list: V2 files as-is; V3 files only when present on disk.

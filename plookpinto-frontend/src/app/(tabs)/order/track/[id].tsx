@@ -5,7 +5,7 @@
  * Pickup orders (ประตู 7) show the pickup card with the 4-digit code instead of the shipment timeline.
  */
 import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
@@ -15,9 +15,11 @@ import {
   shipmentTrack,
 } from '../../../../lib/api/orders';
 import { markOrderArrived } from '../../../../lib/api/pickup';
+import { listMyReviewableItems } from '../../../../lib/api/reviews';
 import { toThaiMessage } from '../../../../lib/errors';
 import { formatDateTime } from '../../../../lib/format';
 import { ORDER_STATUS_COLOR, formatThaiDateLong, formatTimeHM, orderStatusLabel } from '../../../../lib/labels';
+import { getPublicSettings } from '../../../../lib/settings';
 import { firstParam, parseIntStrict } from '../../../../lib/validate';
 import type { GetOrderDetailOutput, ShipmentTrackShipment } from '../../../../types/api';
 
@@ -137,6 +139,9 @@ export default function OrderTrackScreen() {
   const [isActing, setIsActing] = useState(false);
   const actingRef = useRef(false);
   const [isFocused, setIsFocused] = useState(false);
+  // Reviews: null = nothing reviewable on this order (button hidden); otherwise line counts.
+  const [reviewInfo, setReviewInfo] = useState<{ total: number; reviewed: number } | null>(null);
+  const [reviewsEnabled, setReviewsEnabled] = useState(true);
   // Latest-request guard so a slow response never overwrites a newer one.
   const requestIdRef = useRef(0);
 
@@ -223,6 +228,32 @@ export default function OrderTrackScreen() {
     }, POLL_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [isFocused, pollStatus, fetchOrder]);
+
+  // Review entry point: only for delivered/picked-up orders, re-checked whenever the screen regains focus
+  // (the user may have just written a review on /review/[orderId]).
+  const orderStatus = order?.order.status ?? null;
+  useEffect(() => {
+    if (!isFocused || orderId === null || (orderStatus !== 'picked_up' && orderStatus !== 'completed')) {
+      setReviewInfo(null);
+      return;
+    }
+    let active = true;
+    Promise.all([
+      listMyReviewableItems({ p_order_id: orderId }).catch(() => []),
+      getPublicSettings().catch(() => null),
+    ]).then(([rows, settings]) => {
+      if (!active) return;
+      setReviewsEnabled(settings?.allow_customer_reviews !== false);
+      setReviewInfo(
+        rows.length > 0
+          ? { total: rows.length, reviewed: rows.filter((r) => r.review !== null).length }
+          : null
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, [isFocused, orderId, orderStatus]);
 
   const runAction = async (action: () => Promise<void>) => {
     if (actingRef.current) return;
@@ -498,6 +529,19 @@ export default function OrderTrackScreen() {
                 )}
               </TouchableOpacity>
             )}
+            {reviewInfo && reviewsEnabled ? (
+              <TouchableOpacity
+                onPress={() => router.push(`/review/${orderId}` as Href)}
+                disabled={isActing}
+                accessibilityRole="button"
+                className="bg-white border border-amber-400 py-3.5 rounded-xl items-center flex-row justify-center"
+              >
+                <FontAwesome name="star" size={13} color="#d97706" />
+                <Text className="font-ibm-bold text-sm text-amber-600 ml-2">
+                  {reviewInfo.reviewed > 0 ? 'ดู/แก้ไขรีวิว' : 'รีวิวสินค้า'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
             {order.can_request_refund && (
               <>
                 <TouchableOpacity

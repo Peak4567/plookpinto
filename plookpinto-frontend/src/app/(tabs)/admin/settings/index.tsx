@@ -578,8 +578,8 @@ export default function AdvancedSystemSettingsScreen() {
 
           <View className="flex-row items-center justify-between py-4 border-b border-slate-100">
             <View className="flex-1 pr-4">
-              <Text className="font-ibm-bold text-sm text-slate-800">เปิดระบบคอมเมนต์และรีวิว</Text>
-              <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">อนุญาตให้ผู้ซื้อเขียนรีวิวและให้ดาวใต้รายการสินค้า</Text>
+              <Text className="font-ibm-bold text-sm text-slate-800">เปิดระบบรีวิวและให้คะแนนสินค้า</Text>
+              <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">ควบคุมการเขียนและแก้ไขรีวิวของผู้ซื้อทั้งระบบ (ปิดแล้วรีวิวเดิมยังแสดงอยู่)</Text>
             </View>
             <Switch trackColor={{ false: '#cbd5e1', true: '#86efac' }} thumbColor={allowCustomerReviews ? '#10b981' : '#f1f5f9'} onValueChange={setAllowCustomerReviews} value={allowCustomerReviews} />
           </View>

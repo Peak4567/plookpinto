@@ -3,9 +3,12 @@ import { Link, useRouter } from 'expo-router';
 import React from 'react';
 import { Image, Text, TouchableOpacity, View } from 'react-native';
 import LogoImg from '../assets/images/logo.png';
+import { useInbox } from '../context/InboxContext';
 
 export default function Header() {
   const router = useRouter();
+  const { unreadCount } = useInbox();
+  const badgeText = unreadCount > 99 ? '99+' : String(unreadCount);
 
   return (
     <View className="bg-white pt-14 pb-2 px-4">
@@ -20,8 +23,20 @@ export default function Header() {
 
         <View className="flex-row items-center" style={{ gap: 16 }}>
           <Link href="/notification" asChild>
-            <TouchableOpacity style={{ position: 'relative' }}>
+            <TouchableOpacity
+              style={{ position: 'relative' }}
+              accessibilityRole="button"
+              accessibilityLabel={unreadCount > 0 ? `การแจ้งเตือน ยังไม่ได้อ่าน ${badgeText} รายการ` : 'การแจ้งเตือน'}
+            >
               <FontAwesome name="bell-o" size={22} color="#475569" />
+              {unreadCount > 0 ? (
+                <View
+                  className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 items-center justify-center border-2 border-white"
+                  pointerEvents="none"
+                >
+                  <Text className="font-ibm-bold text-[9px] text-white leading-[12px]">{badgeText}</Text>
+                </View>
+              ) : null}
             </TouchableOpacity>
           </Link>
           <Link href="/cart" asChild>

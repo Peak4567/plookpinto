@@ -15,6 +15,7 @@ import {
 import BottomNavigation from '../../../components/BottomNavigation';
 import Header from '../../../components/Header';
 import { useCart } from '../../../context/CartContext';
+import { getShopRatings } from '../../../lib/api/reviews';
 import { openProductDetail } from '../../../lib/navigation';
 import { getPublicSettings } from '../../../lib/settings';
 import { supabase } from '../../../lib/supabase';
@@ -27,9 +28,16 @@ interface Product {
   id: number;
   name: string;
   shop_name: string;
+  shop_id?: number | null;
   price: number;
   image_url: string;
   stock?: number;
+}
+
+/** Real shop rating (from get_shop_ratings) — only shops with at least one review are kept. */
+interface ShopRatingBadge {
+  avg: number;
+  count: number;
 }
 
 interface Ad {
@@ -119,6 +127,7 @@ export default function HomeScreen() {
   const autoScrollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdown = useCountdown();
   const [aiChatEnabled, setAiChatEnabled] = useState(false);
+  const [shopRatings, setShopRatings] = useState<Record<number, ShopRatingBadge>>({});
 
   useEffect(() => {
     getPublicSettings()
@@ -133,13 +142,29 @@ export default function HomeScreen() {
       try {
         const { data, error } = await supabase
           .from('v_products_with_shop')
-          .select('id, name, price, image_url, sold, shop_name, stock')
+          .select('id, name, price, image_url, sold, shop_name, shop_id, stock')
           .eq('status', 'อนุมัติ')
           .order('is_promoted', { ascending: false })
           .order('sold', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(20);
-        if (!error && data) setPopularProducts(data as unknown as Product[]);
+        if (!error && data) {
+          const rows = data as unknown as Product[];
+          setPopularProducts(rows);
+          // Real ratings for the real shops behind these products (mock shop cards are untouched).
+          const shopIds = rows
+            .map((r) => r.shop_id)
+            .filter((id): id is number => typeof id === 'number');
+          getShopRatings(shopIds)
+            .then((list) => {
+              const next: Record<number, ShopRatingBadge> = {};
+              for (const row of list) {
+                if (row.count > 0 && row.avg_rating !== null) next[row.shop_id] = { avg: row.avg_rating, count: row.count };
+              }
+              setShopRatings(next);
+            })
+            .catch(() => setShopRatings({}));
+        }
       } catch {}
       finally { setLoading(false); }
     };
@@ -447,6 +472,14 @@ export default function HomeScreen() {
                     <Text className="font-ibm text-slate-400 text-[10px] mt-0.5" numberOfLines={1}>
                       {item.shop_name}
                     </Text>
+                    {item.shop_id != null && shopRatings[item.shop_id] ? (
+                      <View className="flex-row items-center mt-0.5">
+                        <FontAwesome name="star" size={8} color="#f59e0b" />
+                        <Text className="font-ibm text-slate-400 text-[9px] ml-0.5">
+                          {shopRatings[item.shop_id].avg.toFixed(1)} ({shopRatings[item.shop_id].count})
+                        </Text>
+                      </View>
+                    ) : null}
                     <View className="flex-row items-center justify-between mt-1">
                       <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
                         ฿{Number(item.price).toLocaleString()}

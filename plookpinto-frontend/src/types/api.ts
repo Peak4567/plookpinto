@@ -247,6 +247,8 @@ export interface PublicSettings {
   coupon_valid_days: number;
   fulfillment: PublicFulfillment;
   legal: PublicLegalVersions;
+  /** Reviews & ratings global switch (DESIGN-REVIEWS A.5). Optional: older backends may omit it. */
+  allow_customer_reviews?: boolean;
 }
 
 export interface CreateTicketV2Input {

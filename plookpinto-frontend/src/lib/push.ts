@@ -12,6 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 import { registerPushToken, unregisterPushToken } from './api/push';
+import { isAllowedRoute } from './routes';
 
 export type PushPermission = 'granted' | 'denied' | 'undetermined';
 export interface PushState {
@@ -25,8 +26,6 @@ export interface PushState {
 const PREF_KEY = 'plk_push_pref';
 /** AsyncStorage key for the last FCM token registered from this device. */
 const TOKEN_KEY = 'plk_push_token';
-/** Route prefixes a notification tap may open (whitelist; anything else is ignored). */
-const ALLOWED_ROUTE_PREFIXES = ['/order/', '/coupons', '/account/'];
 const CHANNEL_ID = 'default';
 const CHANNEL_NAME = 'การแจ้งเตือน';
 
@@ -222,10 +221,6 @@ export async function unregisterCurrentDevice(): Promise<void> {
   } catch {
     // best effort only
   }
-}
-
-function isAllowedRoute(route: string): boolean {
-  return ALLOWED_ROUTE_PREFIXES.some((prefix) => route.startsWith(prefix));
 }
 
 /**

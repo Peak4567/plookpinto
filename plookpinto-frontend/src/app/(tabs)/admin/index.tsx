@@ -105,6 +105,8 @@ export default function AdminDashboardScreen() {
     { id: 21, title: 'กระทบยอดรายวัน', description: 'เทียบยอดชำระในระบบกับยอดเงินเข้าตาม Statement', icon: 'balance-scale', route: '/admin/reconciliation' },
     { id: 22, title: 'ตัวชี้วัด KRI', description: 'เวลาส่งมอบ สินค้าตกค้าง และอัตราตีกลับ QC', icon: 'line-chart', route: '/admin/kri' },
     { id: 23, title: 'คูปอง', description: 'ออกคูปองให้ผู้ใช้ ดูสถานะ และยกเลิกคูปอง', icon: 'ticket', route: '/admin/coupons' },
+    { id: 25, title: 'รีวิวสินค้า', description: 'ค้นหา ซ่อน/แสดงรีวิวของผู้ซื้อ', icon: 'star', route: '/admin/reviews' },
+    { id: 26, title: 'ส่งประกาศ / แจ้งเตือน', description: 'ส่งประกาศถึงผู้ใช้ตามกลุ่มหรือรายคน พร้อมลิงก์และ push', icon: 'bullhorn', route: '/admin/notifications' },
     { id: 24, title: 'งานหน้างาน (รับสินค้า)', description: 'หน้าจอเจ้าหน้าที่: รับสินค้า ส่งมอบ และตรวจรับ', icon: 'id-badge', route: '/staff' },
   ];
 
