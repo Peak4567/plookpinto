@@ -1,71 +1,48 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import { Link, useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { supabase, uploadLocalFile } from '../../../lib/supabase';
+import { useAuth } from '../../../context/AuthContext';
+import { useRequireAuth } from '../../../hooks/useRequireAuth';
+import { supabase, uploadPublicFile } from '../../../lib/supabase';
+import { toThaiMessage } from '../../../lib/errors';
+import { isValidThaiPhone } from '../../../lib/validate';
+import type { Profile } from '../../../types/api';
 
 export default function ManageAccountScreen() {
   const router = useRouter();
-
-  const [userId, setUserId] = useState<string | null>(null);
-  const [username, setUsername] = useState('กำลังโหลด...');
-  const [userLevel, setUserLevel] = useState('');
+  const { ready, profile } = useRequireAuth();
+  const { refreshProfile } = useAuth();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [pickedAvatarUri, setPickedAvatarUri] = useState<string | null>(null);
 
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+
+  const username = profile?.username ?? 'กำลังโหลด...';
+  const userLevel = profile?.level ?? '';
+  const email = profile?.email ?? '';
+
+  // Form fields follow the server-verified profile. Email is NOT editable here (K Q5: change-email).
+  const syncFromProfile = useCallback((p: Profile) => {
+    setFirstName(p.first_name || '');
+    setLastName(p.last_name || '');
+    setPhone(p.phone || '');
+    setAvatarUrl(p.avatar_url || '');
+  }, []);
+
+  useEffect(() => {
+    if (profile) syncFromProfile(profile);
+  }, [profile, syncFromProfile]);
 
   useFocusEffect(
     useCallback(() => {
-      const fetchUserData = async () => {
-        try {
-          const storedName = await SecureStore.getItemAsync('username');
-
-          if (!storedName) {
-            setUsername('ผู้ใช้งาน');
-            setUserLevel('');
-            setIsLoading(false);
-            return;
-          }
-
-          setUsername(storedName);
-
-          const { data: user, error } = await supabase
-            .from('users')
-            .select('id, level, first_name, last_name, email, phone, avatar_url')
-            .eq('username', storedName)
-            .maybeSingle();
-
-          if (user && !error) {
-            setUserId(String(user.id));
-            setUserLevel(user.level || '');
-            setFirstName(user.first_name || '');
-            setLastName(user.last_name || '');
-            setEmail(user.email || '');
-            setPhone(user.phone || '');
-            setAvatarUrl(user.avatar_url || '');
-            await SecureStore.setItemAsync('userId', String(user.id));
-          } else {
-            setUserLevel('');
-          }
-        } catch (error) {
-          console.error('ดึงข้อมูลล้มเหลว:', error);
-        } finally {
-          setIsLoading(false);
-        }
-      };
-
-      setIsLoading(true);
-      fetchUserData();
-    }, [])
+      void refreshProfile();
+    }, [refreshProfile])
   );
 
   const pickAvatar = async () => {
@@ -81,7 +58,7 @@ export default function ManageAccountScreen() {
   };
 
   const handleUpdateProfile = async () => {
-    if (!userId) {
+    if (!profile) {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
       return;
     }
@@ -90,34 +67,43 @@ export default function ManageAccountScreen() {
       return;
     }
 
+    const trimmedPhone = phone.trim();
+    if (trimmedPhone && !isValidThaiPhone(trimmedPhone)) {
+      Alert.alert('แจ้งเตือน', 'เบอร์โทรศัพท์ต้องเป็นตัวเลข 9-10 หลัก ขึ้นต้นด้วย 0');
+      return;
+    }
+
     setIsSaving(true);
     try {
       let newAvatarUrl = avatarUrl;
 
       if (pickedAvatarUri) {
-        newAvatarUrl = await uploadLocalFile(pickedAvatarUri, 'avatars', 'image/jpeg');
+        const uploaded = await uploadPublicFile(pickedAvatarUri, 'public-media', 'avatars', 'image/jpeg');
+        newAvatarUrl = uploaded.publicUrl;
       }
 
-      const { error } = await supabase
+      // RLS: own row only; email/username/level are not updatable from the client (K Q5).
+      const { data: updated, error } = await supabase
         .from('users')
         .update({
           first_name: firstName.trim(),
           last_name: lastName.trim(),
-          email: email.trim() || null,
-          phone: phone || null,
+          phone: trimmedPhone || null,
           avatar_url: newAvatarUrl || null,
         })
-        .eq('id', userId);
+        .eq('id', profile.id)
+        .select('id')
+        .maybeSingle();
 
-      if (error) {
-        throw new Error(error.code === '23505' ? 'อีเมลนี้ถูกใช้งานโดยผู้ใช้อื่นแล้ว' : error.message);
-      }
+      if (error) throw new Error(error.message);
+      if (!updated) throw new Error('ไม่พบบัญชีผู้ใช้ ไม่สามารถบันทึกข้อมูลได้');
 
       setAvatarUrl(newAvatarUrl);
       setPickedAvatarUri(null);
+      await refreshProfile();
       Alert.alert('สำเร็จ', 'อัปเดตข้อมูลบัญชีเรียบร้อยแล้วครับ');
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถบันทึกข้อมูลได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsSaving(false);
     }
@@ -196,7 +182,7 @@ export default function ManageAccountScreen() {
           <Text className="text-xs font-ibm-bold text-slate-400 mt-1">ผู้ใช้งานระบบ Plook Pinto</Text>
         </View>
 
-        {isLoading ? (
+        {!ready ? (
           <View className="items-center mt-10">
             <ActivityIndicator size="small" color="#5b8c4d" />
           </View>
@@ -253,18 +239,17 @@ export default function ManageAccountScreen() {
 
             <View className="mb-4">
               <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อีเมล</Text>
-              <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-1">
+              <View className="bg-slate-100 rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-2.5">
                 <FontAwesome name="envelope-o" size={15} color="#5b8c4d" />
-                <TextInput
-                  className="flex-1 text-slate-800 font-ibm-bold text-sm h-9 ml-2.5 p-0"
-                  placeholder="กรอกอีเมลของคุณ"
-                  placeholderTextColor="#a0aec0"
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
+                <Text className="flex-1 text-slate-600 font-ibm-bold text-sm ml-2.5" numberOfLines={1}>
+                  {email || 'ยังไม่ได้ระบุอีเมล'}
+                </Text>
               </View>
+              <Link href="/account/change-email" asChild>
+                <TouchableOpacity className="mt-2 self-start">
+                  <Text className="text-xs font-ibm-bold text-[#5b8c4d]">เปลี่ยนอีเมล</Text>
+                </TouchableOpacity>
+              </Link>
             </View>
 
             <TouchableOpacity

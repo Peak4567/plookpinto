@@ -15,6 +15,7 @@ import {
 import BottomNavigation from '../../../components/BottomNavigation';
 import Header from '../../../components/Header';
 import { useCart } from '../../../context/CartContext';
+import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -26,7 +27,7 @@ interface Product {
   name: string;
   shop_name: string;
   price: number;
-  image_url: string;
+  image_url: string | null;
 }
 
 interface Ad {
@@ -260,15 +261,25 @@ export default function HomeScreen() {
               contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 14, gap: 10 }}
             >
               {popularProducts.slice(0, 6).map((item) => (
-                <TouchableOpacity key={item.id} style={{ width: 90 }} onPress={() => handleAddToCart(item)}>
-                  <Image
-                    source={{ uri: item.image_url }}
-                    style={{ width: 90, height: 90, borderRadius: 8 }}
-                    resizeMode="cover"
-                    className="bg-slate-100"
-                  />
+                <TouchableOpacity
+                  key={item.id}
+                  style={{ width: 90 }}
+                  onPress={() => openProductDetail(router, item)}
+                >
+                  {item.image_url ? (
+                    <Image
+                      source={{ uri: item.image_url }}
+                      style={{ width: 90, height: 90, borderRadius: 8 }}
+                      resizeMode="cover"
+                      className="bg-slate-100"
+                    />
+                  ) : (
+                    <View style={{ width: 90, height: 90, borderRadius: 8 }} className="bg-slate-100 items-center justify-center">
+                      <FontAwesome name="image" size={18} color="#b1c2a3" />
+                    </View>
+                  )}
                   <Text className="font-ibm-bold text-[#5b8c4d] text-xs mt-1">
-                    ฿{item.price.toLocaleString()}
+                    ฿{Number(item.price).toLocaleString()}
                   </Text>
                   <Text className="font-ibm text-slate-400 text-[9px]" numberOfLines={1}>
                     {item.name}
@@ -378,14 +389,23 @@ export default function HomeScreen() {
                   key={item.id}
                   style={{ width: CARD_WIDTH, marginBottom: 12 }}
                   activeOpacity={0.85}
-                  onPress={() => handleAddToCart(item)}
+                  onPress={() => openProductDetail(router, item)}
                 >
-                  <Image
-                    source={{ uri: item.image_url }}
-                    style={{ width: CARD_WIDTH, height: CARD_WIDTH * 0.85, borderRadius: 8 }}
-                    resizeMode="cover"
-                    className="bg-slate-100"
-                  />
+                  {item.image_url ? (
+                    <Image
+                      source={{ uri: item.image_url }}
+                      style={{ width: CARD_WIDTH, height: CARD_WIDTH * 0.85, borderRadius: 8 }}
+                      resizeMode="cover"
+                      className="bg-slate-100"
+                    />
+                  ) : (
+                    <View
+                      style={{ width: CARD_WIDTH, height: CARD_WIDTH * 0.85, borderRadius: 8 }}
+                      className="bg-slate-100 items-center justify-center"
+                    >
+                      <FontAwesome name="image" size={20} color="#b1c2a3" />
+                    </View>
+                  )}
                   <View className="pt-1.5">
                     <Text className="font-ibm-bold text-slate-800 text-xs leading-4" numberOfLines={2}>
                       {item.name}
@@ -395,7 +415,7 @@ export default function HomeScreen() {
                     </Text>
                     <View className="flex-row items-center justify-between mt-1">
                       <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
-                        ฿{item.price.toLocaleString()}
+                        ฿{Number(item.price).toLocaleString()}
                       </Text>
                       <TouchableOpacity
                         onPress={() => handleAddToCart(item)}

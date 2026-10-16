@@ -1,8 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useRequireAuth } from '../../../../hooks/useRequireAuth';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
 import { formatDateTime } from '../../../../lib/format';
 import {
   CARRIER_LABEL,
@@ -15,8 +17,6 @@ import {
   type OrderStatus,
   type ReturnStatus,
 } from '../../../../lib/shipping';
-import { supabase } from '../../../../lib/supabase';
-
 interface SellerOrder {
   id: number;
   order_no: string;
@@ -61,19 +61,19 @@ const RETURN_BADGE_COLOR: Record<ReturnStatus, { color: string; bg: string }> = 
 
 export default function SellerOrdersScreen() {
   const router = useRouter();
-  const [username, setUsername] = useState('');
+  const { ready } = useRequireAuth();
   const [orders, setOrders] = useState<SellerOrder[]>([]);
   const [activeTab, setActiveTab] = useState<TabId>('paid');
   const [isLoading, setIsLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [hasBankAccount, setHasBankAccount] = useState(true);
 
+  // Identity is taken from the JWT server-side; no ids or usernames are sent.
   const fetchBankAccount = useCallback(async () => {
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      if (!userId) return;
-      const { data, error } = await supabase.rpc('get_my_bank_account', { p_user_id: Number(userId) });
-      if (error) return;
+      const data = await callRpc<{ account_no?: string | null } | { account_no?: string | null }[] | null>(
+        'get_my_bank_account'
+      );
       const row = Array.isArray(data) ? data[0] : data;
       setHasBankAccount(!!row && !!row.account_no);
     } catch (error) {
@@ -83,11 +83,8 @@ export default function SellerOrdersScreen() {
 
   const fetchOrders = useCallback(async () => {
     try {
-      const storedName = await SecureStore.getItemAsync('username');
-      if (!storedName) return;
-      setUsername(storedName);
-      const { data, error } = await supabase.rpc('get_seller_orders', { p_seller_username: storedName });
-      if (!error && Array.isArray(data)) setOrders(data as SellerOrder[]);
+      const data = await callRpc<SellerOrder[]>('get_seller_orders');
+      if (Array.isArray(data)) setOrders(data);
     } catch (error) {
       console.error('ดึงคำสั่งซื้อของร้านล้มเหลว:', error);
     } finally {
@@ -97,24 +94,25 @@ export default function SellerOrdersScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!ready) return;
       fetchBankAccount();
-    }, [fetchBankAccount])
+    }, [fetchBankAccount, ready])
   );
 
   useFocusEffect(
     useCallback(() => {
+      if (!ready) return;
       fetchOrders();
-    }, [fetchOrders])
+    }, [fetchOrders, ready])
   );
 
   const runRpc = async (order: SellerOrder, rpcName: 'seller_confirm_order' | 'seller_mark_dropoff', failMessage: string) => {
     setBusyId(order.id);
     try {
-      const { error } = await supabase.rpc(rpcName, { p_order_id: order.id, p_seller_username: username });
-      if (error) throw new Error(error.message);
+      await callRpc(rpcName, { p_order_id: order.id });
       await fetchOrders();
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : failMessage);
+      Alert.alert('ผิดพลาด', toThaiMessage(error) || failMessage);
     } finally {
       setBusyId(null);
     }

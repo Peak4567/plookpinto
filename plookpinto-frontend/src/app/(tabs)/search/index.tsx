@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
 
 const CARD_WIDTH = (Dimensions.get('window').width - 16 * 2 - 10) / 2;
@@ -20,7 +21,7 @@ interface Product {
   name: string;
   shop_name: string;
   price: number;
-  image_url: string;
+  image_url: string | null;
 }
 
 export default function SearchScreen() {
@@ -28,6 +29,7 @@ export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -40,10 +42,13 @@ export default function SearchScreen() {
           .order('sold', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(20);
-        if (!error && Array.isArray(data)) {
+        if (error) {
+          setLoadFailed(true);
+        } else if (Array.isArray(data)) {
           setProducts(data as unknown as Product[]);
         }
       } catch (e) {
+        setLoadFailed(true);
         console.error('fetch popular-products error:', e);
       } finally {
         setLoading(false);
@@ -129,6 +134,10 @@ export default function SearchScreen() {
                 <View className="items-center py-10">
                   <ActivityIndicator size="small" color="#5b8c4d" />
                 </View>
+              ) : loadFailed ? (
+                <View className="items-center py-10">
+                  <Text className="text-slate-400 font-ibm text-sm">โหลดสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</Text>
+                </View>
               ) : products.length === 0 ? (
                 <View className="items-center py-10">
                   <Text className="text-slate-400 font-ibm text-sm">ยังไม่มีสินค้าในระบบ</Text>
@@ -141,13 +150,23 @@ export default function SearchScreen() {
                       activeOpacity={0.85}
                       style={{ width: CARD_WIDTH, marginBottom: 10 }}
                       className="bg-white rounded-xl border border-slate-200 overflow-hidden"
+                      onPress={() => openProductDetail(router, item)}
                     >
-                      <Image
-                        source={{ uri: item.image_url }}
-                        style={{ width: CARD_WIDTH, height: CARD_WIDTH }}
-                        resizeMode="cover"
-                        className="bg-slate-100"
-                      />
+                      {item.image_url ? (
+                        <Image
+                          source={{ uri: item.image_url }}
+                          style={{ width: CARD_WIDTH, height: CARD_WIDTH }}
+                          resizeMode="cover"
+                          className="bg-slate-100"
+                        />
+                      ) : (
+                        <View
+                          style={{ width: CARD_WIDTH, height: CARD_WIDTH }}
+                          className="bg-slate-100 items-center justify-center"
+                        >
+                          <FontAwesome name="image" size={24} color="#b1c2a3" />
+                        </View>
+                      )}
                       <View className="p-2">
                         <Text className="text-xs font-ibm-bold text-slate-800 leading-4" numberOfLines={2}>
                           {item.name}
@@ -156,7 +175,7 @@ export default function SearchScreen() {
                           {item.shop_name}
                         </Text>
                         <Text className="text-sm font-ibm-bold text-[#5b8c4d] mt-1">
-                          ฿{item.price.toLocaleString()}
+                          ฿{Number(item.price).toLocaleString()}
                         </Text>
                       </View>
                     </TouchableOpacity>
@@ -172,7 +191,7 @@ export default function SearchScreen() {
               suggestions.map((item) => (
                 <TouchableOpacity
                   key={item.id}
-                  onPress={() => handleSearch(item.name)}
+                  onPress={() => openProductDetail(router, item)}
                   className="flex-row items-center px-4 py-4 border-b border-slate-100"
                 >
                   <FontAwesome name="search" size={14} color="#94a3b8" />
@@ -180,7 +199,7 @@ export default function SearchScreen() {
                     <Text className="text-sm font-ibm text-slate-700">{item.name}</Text>
                     <Text className="text-[10px] font-ibm text-slate-400 mt-0.5">{item.shop_name}</Text>
                   </View>
-                  <Text className="text-xs font-ibm-bold text-[#5b8c4d]">฿{item.price.toLocaleString()}</Text>
+                  <Text className="text-xs font-ibm-bold text-[#5b8c4d]">฿{Number(item.price).toLocaleString()}</Text>
                 </TouchableOpacity>
               ))
             ) : (

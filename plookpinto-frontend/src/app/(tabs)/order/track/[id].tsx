@@ -1,6 +1,5 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Dimensions, Image, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import ReturnRequestModal, { canRequestReturn } from '../../../../components/ReturnRequestModal';
@@ -13,6 +12,9 @@ import {
   type ReturnStatus,
   trackingUrl,
 } from '../../../../lib/shipping';
+import { useRequireAuth } from '../../../../hooks/useRequireAuth';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
@@ -160,7 +162,10 @@ export default function OrderTrackScreen() {
 
   const layout = useMemo(() => buildMapLayout(), []);
 
+  const { ready } = useRequireAuth();
+
   const fetchOrder = useCallback(async () => {
+    if (!ready) return;
     try {
       const { data, error } = await supabase
         .from('orders')
@@ -173,7 +178,7 @@ export default function OrderTrackScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [id]);
+  }, [id, ready]);
 
   useFocusEffect(
     useCallback(() => {
@@ -185,16 +190,10 @@ export default function OrderTrackScreen() {
     if (!order) return;
     setIsConfirming(true);
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      if (!userId) throw new Error('กรุณาเข้าสู่ระบบก่อนครับ');
-      const { error } = await supabase.rpc('buyer_confirm_received', {
-        p_order_id: Number(order.id),
-        p_user_id: Number(userId),
-      });
-      if (error) throw new Error(error.message);
+      await callRpc('buyer_confirm_received', { p_order_id: Number(order.id) });
       await fetchOrder();
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถยืนยันการรับสินค้าได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsConfirming(false);
     }

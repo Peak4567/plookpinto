@@ -1,8 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useRequireAuth } from '../../../../hooks/useRequireAuth';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
 
 interface Shop {
@@ -43,45 +45,44 @@ const SHOP_MANAGEMENT_LINKS: { title: string; icon: any; href: string }[] = [
 
 export default function ManageShopScreen() {
   const router = useRouter();
-  const [username, setUsername] = useState('');
+  const { ready, profile } = useRequireAuth();
+  const username = profile?.username ?? '';
   const [shop, setShop] = useState<Shop | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  useFocusEffect(
-    useCallback(() => {
-      const fetchAll = async () => {
-        try {
-          const storedName = await SecureStore.getItemAsync('username');
-          const storedId = await SecureStore.getItemAsync('userId');
-          if (!storedName || !storedId) {
-            setIsLoading(false);
-            return;
-          }
-          setUsername(storedName);
+  // Re-fetch when returning from add-product / edit screens.
+  useFocusEffect(useCallback(() => setReloadKey((k) => k + 1), []));
 
-          const [shopRes, productsRes] = await Promise.all([
-            supabase.from('shops').select('shop_name, category, description').eq('user_id', storedId).maybeSingle(),
-            supabase
-              .from('products')
-              .select('id, name, price, sale_price, stock, status, image_url, sold, created_at')
-              .eq('added_by', storedName)
-              .order('created_at', { ascending: false }),
-          ]);
-
-          if (shopRes.data) setShop(shopRes.data);
-          if (Array.isArray(productsRes.data)) setProducts(productsRes.data as unknown as Product[]);
-        } catch (error) {
-          console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
-        } finally {
-          setIsLoading(false);
-        }
-      };
-
-      setIsLoading(true);
-      fetchAll();
-    }, [])
-  );
+  useEffect(() => {
+    if (!ready || !profile) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        // Own shop and own products: RLS limits both to the caller (added_by = current username).
+        const [shopData, productsRes] = await Promise.all([
+          callRpc<Shop | null>('get_my_shop'),
+          supabase
+            .from('products')
+            .select('id, name, price, sale_price, stock, status, image_url, sold, created_at')
+            .eq('added_by', profile.username)
+            .order('created_at', { ascending: false }),
+        ]);
+        if (cancelled) return;
+        if (shopData) setShop(shopData);
+        if (Array.isArray(productsRes.data)) setProducts(productsRes.data as unknown as Product[]);
+        if (productsRes.error) Alert.alert('ผิดพลาด', toThaiMessage(productsRes.error));
+      } catch (error) {
+        console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, profile, reloadKey]);
 
   const handleDelete = (product: Product) => {
     Alert.alert('ลบสินค้า', `ต้องการลบ "${product.name}" ออกจากร้านค้าใช่หรือไม่?`, [

@@ -1,10 +1,13 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { useRequireAuth } from '../../../../hooks/useRequireAuth';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
+import { uploadPrivateFile } from '../../../../lib/supabase';
+import { parseIntStrict } from '../../../../lib/validate';
 
 const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'สมุนไพร', 'ไข่/นม', 'ต้นกล้า', 'ปุ๋ย', 'เครื่องมือ', 'แปรรูป', 'อื่นๆ'];
 
@@ -48,7 +51,7 @@ function DocumentPicker({
 
 export default function ApplyShopScreen() {
   const router = useRouter();
-  const [userId, setUserId] = useState<string | null>(null);
+  const { ready, profile } = useRequireAuth();
 
   const [shopName, setShopName] = useState('');
   const [category, setCategory] = useState('');
@@ -63,48 +66,50 @@ export default function ApplyShopScreen() {
   const [status, setStatus] = useState<ShopStatus | null>(null);
   const [rejectReason, setRejectReason] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      const fetchShop = async () => {
-        try {
-          const storedId = await SecureStore.getItemAsync('userId');
-          if (!storedId) {
-            setIsLoading(false);
-            return;
-          }
-          setUserId(storedId);
-
-          const { data: shop } = await supabase
-            .from('shops')
-            .select('shop_name, category, description, address, age, member_count, status, reason')
-            .eq('user_id', storedId)
-            .maybeSingle();
-
-          if (shop) {
-            setShopName(shop.shop_name || '');
-            setCategory(shop.category || '');
-            setDescription(shop.description || '');
-            setAddress(shop.address || '');
-            setAge(shop.age ? String(shop.age) : '');
-            setMemberCount(shop.member_count ? String(shop.member_count) : '');
-            setStatus(shop.status);
-            setRejectReason(shop.reason || undefined);
-          } else {
-            setStatus(null);
-          }
-        } catch (error) {
-          console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
-        } finally {
-          setIsLoading(false);
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const shop = await callRpc<{
+          shop_name: string | null;
+          category: string | null;
+          description: string | null;
+          address: string | null;
+          age: number | null;
+          member_count: number | null;
+          status: ShopStatus;
+          reason: string | null;
+        } | null>('get_my_shop');
+        if (cancelled) return;
+        if (shop) {
+          setShopName(shop.shop_name || '');
+          setCategory(shop.category || '');
+          setDescription(shop.description || '');
+          setAddress(shop.address || '');
+          setAge(shop.age ? String(shop.age) : '');
+          setMemberCount(shop.member_count ? String(shop.member_count) : '');
+          setStatus(shop.status);
+          setRejectReason(shop.reason || undefined);
+        } else {
+          setStatus(null);
         }
-      };
-
-      setIsLoading(true);
-      fetchShop();
-    }, [])
-  );
+      } catch (error) {
+        // A failed read must not look like "no shop yet": that would show an empty form and
+        // let the user submit over an existing (possibly approved) shop.
+        console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
+        if (!cancelled) setLoadFailed(true);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
 
   const pickDocument = async (setter: (uri: string) => void) => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -117,7 +122,15 @@ export default function ApplyShopScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!userId) {
+    // approved shops are never re-submitted (that would demote them to pending)
+    if (status === 'pending' || status === 'approved') {
+      return;
+    }
+    if (loadFailed) {
+      Alert.alert('แจ้งเตือน', 'โหลดข้อมูลร้านค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+      return;
+    }
+    if (!profile) {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
       return;
     }
@@ -137,40 +150,44 @@ export default function ApplyShopScreen() {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกที่อยู่ร้านค้า');
       return;
     }
-    if (!age.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุ');
+    const ageValue = parseIntStrict(age, { min: 18, max: 120 });
+    if (ageValue === null) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุให้ถูกต้อง (18-120 ปี)');
       return;
+    }
+    let memberCountValue = 1;
+    if (memberCount.trim()) {
+      const parsed = parseIntStrict(memberCount, { min: 1, max: 10000 });
+      if (parsed === null) {
+        Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนสมาชิกให้ถูกต้อง (1-10000)');
+        return;
+      }
+      memberCountValue = parsed;
     }
 
     setIsSubmitting(true);
     try {
-      const [idCardUrl, selfieUrl, farmerRegUrl] = await Promise.all([
-        uploadLocalFile(idCardUri, 'shops', 'image/jpeg'),
-        uploadLocalFile(selfieUri, 'shops', 'image/jpeg'),
-        farmerRegUri ? uploadLocalFile(farmerRegUri, 'shops', 'image/jpeg') : Promise.resolve(null),
+      // Documents go to the private bucket (owner folder). Only storage paths are sent to the RPC.
+      const [idCard, selfie, farmerReg] = await Promise.all([
+        uploadPrivateFile(idCardUri, 'shop-docs', 'image/jpeg'),
+        uploadPrivateFile(selfieUri, 'shop-docs', 'image/jpeg'),
+        farmerRegUri ? uploadPrivateFile(farmerRegUri, 'shop-docs', 'image/jpeg') : Promise.resolve(null),
       ]);
 
-      const { error } = await supabase.from('shops').upsert(
-        {
-          user_id: Number(userId),
+      // Status is always 'pending' server-side; a rejected shop may be re-submitted through this RPC.
+      await callRpc('submit_shop_application', {
+        p_shop: {
           shop_name: shopName.trim(),
           category: category || null,
           description: description.trim() || null,
           address: address.trim(),
-          age: Number(age),
-          member_count: memberCount.trim() ? Number(memberCount) : 1,
-          id_card_url: idCardUrl,
-          selfie_url: selfieUrl,
-          farmer_registration_url: farmerRegUrl,
-          status: 'pending',
-          reason: null,
+          age: ageValue,
+          member_count: memberCountValue,
+          id_card_url: idCard.path,
+          selfie_url: selfie.path,
+          farmer_registration_url: farmerReg?.path ?? null,
         },
-        { onConflict: 'user_id' }
-      );
-
-      if (error) {
-        throw new Error('ส่งใบสมัครไม่สำเร็จ');
-      }
+      });
 
       setStatus('pending');
       setRejectReason(undefined);
@@ -178,7 +195,7 @@ export default function ApplyShopScreen() {
         { text: 'ตกลง', onPress: () => router.back() },
       ]);
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถส่งใบสมัครได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsSubmitting(false);
     }
@@ -200,6 +217,20 @@ export default function ApplyShopScreen() {
       {isLoading ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color="#5b8c4d" />
+        </View>
+      ) : loadFailed ? (
+        <View className="items-center mt-10 px-6">
+          <Text className="font-ibm-bold text-slate-500 text-sm text-center">โหลดข้อมูลร้านค้าไม่สำเร็จ</Text>
+          <TouchableOpacity
+            onPress={() => {
+              setLoadFailed(false);
+              setIsLoading(true);
+              router.replace('/account/open-shop/apply');
+            }}
+            className="mt-4 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+          >
+            <Text className="font-ibm-bold text-white text-sm">ลองอีกครั้ง</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

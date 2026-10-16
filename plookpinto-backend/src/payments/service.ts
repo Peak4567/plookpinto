@@ -1,4 +1,4 @@
-import { pool } from '../server.js';
+import { getPool } from '../db.js';
 import { getCollectProvider, getCollectProviderById } from './registry.js';
 import type { CollectProvider } from './types.js';
 import { env, safeError } from './util.js';
@@ -28,7 +28,7 @@ export const redact = (v: unknown, depth = 0): unknown => {
 };
 
 export const loadPayment = async (paymentId: number): Promise<PaymentRow | null> => {
-  const r = await pool.query(
+  const r = await getPool().query(
     `SELECT id, user_id, amount, status, provider, provider_ref, qr_payload, expires_at
        FROM payments WHERE id = $1`,
     [paymentId],
@@ -88,7 +88,7 @@ export const inquireAndConfirm = (payment: PaymentRow): Promise<CheckResult> =>
           return 'pending';
         }
         try {
-          await pool.query('SELECT public.confirm_payment($1,$2,$3,$4::jsonb) AS r', [
+          await getPool().query('SELECT public.confirm_payment($1,$2,$3,$4::jsonb) AS r', [
             payment.id, paidAmount, payment.provider_ref, JSON.stringify(redact(s.raw) ?? null),
           ]);
           console.log(`[payments] #${payment.id} confirmed paid`);
@@ -106,7 +106,7 @@ export const inquireAndConfirm = (payment: PaymentRow): Promise<CheckResult> =>
   });
 
 export const expireNow = async (): Promise<void> => {
-  await pool.query('SELECT public.expire_payments() AS r');
+  await getPool().query('SELECT public.expire_payments() AS r');
 };
 
 export interface QrResult {
@@ -143,7 +143,7 @@ export const getOrCreateQr = (paymentId: number, userId: string): Promise<QrResu
       reference: `PP${p.id}`,
       expiresAt: p.expires_at ?? new Date(Date.now() + 15 * 60_000),
     });
-    await pool.query('SELECT public.set_payment_qr($1,$2,$3,$4,$5::jsonb) AS r', [
+    await getPool().query('SELECT public.set_payment_qr($1,$2,$3,$4,$5::jsonb) AS r', [
       p.id, provider.id, created.providerRef, created.qrPayload, JSON.stringify(redact(created.raw) ?? null),
     ]);
     console.log(`[payments] #${p.id} QR created via ${provider.id}`);

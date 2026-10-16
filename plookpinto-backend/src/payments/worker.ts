@@ -1,4 +1,4 @@
-import { pool } from '../server.js';
+import { getPool } from '../db.js';
 import { getPayoutProvider, payoutProviderName } from './registry.js';
 import { canInquire, expireNow, inquireAndConfirm, loadPayment } from './service.js';
 import { env, maskAccount, safeError } from './util.js';
@@ -36,7 +36,7 @@ const normalizeClaimed = (rows: Record<string, unknown>[]): number[] => {
 
 const loadPayouts = async (ids: number[]): Promise<PayoutRow[]> => {
   if (ids.length === 0) return [];
-  const r = await pool.query(
+  const r = await getPool().query(
     `SELECT p.id, p.amount, p.bank_code, p.account_no, p.account_name, o.order_no
        FROM payouts p LEFT JOIN orders o ON o.id = p.order_id
       WHERE p.id = ANY($1::int[]) ORDER BY p.id`,
@@ -46,7 +46,7 @@ const loadPayouts = async (ids: number[]): Promise<PayoutRow[]> => {
 };
 
 const complete = async (id: number, ok: boolean, provider: string, ref: string | null, error: string | null) => {
-  await pool.query('SELECT public.complete_payout($1,$2,$3,$4,$5) AS r', [id, ok, provider, ref, error]);
+  await getPool().query('SELECT public.complete_payout($1,$2,$3,$4,$5) AS r', [id, ok, provider, ref, error]);
 };
 
 let payoutRunning = false;
@@ -54,7 +54,7 @@ let payoutRunning = false;
 const pollProcessing = async (): Promise<void> => {
   const provider = getPayoutProvider();
   if (!provider.getTransferStatus) return;
-  const r = await pool.query(
+  const r = await getPool().query(
     `SELECT id, provider_ref FROM payouts
       WHERE status = 'processing' AND provider = $1 AND provider_ref IS NOT NULL
         AND processed_at < now() - interval '1 minute'
@@ -75,7 +75,7 @@ const pollProcessing = async (): Promise<void> => {
       console.error(`[payout] #${row.id} status poll error: ${safeError(err)}`);
     }
   }
-  const stuck = await pool.query(
+  const stuck = await getPool().query(
     `SELECT count(*)::int AS n FROM payouts
       WHERE status = 'processing' AND provider_ref IS NULL AND processed_at < now() - interval '30 minutes'`,
   );
@@ -90,7 +90,7 @@ const payoutTick = async (): Promise<void> => {
     const provider = getPayoutProvider();
     await pollProcessing();
 
-    const claimed = await pool.query('SELECT * FROM public.claim_payouts($1)', [10]);
+    const claimed = await getPool().query('SELECT * FROM public.claim_payouts($1)', [10]);
     const ids = normalizeClaimed(claimed.rows as Record<string, unknown>[]);
     for (const p of await loadPayouts(ids)) {
       const tag = `[payout] #${p.id} -> ${p.bank_code ?? '?'} ${maskAccount(p.account_no ?? '')}`;
@@ -115,7 +115,7 @@ const payoutTick = async (): Promise<void> => {
           await complete(p.id, false, provider.id, res.providerRef, res.error ?? 'transfer failed');
           console.warn(`${tag} failed: ${res.error ?? ''}`);
         } else {
-          await pool.query('UPDATE payouts SET provider = $2, provider_ref = $3 WHERE id = $1', [p.id, provider.id, res.providerRef]);
+          await getPool().query('UPDATE payouts SET provider = $2, provider_ref = $3 WHERE id = $1', [p.id, provider.id, res.providerRef]);
           console.log(`${tag} processing (ref ${res.providerRef})`);
         }
       } catch (err) {
@@ -141,7 +141,7 @@ const expiryTick = async (): Promise<void> => {
   expiryRunning = true;
   try {
     // Final bank inquiry for QR payments past expires_at before the SQL job (grace +10 min) expires them.
-    const r = await pool.query(
+    const r = await getPool().query(
       `SELECT id FROM payments
         WHERE status = 'pending' AND expires_at < now() AND provider_ref IS NOT NULL
         ORDER BY expires_at DESC LIMIT 20`,

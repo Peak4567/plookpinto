@@ -1,0 +1,53 @@
+# ทดสอบฐานข้อมูล (PGlite harness)
+
+โฟลเดอร์ `supabase/tests/pglite/` ใช้ PGlite (Postgres ใน Node) รัน migrations ของ repo และ smoke tests โดยไม่ต้องใช้ Supabase จริง
+
+## วิธีรัน
+
+```bash
+cd supabase/tests/pglite
+npm install
+node run.mjs --second-pass --smoke                      # ก่อน cutover (ค่าเริ่มต้น)
+node run.mjs --second-pass --smoke --cutover            # + cutover, rollback, cutover ใหม่
+node run.mjs --second-pass --smoke --cutover --contract # + contract (ใช้ --contract ก็รัน cutover ให้เอง)
+```
+
+| flag | ทำอะไร |
+|---|---|
+| `--second-pass` | รัน migration ทุกไฟล์ซ้ำ (ตรวจ idempotency) |
+| `--smoke` | รัน smoke ตามระยะ (stage) และสรุปผล; exit 1 ถ้ามี SQL error หรือไฟล์ที่รันไม่มี `TESTn PASSED` |
+| `--cutover` | หลัง smoke ระยะ pre: apply `supabase/cutover/20261017000900_auth_cutover_rls.sql` **สองรอบ**, รัน smoke ระยะ cutover, apply `rollback_auth_cutover.sql`, รัน smoke ระยะ rollback, แล้ว apply cutover กลับ |
+| `--contract` | ต่อจาก cutover: apply `supabase/manual/20270101000000_auth_contract.sql` สองรอบ แล้วรัน smoke ระยะ contract |
+
+ลำดับการ apply: `00_supabase_stubs.sql` → `01_legacy_public.sql` → `01b_legacy_extra.sql` → `supabase/migrations/*.sql` (ตามชื่อ) → `_helpers.sql` (ตัวช่วย `test.*`, ไม่ใช่ smoke)
+
+## ระยะของ smoke (stage)
+
+ไฟล์ smoke ประกาศระยะด้วยบรรทัดหัวไฟล์ `-- stage: pre|cutover|rollback|contract` (ไม่มี = `pre`) ไฟล์ของระยะที่ไม่ได้ร้องขอจะแสดงเป็น SKIPPED (ไม่นับว่า fail)
+
+| ไฟล์ | ระยะ | เนื้อหา |
+|---|---|---|
+| `smoke_00_escrow_basics.sql` | pre | flow escrow พื้นฐาน |
+| `smoke_10_stock_ledger.sql` | pre | ledger สต็อก, `seller_adjust_stock`, upload limits |
+| `smoke_11_version_policy.sql` | pre | นโยบายเวอร์ชันแอป |
+| `smoke_20_auth_foundation.sql` | pre | session 2FA, suspended, require_*, on_auth_user_created, svc_resolve_login_identifier, rate limit, trusted devices, step-up |
+| `smoke_21_identity_wrappers.sql` | pre | wrapper ที่ไม่รับ p_user_id: spoofing, gate staff/admin, ธนาคาร (step-up, audit, โควตา), ledger reasons |
+| `smoke_22_shop_user.sql` | pre | RPC ร้านค้าและผู้ใช้ (`submit_shop_application`, `admin_review_shop`, `admin_set_user_status`) |
+| `smoke_23_cutover_rls.sql` | cutover | RLS ทุกตาราง, column grants, guard, storage, overload ที่ไม่ถูกเรียก, svc_* |
+| `smoke_24_rollback.sql` | rollback | rollback คืนสู่สถานะ expand (RLS, grants, overload), hotfix ยังอยู่ |
+| `smoke_30_contract.sql` | contract | password_hash / legacy RPC ถูกลบ, wrapper ยังทำงาน, สมัครใหม่ยังได้ |
+
+เพิ่มไฟล์ใหม่: ตั้งชื่อ `smoke_NN_*.sql`, ใส่ `-- stage:` ที่หัวไฟล์, ใช้ fixture prefix ของตัวเองเพื่อไม่ชนกับไฟล์อื่น, และพิมพ์ `RAISE NOTICE 'TESTn PASSED: ...'` ต่อการทดสอบหนึ่งชุด (การล้มเหลวใช้ `RAISE EXCEPTION`)
+
+## ตัวช่วยทดสอบ (`_helpers.sql`, schema `test`)
+
+- `test.login_as(username, elevated default true)` สร้าง `auth.sessions` (+ 2FA ถ้า elevated) ตั้ง JWT claims แล้ว `set role authenticated`
+- `test.logout()`, `test.as_owner()`, `test.as_authenticated()`, `test.as_anon()`
+- `test.expect_fail(sql, sqlstate, detail)` ต้องล้มเหลวด้วย SQLSTATE/DETAIL ที่ระบุ (ใส่ `null` เพื่อไม่ตรวจ)
+- `test.put(k, v)` / `test.get(k)` เก็บค่าข้ามบล็อก
+
+## ข้อจำกัด
+
+- PGlite ไม่มี GoTrue, PostgREST, Storage จริง, pg_cron จริง: ตรวจ logic ของ SQL และสิทธิ์ของ role เท่านั้น
+- ไม่ได้ทดสอบ `supabase/manual/legacy_auth_import.sql` (ต้องการคอลัมน์ `auth.users` เต็มของ GoTrue)
+- ห้ามนำ `_helpers.sql` ไปรันบนฐานข้อมูลจริง (สร้างสคีมา `test` และเปิดสิทธิ์ execute ให้ public)

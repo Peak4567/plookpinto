@@ -72,6 +72,8 @@ export default function AdminChatDetailScreen() {
       setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (error) {
       console.error('ส่งข้อความล้มเหลว:', error);
+      // keep the unsent text so the admin can retry
+      setInputText((current) => current || text);
     } finally {
       setIsSending(false);
     }

@@ -3,6 +3,8 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Text, TextInput } from 'react-native';
+import { AppUpdateGate } from '../../components/AppUpdateGate';
+import { AuthProvider } from '../../context/AuthContext';
 import { CartProvider } from '../../context/CartContext';
 
 SplashScreen.preventAutoHideAsync();
@@ -31,8 +33,12 @@ export default function RootLayout() {
   }
 
   return (
-    <CartProvider>
-      <Stack screenOptions={{ headerShown: false }} />
-    </CartProvider>
+    <AuthProvider>
+      <CartProvider>
+        <AppUpdateGate>
+          <Stack screenOptions={{ headerShown: false }} />
+        </AppUpdateGate>
+      </CartProvider>
+    </AuthProvider>
   );
 }

@@ -1,42 +1,56 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useRequireAuth } from '../../../hooks/useRequireAuth';
+import { isStepUpCancelled, useStepUp } from '../../../hooks/useStepUp';
+import { callRpc } from '../../../lib/api/core';
+import { toThaiMessage } from '../../../lib/errors';
 import { BANKS } from '../../../lib/shipping';
-import { supabase } from '../../../lib/supabase';
 
+interface BankAccountRow {
+  bank_code: string | null;
+  account_no: string | null;
+  account_name: string | null;
+}
+
+/**
+ * Payout bank account of the signed-in user. Changing it is a step-up action (K Q6): when the RPC
+ * answers STEP_UP_REQUIRED, `useStepUp` asks for the OTP and retries the save once.
+ */
 export default function BankAccountScreen() {
   const router = useRouter();
+  const { ready } = useRequireAuth();
+  const stepUp = useStepUp();
+
   const [bankCode, setBankCode] = useState('');
   const [accountNo, setAccountNo] = useState('');
   const [accountName, setAccountName] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      const load = async () => {
-        try {
-          const userId = await SecureStore.getItemAsync('userId');
-          if (!userId) return;
-          const { data, error } = await supabase.rpc('get_my_bank_account', { p_user_id: Number(userId) });
-          if (error) throw new Error(error.message);
-          const row = Array.isArray(data) ? data[0] : data;
-          if (row) {
-            setBankCode(row.bank_code ?? '');
-            setAccountNo(row.account_no ?? '');
-            setAccountName(row.account_name ?? '');
-          }
-        } catch (error) {
-          Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'โหลดข้อมูลบัญชีไม่สำเร็จ');
-        } finally {
-          setIsLoading(false);
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await callRpc<BankAccountRow | BankAccountRow[] | null>('get_my_bank_account');
+        const row = Array.isArray(data) ? data[0] : data;
+        if (!cancelled && row) {
+          setBankCode(row.bank_code ?? '');
+          setAccountNo(row.account_no ?? '');
+          setAccountName(row.account_name ?? '');
         }
-      };
-      load();
-    }, [])
-  );
+      } catch (error) {
+        if (!cancelled) Alert.alert('ผิดพลาด', toThaiMessage(error));
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
 
   const handleSave = async () => {
     if (!bankCode) {
@@ -54,18 +68,20 @@ export default function BankAccountScreen() {
 
     setIsSaving(true);
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      if (!userId) throw new Error('กรุณาเข้าสู่ระบบก่อนครับ');
-      const { error } = await supabase.rpc('upsert_my_bank_account', {
-        p_user_id: Number(userId),
-        p_bank_code: bankCode,
-        p_account_no: accountNo,
-        p_account_name: accountName.trim(),
-      });
-      if (error) throw new Error(error.message);
+      await stepUp.runWithStepUp(
+        () =>
+          callRpc('upsert_my_bank_account', {
+            p_bank_code: bankCode,
+            p_account_no: accountNo,
+            p_account_name: accountName.trim(),
+          }),
+        'bank_account'
+      );
       Alert.alert('บันทึกสำเร็จ', 'บันทึกบัญชีธนาคารเรียบร้อยแล้ว', [{ text: 'ตกลง', onPress: () => router.back() }]);
     } catch (error) {
-      Alert.alert('บันทึกไม่สำเร็จ', error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
+      if (!isStepUpCancelled(error)) {
+        Alert.alert('บันทึกไม่สำเร็จ', toThaiMessage(error));
+      }
     } finally {
       setIsSaving(false);
     }
@@ -80,7 +96,7 @@ export default function BankAccountScreen() {
         <Text className="text-base font-ibm-bold text-slate-800">บัญชีธนาคาร</Text>
       </View>
 
-      {isLoading ? (
+      {!ready || isLoading ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color="#5b8c4d" />
         </View>
@@ -131,6 +147,10 @@ export default function BankAccountScreen() {
             className="bg-white border border-slate-200 rounded-xl px-3.5 py-3 font-ibm-bold text-sm text-slate-800"
           />
 
+          <Text className="font-ibm text-[11px] text-slate-400 mt-3 leading-4">
+            การเปลี่ยนบัญชีธนาคารต้องยืนยันตัวตนด้วยรหัส OTP ทางอีเมล
+          </Text>
+
           <TouchableOpacity
             onPress={handleSave}
             disabled={isSaving}
@@ -142,6 +162,7 @@ export default function BankAccountScreen() {
           </TouchableOpacity>
         </ScrollView>
       )}
+      {stepUp.modal}
     </KeyboardAvoidingView>
   );
 }

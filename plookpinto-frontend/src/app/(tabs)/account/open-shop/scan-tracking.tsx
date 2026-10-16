@@ -1,7 +1,6 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from 'react-native';
 import { extractTrackingNumber } from '../../../../lib/shipping';
@@ -30,9 +29,9 @@ export default function ScanTrackingScreen() {
   const verify = async (trackingNumber: string) => {
     setIsVerifying(true);
     try {
-      const username = await SecureStore.getItemAsync('username');
+      // The seller is taken from the JWT server-side; the body carries only the order and tracking number.
       const { data, error } = await supabase.functions.invoke('verify-shipment', {
-        body: { order_id: Number(orderId), seller_username: username, tracking_number: trackingNumber },
+        body: { order_id: Number(orderId), tracking_number: trackingNumber },
       });
       if (error) throw new Error(await readFunctionError(error));
       if (!data?.success) throw new Error(data?.error || 'ตรวจสอบเลขพัสดุไม่สำเร็จ');

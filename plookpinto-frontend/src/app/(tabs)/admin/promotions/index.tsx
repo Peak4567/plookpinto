@@ -97,7 +97,11 @@ export default function AdminPromotionsScreen() {
 
   const toggleActive = async (promo: Promo) => {
     try {
-      await supabase.from('promo_codes').update({ is_active: !promo.is_active }).eq('id', promo.id);
+      const { error } = await supabase
+        .from('promo_codes')
+        .update({ is_active: !promo.is_active })
+        .eq('id', promo.id);
+      if (error) throw error;
       setPromos((prev) => prev.map((p) => (p.id === promo.id ? { ...p, is_active: !p.is_active } : p)));
     } catch {
       Alert.alert('ผิดพลาด', 'ไม่สามารถอัปเดตสถานะได้');
@@ -112,7 +116,8 @@ export default function AdminPromotionsScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await supabase.from('promo_codes').delete().eq('id', promo.id);
+            const { error } = await supabase.from('promo_codes').delete().eq('id', promo.id);
+            if (error) throw error;
             setPromos((prev) => prev.filter((p) => p.id !== promo.id));
           } catch {
             Alert.alert('ผิดพลาด', 'ไม่สามารถลบได้');

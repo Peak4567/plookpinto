@@ -1,16 +1,76 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { supabase } from '../../../lib/supabase';
+
+const fmtCount = (n: number | null) => (n === null ? '-' : n.toLocaleString());
 
 export default function AdminDashboardScreen() {
   const router = useRouter();
 
+  // real counts from the database; '-' until loaded or when a query fails
+  const [counts, setCounts] = useState<{ users: number | null; pendingShops: number | null; monthSales: number | null; openTickets: number | null }>({
+    users: null,
+    pendingShops: null,
+    monthSales: null,
+    openTickets: null,
+  });
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const countOf = async (table: string, filter?: (q: any) => any): Promise<number | null> => {
+        try {
+          let q: any = supabase.from(table).select('id', { count: 'exact', head: true });
+          if (filter) q = filter(q);
+          const { count, error } = await q;
+          return error ? null : count ?? 0;
+        } catch {
+          return null;
+        }
+      };
+      const monthStart = new Date();
+      monthStart.setDate(1);
+      monthStart.setHours(0, 0, 0, 0);
+
+      const salesPromise = (async (): Promise<number | null> => {
+        try {
+          const { data, error } = await supabase
+            .from('orders')
+            .select('total_amount')
+            .gte('created_at', monthStart.toISOString());
+          if (error || !Array.isArray(data)) return null;
+          return data.reduce((sum, o: any) => sum + (Number(o.total_amount) || 0), 0);
+        } catch {
+          return null;
+        }
+      })();
+
+      const [users, pendingShops, openTickets, monthSales] = await Promise.all([
+        countOf('users'),
+        countOf('shops', (q) => q.eq('status', 'pending')),
+        countOf('tickets', (q) => q.eq('status', 'open')),
+        salesPromise,
+      ]);
+      if (active) setCounts({ users, pendingShops, monthSales, openTickets });
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const stats = [
-    { id: 1, title: 'ผู้ใช้งานทั้งหมด', value: '1,284', icon: 'users', color: '#3b82f6' },
-    { id: 2, title: 'ร้านค้าที่รออนุมัติ', value: '12', icon: 'building', color: '#f59e0b' },
-    { id: 3, title: 'ยอดขายรวม (เดือนนี้)', value: '฿45K', icon: 'line-chart', color: '#10b981' },
-    { id: 4, title: 'แจ้งเตือนระบบ', value: '3', icon: 'bell', color: '#ef4444' },
+    { id: 1, title: 'ผู้ใช้งานทั้งหมด', value: fmtCount(counts.users), icon: 'users', color: '#3b82f6' },
+    { id: 2, title: 'ร้านค้าที่รออนุมัติ', value: fmtCount(counts.pendingShops), icon: 'building', color: '#f59e0b' },
+    {
+      id: 3,
+      title: 'ยอดขายรวม (เดือนนี้)',
+      value: counts.monthSales === null ? '-' : `฿${Math.round(counts.monthSales).toLocaleString()}`,
+      icon: 'line-chart',
+      color: '#10b981',
+    },
+    { id: 4, title: 'Ticket ที่ยังไม่ได้ตอบ', value: fmtCount(counts.openTickets), icon: 'bell', color: '#ef4444' },
   ];
 
   const adminMenus = [

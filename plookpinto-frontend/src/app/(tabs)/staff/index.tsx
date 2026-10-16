@@ -1,6 +1,5 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,9 +13,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useAuth } from '../../../context/AuthContext';
+import { callRpc } from '../../../lib/api/core';
+import { toThaiMessage } from '../../../lib/errors';
 import { formatDateTime } from '../../../lib/format';
 import { CARRIER_LABEL, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL, type OrderStatus } from '../../../lib/shipping';
-import { supabase } from '../../../lib/supabase';
 
 interface PickupOrder {
   id: number;
@@ -42,8 +43,8 @@ const TABS: { id: TabId; title: string; statuses: OrderStatus[] }[] = [
 
 export default function StaffPickupScreen() {
   const router = useRouter();
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-  const [userId, setUserId] = useState('');
+  const { status: authStatus, profile } = useAuth();
+  const allowed = authStatus === 'signedIn' && (profile?.level === 'staff' || profile?.level === 'admin');
   const [orders, setOrders] = useState<PickupOrder[]>([]);
   const [activeTab, setActiveTab] = useState<TabId>('incoming');
   const [search, setSearch] = useState('');
@@ -55,19 +56,10 @@ export default function StaffPickupScreen() {
 
   const fetchOrders = useCallback(async () => {
     try {
-      const level = await SecureStore.getItemAsync('userLevel');
-      const id = await SecureStore.getItemAsync('userId');
-      if (!id || (level !== 'staff' && level !== 'admin')) {
-        setAllowed(false);
-        return;
-      }
-      setAllowed(true);
-      setUserId(id);
-      const { data, error } = await supabase.rpc('get_pickup_orders', { p_staff_user_id: Number(id) });
-      if (error) throw new Error(error.message);
-      if (Array.isArray(data)) setOrders(data as PickupOrder[]);
+      const data = await callRpc<PickupOrder[]>('get_pickup_orders');
+      if (Array.isArray(data)) setOrders(data);
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ดึงรายการไม่สำเร็จ');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsLoading(false);
     }
@@ -75,8 +67,8 @@ export default function StaffPickupScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      fetchOrders();
-    }, [fetchOrders])
+      if (allowed) fetchOrders();
+    }, [allowed, fetchOrders])
   );
 
   const receiveOrder = (order: PickupOrder) => {
@@ -90,14 +82,10 @@ export default function StaffPickupScreen() {
           onPress: async () => {
             setBusyId(order.id);
             try {
-              const { error } = await supabase.rpc('staff_receive_order', {
-                p_order_id: order.id,
-                p_staff_user_id: Number(userId),
-              });
-              if (error) throw new Error(error.message);
+              await callRpc('staff_receive_order', { p_order_id: order.id });
               await fetchOrders();
             } catch (error) {
-              Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'รับสินค้าไม่สำเร็จ');
+              Alert.alert('ผิดพลาด', toThaiMessage(error));
             } finally {
               setBusyId(null);
             }
@@ -122,16 +110,11 @@ export default function StaffPickupScreen() {
     const target = rejectTarget;
     setBusyId(target.id);
     try {
-      const { error } = await supabase.rpc('staff_reject_order', {
-        p_order_id: target.id,
-        p_staff_user_id: Number(userId),
-        p_reason: reason,
-      });
-      if (error) throw new Error(error.message);
+      await callRpc('staff_reject_order', { p_order_id: target.id, p_reason: reason });
       setRejectTarget(null);
       await fetchOrders();
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ปฏิเสธสินค้าไม่สำเร็จ');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setBusyId(null);
     }
@@ -161,7 +144,22 @@ export default function StaffPickupScreen() {
     </View>
   );
 
-  if (allowed === false) {
+  if (authStatus === 'signedOut') {
+    return <Redirect href="/login" />;
+  }
+
+  if (authStatus !== 'signedIn') {
+    return (
+      <View className="flex-1 bg-[#f8f9fa]">
+        {header}
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="large" color="#5b8c4d" />
+        </View>
+      </View>
+    );
+  }
+
+  if (!allowed) {
     return (
       <View className="flex-1 bg-[#f8f9fa]">
         {header}

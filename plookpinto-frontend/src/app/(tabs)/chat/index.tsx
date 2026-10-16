@@ -1,7 +1,7 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useRef, useState } from 'react';
+import { useRequireAuth } from '../../../hooks/useRequireAuth';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -27,20 +27,22 @@ const formatTime = (iso: string) =>
   new Date(iso).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 
 export default function ChatScreen() {
+  const { ready, profile } = useRequireAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const scrollViewRef = useRef<ScrollView>(null);
-  const userIdRef = useRef<string | null>(null);
+  // Own user id from the server-verified profile; RLS limits conversations/messages to the caller.
+  const userIdRef = useRef<number | null>(null);
   const conversationIdRef = useRef<number | null>(null);
 
-  const getOrCreateConversationId = async (userId: string) => {
+  const getOrCreateConversationId = async (userId: number) => {
     if (conversationIdRef.current) return conversationIdRef.current;
     const { data: existing } = await supabase
       .from('conversations')
       .select('id')
-      .eq('user_id', Number(userId))
+      .eq('user_id', userId)
       .maybeSingle();
     if (existing) {
       conversationIdRef.current = existing.id;
@@ -48,7 +50,7 @@ export default function ChatScreen() {
     }
     const { data: created, error } = await supabase
       .from('conversations')
-      .insert({ user_id: Number(userId) })
+      .insert({ user_id: userId })
       .select('id')
       .single();
     if (error || !created) return null;
@@ -57,11 +59,11 @@ export default function ChatScreen() {
   };
 
   const fetchMessages = useCallback(async () => {
-    const userId = userIdRef.current || (await SecureStore.getItemAsync('userId'));
-    if (!userId) {
+    if (!ready || !profile) {
       setIsLoading(false);
       return;
     }
+    const userId = profile.id;
     userIdRef.current = userId;
     try {
       const conversationId = await getOrCreateConversationId(userId);
@@ -77,7 +79,7 @@ export default function ChatScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [ready, profile]);
 
   useFocusEffect(
     useCallback(() => {
@@ -108,6 +110,8 @@ export default function ChatScreen() {
       setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
     } catch (error) {
       console.error('ส่งข้อความล้มเหลว:', error);
+      // keep the unsent text so the user can retry
+      setInputText((current) => current || text);
     } finally {
       setIsSending(false);
     }

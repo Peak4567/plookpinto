@@ -1,10 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { BUYER_CAN_REQUEST_RETURN, type OrderStatus, type ReturnStatus } from '../lib/shipping';
-import { supabase } from '../lib/supabase';
+import { callRpc } from '../lib/api/core';
+import { toThaiMessage } from '../lib/errors';
 
 const RETURN_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -48,14 +48,11 @@ export default function ReturnRequestModal({ visible, orderId, orderNo, onClose,
     if (orderId == null) return;
     setIsSubmitting(true);
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      if (!userId) throw new Error('กรุณาเข้าสู่ระบบก่อนครับ');
-      const { data, error } = await supabase.rpc('request_return', {
+      // Identity comes from the JWT server-side (request_return takes no user argument).
+      const data = await callRpc<{ ticket_no?: string } | null>('request_return', {
         p_order_id: Number(orderId),
-        p_user_id: Number(userId),
         p_reason: text,
       });
-      if (error) throw new Error(error.message);
       const ticketNo = data?.ticket_no ?? '-';
       onClose();
       onSubmitted();
@@ -68,7 +65,7 @@ export default function ReturnRequestModal({ visible, orderId, orderNo, onClose,
         ]
       );
     } catch (error) {
-      Alert.alert('ส่งคำขอไม่สำเร็จ', error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
+      Alert.alert('ส่งคำขอไม่สำเร็จ', toThaiMessage(error));
     } finally {
       setIsSubmitting(false);
     }

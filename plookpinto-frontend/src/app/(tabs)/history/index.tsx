@@ -1,9 +1,11 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import ReturnRequestModal, { canRequestReturn } from '../../../components/ReturnRequestModal';
+import { useRequireAuth } from '../../../hooks/useRequireAuth';
+import { callRpc } from '../../../lib/api/core';
+import { toThaiMessage } from '../../../lib/errors';
 import { formatDateTime } from '../../../lib/format';
 import {
   BUYER_CAN_CONFIRM,
@@ -76,6 +78,7 @@ interface Order {
 
 export default function OrderHistoryScreen() {
   const router = useRouter();
+  const { ready, profile } = useRequireAuth();
   const { status } = useLocalSearchParams<{ status?: string }>();
   const initialTab = TABS.some((tab) => tab.id === status) ? (status as string) : 'all';
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -86,12 +89,11 @@ export default function OrderHistoryScreen() {
 
   const fetchOrders = useCallback(async () => {
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      if (!userId) return;
+      if (!profile) return;
       const { data, error } = await supabase
         .from('orders')
         .select('id, order_no, subtotal, discount_amount, promo_code, total_amount, status, delivery_method, tracking_number, carrier, payment_id, return_status, completed_at, created_at, order_items(*)')
-        .eq('user_id', userId)
+        .eq('user_id', profile.id)
         .order('created_at', { ascending: false });
 
       if (!error && Array.isArray(data)) {
@@ -104,28 +106,23 @@ export default function OrderHistoryScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [profile]);
 
   useFocusEffect(
     useCallback(() => {
+      if (!ready) return;
       setIsLoading(true);
       fetchOrders();
-    }, [fetchOrders])
+    }, [fetchOrders, ready])
   );
 
   const runConfirm = async (order: Order) => {
     setConfirmingId(order.id);
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      if (!userId) throw new Error('กรุณาเข้าสู่ระบบก่อนครับ');
-      const { error } = await supabase.rpc('buyer_confirm_received', {
-        p_order_id: Number(order.id),
-        p_user_id: Number(userId),
-      });
-      if (error) throw new Error(error.message);
+      await callRpc('buyer_confirm_received', { p_order_id: Number(order.id) });
       await fetchOrders();
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถยืนยันการรับสินค้าได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setConfirmingId(null);
     }

@@ -1,6 +1,5 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,10 +14,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { PAYMENT_API_URL } from '../../../../lib/payments';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
+import { exportPayoutsCsvUrl } from '../../../../lib/payments';
 import { formatDate, formatDateTime } from '../../../../lib/format';
 import { BANKS, PAYOUT_STATUS_LABEL, type PayoutStatus } from '../../../../lib/shipping';
-import { supabase } from '../../../../lib/supabase';
 
 type PayoutKind = 'seller_payout' | 'buyer_refund';
 
@@ -83,22 +83,19 @@ export default function AdminPayoutsScreen() {
 
   const loadAll = async () => {
     try {
-      const adminId = Number(await SecureStore.getItemAsync('userId'));
       const reconDate = formatDate(new Date().toISOString());
       setToday(reconDate);
-      const [listResult, reconResult] = await Promise.all([
-        supabase.rpc('admin_list_payouts', { p_admin_user_id: adminId, p_status: null }),
-        supabase.rpc('admin_reconciliation', { p_admin_user_id: adminId, p_date: reconDate }),
+      const [list, recon] = await Promise.all([
+        callRpc<Payout[]>('admin_list_payouts', { p_status: null }),
+        callRpc<Reconciliation | Reconciliation[] | null>('admin_reconciliation', { p_date: reconDate }).catch(() => null),
       ]);
 
-      if (listResult.error) throw new Error(listResult.error.message);
-      setPayouts(Array.isArray(listResult.data) ? (listResult.data as Payout[]) : []);
-
-      const recon = Array.isArray(reconResult.data) ? reconResult.data[0] : reconResult.data;
-      setReconciliation(reconResult.error || !recon ? null : (recon as Reconciliation));
+      setPayouts(Array.isArray(list) ? list : []);
+      const reconRow = Array.isArray(recon) ? recon[0] : recon;
+      setReconciliation(reconRow ?? null);
     } catch (error) {
       setPayouts([]);
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถโหลดข้อมูลการโอนเงินได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsFetching(false);
     }
@@ -121,15 +118,10 @@ export default function AdminPayoutsScreen() {
         onPress: async () => {
           setBusyId(payout.id);
           try {
-            const adminId = Number(await SecureStore.getItemAsync('userId'));
-            const { error } = await supabase.rpc('admin_retry_payout', {
-              p_payout_id: payout.id,
-              p_admin_user_id: adminId,
-            });
-            if (error) throw new Error(error.message);
+            await callRpc('admin_retry_payout', { p_payout_id: payout.id });
             await loadAll();
           } catch (error) {
-            Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถลองโอนใหม่ได้');
+            Alert.alert('ผิดพลาด', toThaiMessage(error));
           } finally {
             setBusyId(null);
           }
@@ -152,17 +144,14 @@ export default function AdminPayoutsScreen() {
     }
     setIsMarking(true);
     try {
-      const adminId = Number(await SecureStore.getItemAsync('userId'));
-      const { error } = await supabase.rpc('admin_mark_payout_paid', {
+      await callRpc('admin_mark_payout_paid', {
         p_payout_id: markTarget.id,
-        p_admin_user_id: adminId,
         p_reference: reference,
       });
-      if (error) throw new Error(error.message);
       setMarkTarget(null);
       await loadAll();
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถบันทึกการโอนได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsMarking(false);
     }
@@ -170,12 +159,11 @@ export default function AdminPayoutsScreen() {
 
   const exportCsv = async () => {
     try {
-      const adminId = await SecureStore.getItemAsync('userId');
-      await Linking.openURL(
-        `${PAYMENT_API_URL}/payments/admin/payouts/export.csv?admin_user_id=${encodeURIComponent(adminId ?? '')}&status=pending`
-      );
-    } catch {
-      Alert.alert('ผิดพลาด', 'ไม่สามารถเปิดไฟล์ CSV ได้');
+      // one-time URL from the server (~60 s); a browser cannot send the Bearer header itself
+      const url = await exportPayoutsCsvUrl('pending');
+      await Linking.openURL(url);
+    } catch (error) {
+      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถเปิดไฟล์ CSV ได้');
     }
   };
 

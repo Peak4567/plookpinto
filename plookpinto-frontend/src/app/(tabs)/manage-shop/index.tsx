@@ -2,6 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   ActivityIndicator,
   Dimensions,
   Image,
@@ -11,6 +12,8 @@ import {
   View,
 } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
+import { useCart } from '../../../context/CartContext';
+import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -21,13 +24,19 @@ interface Product {
   name: string;
   shop_name: string;
   price: number;
-  image_url: string;
+  image_url: string | null;
 }
 
 const SHOP_CATEGORIES = ['ทั้งหมด', 'ผัก', 'ผลไม้', 'สมุนไพร', 'ปุ๋ย/ดิน', 'เมล็ดพันธุ์'];
 
 export default function PlookPintoShopScreen() {
   const router = useRouter();
+  const { addItem } = useCart();
+
+  const handleAddToCart = (item: Product) => {
+    const added = addItem({ product_id: item.id, name: item.name, price: item.price, image_url: item.image_url });
+    if (added) Alert.alert('เพิ่มลงตะกร้าแล้ว', item.name);
+  };
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState('ทั้งหมด');
@@ -184,25 +193,23 @@ export default function PlookPintoShopScreen() {
                   key={item.id}
                   style={{ width: CARD_WIDTH, marginBottom: 12 }}
                   activeOpacity={0.85}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/(tabs)/manage-shop/product',
-                      params: {
-                        id: String(item.id),
-                        name: item.name,
-                        price: String(item.price),
-                        image_url: item.image_url,
-                        shop_name: item.shop_name,
-                      },
-                    })
-                  }
+                  onPress={() => openProductDetail(router, item)}
                 >
-                  <Image
-                    source={{ uri: item.image_url }}
-                    style={{ width: CARD_WIDTH, height: CARD_WIDTH, borderRadius: 10 }}
-                    resizeMode="cover"
-                    className="bg-slate-100"
-                  />
+                  {item.image_url ? (
+                    <Image
+                      source={{ uri: item.image_url }}
+                      style={{ width: CARD_WIDTH, height: CARD_WIDTH, borderRadius: 10 }}
+                      resizeMode="cover"
+                      className="bg-slate-100"
+                    />
+                  ) : (
+                    <View
+                      style={{ width: CARD_WIDTH, height: CARD_WIDTH, borderRadius: 10 }}
+                      className="bg-slate-100 items-center justify-center"
+                    >
+                      <FontAwesome name="image" size={24} color="#b1c2a3" />
+                    </View>
+                  )}
                   <View className="pt-2">
                     <Text className="font-ibm-bold text-slate-800 text-xs leading-4" numberOfLines={2}>
                       {item.name}
@@ -212,9 +219,12 @@ export default function PlookPintoShopScreen() {
                     </Text>
                     <View className="flex-row items-center justify-between mt-1.5">
                       <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
-                        ฿{item.price.toLocaleString()}
+                        ฿{Number(item.price).toLocaleString()}
                       </Text>
-                      <TouchableOpacity className="bg-[#f5f5f5] rounded-full w-6 h-6 items-center justify-center">
+                      <TouchableOpacity
+                        onPress={() => handleAddToCart(item)}
+                        className="bg-[#f5f5f5] rounded-full w-6 h-6 items-center justify-center"
+                      >
                         <FontAwesome name="plus" size={10} color="#5b8c4d" />
                       </TouchableOpacity>
                     </View>

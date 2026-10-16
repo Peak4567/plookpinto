@@ -1,11 +1,11 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import { useRequireAuth } from '../../../hooks/useRequireAuth';
+import { callRpc } from '../../../lib/api/core';
 import { getPaymentConfig, getPaymentStatus, mockPay, requestQr } from '../../../lib/payments';
-import { supabase } from '../../../lib/supabase';
 
 const POLL_INTERVAL_MS = 4000;
 
@@ -39,7 +39,9 @@ export default function PaymentScreen() {
   const [isMockPaying, setIsMockPaying] = useState(false);
   const [pollWarning, setPollWarning] = useState(false);
 
-  const userIdRef = useRef<string | null>(null);
+  const { ready } = useRequireAuth();
+  // Set once the server-verified session is loaded; the API identifies the user from the JWT.
+  const signedInRef = useRef(false);
   const viewStateRef = useRef<ViewState>('loading');
   const checkingRef = useRef(false);
 
@@ -52,15 +54,10 @@ export default function PaymentScreen() {
     changeView('loading');
     setErrorMessage('');
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      if (!userId) throw new Error('กรุณาเข้าสู่ระบบก่อนครับ');
-      userIdRef.current = userId;
+      if (!ready) return;
+      signedInRef.current = true;
 
-      const { data, error } = await supabase.rpc('get_payment', {
-        p_payment_id: Number(id),
-        p_user_id: Number(userId),
-      });
-      if (error) throw new Error(error.message);
+      const data = await callRpc<any>('get_payment', { p_payment_id: Number(id) });
       const row = Array.isArray(data) ? data[0] : data;
       if (!row) throw new Error('ไม่พบรายการชำระเงิน');
 
@@ -88,7 +85,7 @@ export default function PaymentScreen() {
         return;
       }
 
-      const [qr, config] = await Promise.all([requestQr(info.id, userId), getPaymentConfig()]);
+      const [qr, config] = await Promise.all([requestQr(info.id), getPaymentConfig()]);
       setQrPayload(qr.qr_payload);
       setIsMock(config.mock || qr.provider === 'mock');
       const expiresAt = qr.expires_at ?? info.expires_at;
@@ -98,14 +95,13 @@ export default function PaymentScreen() {
       setErrorMessage(error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
       changeView('error');
     }
-  }, [id, changeView]);
+  }, [id, changeView, ready]);
 
   const checkStatus = useCallback(async () => {
-    const userId = userIdRef.current;
-    if (!userId || checkingRef.current || viewStateRef.current !== 'ready') return;
+    if (!signedInRef.current || checkingRef.current || viewStateRef.current !== 'ready') return;
     checkingRef.current = true;
     try {
-      const result = await getPaymentStatus(Number(id), userId);
+      const result = await getPaymentStatus(Number(id));
       setPollWarning(false);
       if (result.status === 'paid') changeView('paid');
       else if (result.status !== 'pending') changeView('expired');
@@ -138,11 +134,10 @@ export default function PaymentScreen() {
         setRemainingMs(left);
         if (left > 0 || viewStateRef.current !== 'ready') return;
         // ครบเวลา: เช็กสถานะครั้งสุดท้าย เผื่อธนาคารยืนยันยอดเข้ามาพอดี
-        const userId = userIdRef.current;
         let paid = false;
-        if (userId) {
+        if (signedInRef.current) {
           try {
-            paid = (await getPaymentStatus(Number(id), userId)).status === 'paid';
+            paid = (await getPaymentStatus(Number(id))).status === 'paid';
           } catch {}
         }
         if (viewStateRef.current === 'ready') changeView(paid ? 'paid' : 'expired');
@@ -152,7 +147,7 @@ export default function PaymentScreen() {
   );
 
   const handleMockPay = async () => {
-    if (!userIdRef.current) return;
+    if (!signedInRef.current) return;
     setIsMockPaying(true);
     try {
       await mockPay(Number(id));

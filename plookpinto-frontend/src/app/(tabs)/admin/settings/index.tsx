@@ -3,7 +3,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { supabase, uploadPublicFile } from '../../../../lib/supabase';
+import { parseIntStrict } from '../../../../lib/validate';
 
 interface Banner {
   id: string;
@@ -104,7 +105,7 @@ export default function AdvancedSystemSettingsScreen() {
       try {
         setIsLoading(true);
         const localUri = result.assets[0].uri;
-        const publicUrl = await uploadLocalFile(localUri, 'banners', 'image/jpeg');
+        const { publicUrl } = await uploadPublicFile(localUri, 'public-media', 'banners', 'image/jpeg');
         const { error } = await supabase.from('home_banners').insert({ image_url: publicUrl });
         if (error) throw error;
         Alert.alert('สำเร็จ', 'เพิ่มแบนเนอร์ใหม่ลงระบบเรียบร้อยแล้ว');
@@ -162,6 +163,22 @@ export default function AdvancedSystemSettingsScreen() {
       Alert.alert('ข้อผิดพลาด', 'กรุณากรอกตัวเลขให้ถูกต้อง: จำนวนวันปิดยอดและค่าจัดส่งต้องไม่ติดลบ เวลาหมดอายุการชำระเงินต้องอย่างน้อย 1 นาที');
       return;
     }
+    // parseFloat('abc') is NaN and "|| 0" would silently save 0, so reject bad input explicitly
+    const apiTimeoutValue = parseIntStrict(apiTimeout, { min: 1, max: 600000 });
+    if (apiTimeoutValue === null) {
+      Alert.alert('ข้อผิดพลาด', 'API timeout ต้องเป็นจำนวนเต็มบวก (มิลลิวินาที)');
+      return;
+    }
+    const commissionValue = Number(marketCommissionRate);
+    if (!Number.isFinite(commissionValue) || commissionValue < 0 || commissionValue > 100) {
+      Alert.alert('ข้อผิดพลาด', 'อัตราค่าคอมมิชชันต้องอยู่ระหว่าง 0-100');
+      return;
+    }
+    const minWithdrawValue = Number(minWithdrawAmount);
+    if (!Number.isFinite(minWithdrawValue) || minWithdrawValue < 0) {
+      Alert.alert('ข้อผิดพลาด', 'ยอดถอนขั้นต่ำต้องไม่ติดลบ');
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -169,13 +186,13 @@ export default function AdvancedSystemSettingsScreen() {
         is_maintenance_mode: isMaintenanceMode,
         allow_new_registrations: allowNewRegistrations,
         system_version: systemVersion,
-        api_timeout: parseInt(apiTimeout, 10) || 5000,
+        api_timeout: apiTimeoutValue,
         require_shop_verification: requireShopVerification,
         auto_approve_products: autoApproveProducts,
         allow_customer_reviews: allowCustomerReviews,
         enable_cod: enableCod,
-        market_commission_rate: parseFloat(marketCommissionRate) || 0.00,
-        min_withdraw_amount: parseFloat(minWithdrawAmount) || 0.00,
+        market_commission_rate: commissionValue,
+        min_withdraw_amount: minWithdrawValue,
         home_auto_close_days: homeAutoClose,
         school_auto_close_days: schoolAutoClose,
         payment_expiry_minutes: expiryMinutes,
@@ -184,8 +201,14 @@ export default function AdvancedSystemSettingsScreen() {
       };
 
       if (!settingsIdRef.current) throw new Error('missing settings id');
-      const { error } = await supabase.from('system_settings').update(payload).eq('id', settingsIdRef.current);
+      const { data: saved, error } = await supabase
+        .from('system_settings')
+        .update(payload)
+        .eq('id', settingsIdRef.current)
+        .select('id')
+        .maybeSingle();
       if (error) throw error;
+      if (!saved) throw new Error('no settings row updated');
 
       Alert.alert("สำเร็จ!", "อัปเดตโครงสร้างระบบและสิทธิ์การใช้งานลงฐานข้อมูลเรียบร้อยแล้ว");
     } catch (error) {

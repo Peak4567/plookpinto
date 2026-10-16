@@ -1,11 +1,14 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCart } from '../../../context/CartContext';
+import { useRequireAuth } from '../../../hooks/useRequireAuth';
+import { callRpc } from '../../../lib/api/core';
+import { toThaiMessage } from '../../../lib/errors';
 import { DELIVERY_METHOD_LABEL, type DeliveryMethod } from '../../../lib/shipping';
 import { supabase } from '../../../lib/supabase';
+import { escapeLike, roundMoney } from '../../../lib/validate';
 
 const DEFAULT_HOME_DELIVERY_FEE = 50;
 
@@ -56,12 +59,33 @@ function DeliveryOption({
   );
 }
 
+type AppliedPromo = {
+  code: string;
+  discount_type: string;
+  discount_value: number;
+  min_order_amount: number;
+};
+
+/** Discount is recomputed from the CURRENT subtotal, so editing the cart after applying a code stays correct. */
+function promoDiscount(promo: AppliedPromo, subtotal: number): number {
+  if (subtotal < promo.min_order_amount) return 0;
+  const raw =
+    promo.discount_type === 'percent'
+      ? Math.round((subtotal * promo.discount_value) / 100)
+      : promo.discount_value;
+  return roundMoney(Math.max(0, Math.min(raw, subtotal)));
+}
+
 export default function CartScreen() {
   const router = useRouter();
-  const { items, setQty, removeItem, subtotal, clearCart } = useCart();
+  const { items, loaded, setQty, removeItem, subtotal, clearCart, replaceItems } = useCart();
+  const { ready, profile } = useRequireAuth();
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const appliedPromoRef = useRef<AppliedPromo | null>(null);
 
   const [promoCode, setPromoCode] = useState('');
-  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('school');
@@ -70,7 +94,8 @@ export default function CartScreen() {
   const [shippingAddress, setShippingAddress] = useState<string | null>(null);
   const [isAddressLoading, setIsAddressLoading] = useState(false);
 
-  const discount = appliedPromo?.discount || 0;
+  appliedPromoRef.current = appliedPromo;
+  const discount = appliedPromo ? promoDiscount(appliedPromo, subtotal) : 0;
   const productIdKey = items.map((i) => i.product_id).join(',');
   const shippingTotal = deliveryMethod === 'home' ? homeFee * sellerCount : 0;
   const total = Math.max(subtotal - discount, 0) + shippingTotal;
@@ -111,26 +136,86 @@ export default function CartScreen() {
   const loadShippingAddress = useCallback(async () => {
     setIsAddressLoading(true);
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      if (!userId) {
+      if (!ready || !profile) {
         setShippingAddress(null);
         return;
       }
-      const { data, error } = await supabase
-        .from('users')
-        .select('first_name, last_name, phone, address, house_number, village, soi, road, sub_district, district, province, postal_code')
-        .eq('id', userId)
-        .maybeSingle();
-      setShippingAddress(!error && data ? formatShippingAddress(data) : null);
+      // Address comes from the server-verified profile (own row), not a SecureStore id.
+      setShippingAddress(
+        formatShippingAddress({
+          first_name: profile.first_name,
+          last_name: profile.last_name,
+          phone: profile.phone,
+          ...profile.address,
+        })
+      );
     } finally {
       setIsAddressLoading(false);
     }
-  }, []);
+  }, [ready, profile]);
 
   useFocusEffect(
     useCallback(() => {
       if (deliveryMethod === 'home') loadShippingAddress();
     }, [deliveryMethod, loadShippingAddress])
+  );
+
+  // Re-check the cart against the DB every time this screen gains focus: prices, stock and
+  // products that were unpublished since they were added are updated or removed.
+  useFocusEffect(
+    useCallback(() => {
+      if (!loaded) return;
+      let active = true;
+      (async () => {
+        const current = itemsRef.current;
+        if (current.length === 0) return;
+        const { data, error } = await supabase
+          .from('v_products_with_shop')
+          .select('id, name, price, image_url, stock, status')
+          .in('id', current.map((i) => i.product_id));
+        if (!active || error || !Array.isArray(data)) return;
+
+        const map = new Map(data.map((p: any) => [p.id, p]));
+        let changed = false;
+        const next: typeof current = [];
+        for (const item of current) {
+          const p: any = map.get(item.product_id);
+          if (!p || (p.status && p.status !== 'อนุมัติ')) {
+            changed = true;
+            continue;
+          }
+          let qty = item.qty;
+          if (typeof p.stock === 'number' && p.stock < qty) {
+            qty = Math.max(0, Math.floor(p.stock));
+            changed = true;
+          }
+          if (qty <= 0) {
+            changed = true;
+            continue;
+          }
+          const price = Number(p.price);
+          if (price !== item.price || p.name !== item.name || (p.image_url ?? null) !== (item.image_url ?? null)) {
+            changed = true;
+          }
+          next.push({ product_id: item.product_id, name: p.name, price, image_url: p.image_url ?? null, qty });
+        }
+        if (!changed) return;
+
+        const newSubtotal = next.reduce((sum, i) => sum + i.price * i.qty, 0);
+        const promo = appliedPromoRef.current;
+        replaceItems(next);
+        const body = 'ตะกร้าสินค้าของคุณมีการอัปเดต (ราคา/สต็อก หรือสินค้าบางรายการไม่พร้อมขายแล้ว) กรุณาตรวจสอบอีกครั้งก่อนสั่งซื้อ';
+        if (promo && newSubtotal < promo.min_order_amount) {
+          setAppliedPromo(null);
+          Alert.alert('แจ้งเตือน', body + ' และยอดต่ำกว่าขั้นต่ำของโค้ดส่วนลด จึงยกเลิกส่วนลดให้แล้ว');
+        } else {
+          Alert.alert('แจ้งเตือน', body);
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }, [loaded, replaceItems])
   );
 
   const handleApplyPromo = async () => {
@@ -140,7 +225,7 @@ export default function CartScreen() {
       const { data: promo, error } = await supabase
         .from('promo_codes')
         .select('*')
-        .ilike('code', promoCode.trim())
+        .ilike('code', escapeLike(promoCode.trim()))
         .eq('is_active', true)
         .maybeSingle();
 
@@ -152,13 +237,15 @@ export default function CartScreen() {
         throw new Error(`ยอดสั่งซื้อขั้นต่ำ ฿${Number(promo.min_order_amount).toLocaleString()} จึงจะใช้โค้ดนี้ได้`);
       }
 
-      let discountValue =
-        promo.discount_type === 'percent'
-          ? Math.round((subtotal * Number(promo.discount_value)) / 100)
-          : Number(promo.discount_value);
-      discountValue = Math.min(discountValue, subtotal);
+      const rule: AppliedPromo = {
+        code: promo.code,
+        discount_type: promo.discount_type,
+        discount_value: Number(promo.discount_value),
+        min_order_amount: Number(promo.min_order_amount) || 0,
+      };
+      const discountValue = promoDiscount(rule, subtotal);
 
-      setAppliedPromo({ code: promo.code, discount: discountValue });
+      setAppliedPromo(rule);
       Alert.alert('สำเร็จ', `ใช้โค้ด ${promo.code} แล้ว ได้ส่วนลด ฿${discountValue.toLocaleString()}`);
     } catch (error) {
       setAppliedPromo(null);
@@ -169,8 +256,7 @@ export default function CartScreen() {
   };
 
   const handleCheckout = async () => {
-    const userId = await SecureStore.getItemAsync('userId');
-    if (!userId) {
+    if (!ready || !profile) {
       Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนสั่งซื้อสินค้าครับ');
       return;
     }
@@ -181,14 +267,12 @@ export default function CartScreen() {
 
     setIsCheckingOut(true);
     try {
-      const { data, error } = await supabase.rpc('create_order', {
-        p_user_id: Number(userId),
+      const data = await callRpc<{ payment?: { id?: number } }>('create_order', {
         p_items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })),
         p_promo_code: appliedPromo?.code || null,
         p_shipping_address: deliveryMethod === 'home' ? shippingAddress : null,
         p_delivery_method: deliveryMethod,
       });
-      if (error) throw new Error(error.message);
 
       const paymentId = data?.payment?.id;
       if (!paymentId) throw new Error('ไม่พบรายการชำระเงิน กรุณาตรวจสอบที่หน้าประวัติการสั่งซื้อ');
@@ -197,7 +281,7 @@ export default function CartScreen() {
       setPromoCode('');
       router.replace(`/payment/${paymentId}` as any);
     } catch (error) {
-      Alert.alert('สั่งซื้อไม่สำเร็จ', error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
+      Alert.alert('สั่งซื้อไม่สำเร็จ', toThaiMessage(error));
     } finally {
       setIsCheckingOut(false);
     }

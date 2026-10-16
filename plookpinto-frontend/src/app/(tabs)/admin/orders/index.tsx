@@ -1,6 +1,5 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,6 +13,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
 import { formatDate, formatDateTime } from '../../../../lib/format';
 import {
   DELIVERY_METHOD_LABEL,
@@ -136,17 +137,11 @@ export default function AdminOrdersScreen() {
     }
     setIsCancelling(true);
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      const { error } = await supabase.rpc('cancel_order', {
-        p_order_id: Number(cancelTarget.id),
-        p_actor_user_id: Number(userId),
-        p_reason: reason,
-      });
-      if (error) throw new Error(error.message);
+      await callRpc('cancel_order', { p_order_id: Number(cancelTarget.id), p_reason: reason });
       setCancelTarget(null);
       await fetchOrders();
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถยกเลิกคำสั่งซื้อได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsCancelling(false);
     }
@@ -166,18 +161,15 @@ export default function AdminOrdersScreen() {
     }
     setIsResolving(true);
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      const { error } = await supabase.rpc('admin_resolve_return', {
+      await callRpc('admin_resolve_return', {
         p_order_id: Number(resolveTarget.order.id),
-        p_admin_user_id: Number(userId),
         p_decision: resolveTarget.decision,
         p_note: note || null,
       });
-      if (error) throw new Error(error.message);
       setResolveTarget(null);
       await fetchOrders();
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถดำเนินการคำขอคืนสินค้าได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsResolving(false);
     }
@@ -192,17 +184,14 @@ export default function AdminOrdersScreen() {
     if (!dateTarget) return;
     setIsSavingDate(true);
     try {
-      const userId = await SecureStore.getItemAsync('userId');
-      const { error } = await supabase.rpc('admin_set_auto_close', {
+      await callRpc('admin_set_auto_close', {
         p_order_id: Number(dateTarget.id),
-        p_admin_user_id: Number(userId),
         p_close_at: closeAt,
       });
-      if (error) throw new Error(error.message);
       setDateTarget(null);
       await fetchOrders();
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถตั้งวันปิดยอดได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsSavingDate(false);
     }

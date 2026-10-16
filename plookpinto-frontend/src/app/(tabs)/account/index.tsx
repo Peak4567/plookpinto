@@ -1,71 +1,20 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link, useFocusEffect } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import { Link } from 'expo-router';
+import React from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
-import { supabase } from '../../../lib/supabase';
+import { useAuth } from '../../../context/AuthContext';
 
 export default function AccountScreen() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [currentUsername, setCurrentUsername] = useState('-');
-  const [displayName, setDisplayName] = useState('-');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [userLevel, setUserLevel] = useState('user');
-
-  useFocusEffect(
-    useCallback(() => {
-      const fetchUserDataFromDB = async () => {
-        try {
-          const token = await SecureStore.getItemAsync('userToken');
-          const storedName = await SecureStore.getItemAsync('username'); // ใช้ username หรือ ID อ้างอิง
-
-          if (token === 'isLoggedIn_True' && storedName) {
-
-            const { data: user, error } = await supabase
-              .from('users')
-              .select('id, username, level, first_name, last_name, email, phone, address, avatar_url, house_number, village, soi, road, sub_district, district, province, postal_code')
-              .eq('username', storedName)
-              .maybeSingle();
-
-            if (user && !error) {
-              setIsLoggedIn(true);
-              setCurrentUsername(user.username);
-              setUserLevel(user.level);
-              const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
-              setDisplayName(fullName || user.username);
-              setAvatarUrl(user.avatar_url || '');
-
-              await SecureStore.setItemAsync('userLevel', user.level);
-            } else {
-              setIsLoggedIn(false);
-              setCurrentUsername('-');
-              setDisplayName('-');
-              setUserLevel('user');
-            }
-
-          } else {
-            setIsLoggedIn(false);
-            setCurrentUsername('-');
-            setDisplayName('-');
-            setUserLevel('user');
-          }
-        } catch (error) {
-          console.error('Network Error หรือหลังบ้านยังไม่เปิด:', error);
-          const backupName = await SecureStore.getItemAsync('username');
-          const backupLevel = await SecureStore.getItemAsync('userLevel');
-          if (backupName) {
-             setIsLoggedIn(true);
-             setCurrentUsername(backupName);
-             setDisplayName(backupName);
-             setUserLevel(backupLevel || 'user');
-          }
-        }
-      };
-
-      fetchUserDataFromDB();
-    }, [])
-  );
+  // Identity comes from the server-verified profile (get_my_profile), never from SecureStore.
+  const { status, profile } = useAuth();
+  const isLoggedIn = status === 'signedIn' && profile !== null;
+  const currentUsername = profile?.username ?? '-';
+  const displayName = profile
+    ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username
+    : "-";
+  const avatarUrl = profile?.avatar_url ?? "";
+  const userLevel = profile?.level ?? "user";
 
   const menuItems: { id: number; title: string; icon: any; href: string }[] = [
     { id: 1, title: 'เปิดร้านค้า', icon: 'shopping-bag', href: '/account/open-shop' },

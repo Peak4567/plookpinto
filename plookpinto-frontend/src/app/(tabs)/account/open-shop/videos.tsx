@@ -1,11 +1,13 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { useRequireAuth } from '../../../../hooks/useRequireAuth';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
+import { supabase, uploadPublicFile } from '../../../../lib/supabase';
 
 interface ShopVideo {
   id: number;
@@ -16,6 +18,7 @@ interface ShopVideo {
 
 export default function ShopVideosScreen() {
   const router = useRouter();
+  const { ready } = useRequireAuth();
   const [shopId, setShopId] = useState<number | null>(null);
   const [videos, setVideos] = useState<ShopVideo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -39,14 +42,10 @@ export default function ShopVideosScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!ready) return;
       const fetchAll = async () => {
         try {
-          const userId = await SecureStore.getItemAsync('userId');
-          if (!userId) {
-            setIsLoading(false);
-            return;
-          }
-          const { data: shop } = await supabase.from('shops').select('id').eq('user_id', userId).maybeSingle();
+          const shop = await callRpc<{ id: number } | null>('get_my_shop');
           if (!shop) {
             setIsLoading(false);
             return;
@@ -61,7 +60,7 @@ export default function ShopVideosScreen() {
       };
       setIsLoading(true);
       fetchAll();
-    }, [fetchVideos])
+    }, [fetchVideos, ready])
   );
 
   const pickVideo = async () => {
@@ -79,10 +78,10 @@ export default function ShopVideosScreen() {
     if (!shopId || !pickedUri) return;
     setIsUploading(true);
     try {
-      const videoUrl = await uploadLocalFile(pickedUri, 'shop_videos', 'video/mp4');
+      const uploaded = await uploadPublicFile(pickedUri, 'public-media', 'shop_videos', 'video/mp4');
       const { error } = await supabase
         .from('shop_videos')
-        .insert({ shop_id: shopId, video_url: videoUrl, caption: caption.trim() || null });
+        .insert({ shop_id: shopId, video_url: uploaded.publicUrl, caption: caption.trim() || null });
       if (error) throw new Error('อัปโหลดวิดีโอไม่สำเร็จ');
 
       await fetchVideos(shopId);
