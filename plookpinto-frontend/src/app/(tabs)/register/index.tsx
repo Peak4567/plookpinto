@@ -2,10 +2,6 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-<<<<<<< HEAD
-import SocialAuthModal from '../../../components/SocialAuthModal';
-import { registerUser } from '../../../lib/auth';
-=======
 import { authRegister } from '../../../lib/api/auth';
 import { ApiError } from '../../../lib/api/core';
 import { getCurrentLegalDocuments } from '../../../lib/api/legal';
@@ -14,7 +10,6 @@ import { isValidEmail } from '../../../lib/validate';
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,30}$/;
 const MIN_PASSWORD_LENGTH = 8;
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -52,16 +47,9 @@ export default function RegisterScreen() {
   }, [loadLegalVersions]);
 
   const handleRegister = async () => {
-<<<<<<< HEAD
-    if (!username.trim() || !password.trim() || !confirmPassword.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกข้อมูลให้ครบทุกช่องครับ');
-      return;
-    }
-=======
     if (loadingRef.current) return;
     const trimmedUsername = username.trim();
     const trimmedEmail = email.trim();
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
 
     if (!trimmedUsername || !trimmedEmail || !password || !confirmPassword) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกข้อมูลให้ครบทุกช่องครับ');
@@ -95,17 +83,6 @@ export default function RegisterScreen() {
     loadingRef.current = true;
     setLoading(true);
     try {
-<<<<<<< HEAD
-      setLoading(true);
-
-      await registerUser(username.trim(), password);
-
-      Alert.alert('สำเร็จ', 'สมัครสมาชิกสำเร็จ!', [
-        { text: 'ตกลง', onPress: () => router.push('/account') }
-      ]);
-      
-      setUsername('');
-=======
       const result = await authRegister({
         username: trimmedUsername,
         email: trimmedEmail,
@@ -113,13 +90,12 @@ export default function RegisterScreen() {
         accepted_terms_version: termsVersion,
         accepted_privacy_version: privacyVersion,
       });
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
       setPassword('');
       setConfirmPassword('');
       // Account created; the user must confirm the email OTP before the session is bound.
       // The accepted versions travel with the OTP screen, which sends them to signup_complete.
       router.replace({
-        pathname: '/login/verify-otp',
+        pathname: '/login/verify-otp' as any,
         params: {
           mode: 'signup',
           email: result.email,

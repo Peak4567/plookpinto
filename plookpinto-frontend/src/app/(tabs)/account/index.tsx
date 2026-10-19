@@ -100,7 +100,7 @@ export default function AccountScreen() {
         {/* บริการทางการเงิน */}
         <Text className="mx-4 mt-6 mb-2 text-sm font-ibm-bold text-slate-800">บริการทางการเงิน</Text>
         <View className="flex-row mx-4">
-          <Link href="/account/bank-account" asChild>
+          <Link href={"/account/bank-account" as any} asChild>
             <TouchableOpacity className="flex-1 bg-white rounded-xl border border-slate-200 p-3.5 mr-1.5 active:bg-slate-50">
               <View className="mb-2.5">
                 <FontAwesome name="university" size={15} color="#5b8c4d" />
@@ -185,7 +185,7 @@ export default function AccountScreen() {
 
         {isLoggedIn && (userLevel === 'staff' || userLevel === 'admin') && (
           <View className="mx-4 mt-4">
-            <Link href="/staff" asChild>
+            <Link href={"/staff" as any} asChild>
               <TouchableOpacity className="bg-white rounded-xl py-3.5 items-center justify-center border border-slate-200 active:bg-slate-50">
                 <Text className="text-xs font-ibm-bold text-slate-700 tracking-wide">งานทีมงาน</Text>
               </TouchableOpacity>

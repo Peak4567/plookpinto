@@ -1,57 +1,41 @@
-# Welcome to your Expo app 👋
+# 📱 PlookPinto Mobile Frontend (Expo / React Native)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+แอปพลิเคชันมือถือ PlookPinto พัฒนาด้วย React Native (Expo SDK 57), Expo Router, TailwindCSS (NativeWind) และ Supabase
 
-## Get started
+---
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
+## ⚡ รันโปรเจกต์แบบคำสั่งเดียว (Single Command)
+แนะนำให้เปิด Terminal ที่โฟลเดอร์ Root (`/plookpinto`) แล้วรัน:
 ```bash
-npm run reset-project
+npm start
+```
+*(คำสั่งนี้จะติดตั้ง node_modules ให้ทุกโฟลเดอร์ และสตาร์ททั้ง Backend API และ Frontend Expo ให้อัตโนมัติทันที)*
+
+---
+
+## 🛠️ รันเฉพาะ Frontend อย่างเดียว
+หากต้องการรันเฉพาะ Frontend (โดยรัน Backend แยกต่างหาก):
+```bash
+npm install
+npm start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### ตัวเลือกการทดสอบ:
+* **มือถือจริง (Expo Go)**: สแกน QR code บนหน้าจอผ่านแอป Expo Go (ต่อ Wi-Fi เดียวกัน ระบบจะต่อ Backend อัตโนมัติ)
+* **Web Browser**: กดปุ่ม `w` ใน Terminal หรือพิมพ์ `npm run web`
+* **Android Emulator**: กดปุ่ม `a` ใน Terminal หรือพิมพ์ `npm run android`
+* **iOS Simulator**: กดปุ่ม `i` ใน Terminal หรือพิมพ์ `npm run ios`
 
-### Other setup steps
+---
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## ⚙️ การตั้งค่า Environment (`.env`)
+ดูตัวอย่างการตั้งค่าได้ที่ไฟล์ [`.env.example`](.env.example):
+```env
+# URL หลังบ้าน (ปล่อยว่างไว้เพื่อให้ระบบตรวจหา IP อัตโนมัติ)
+EXPO_PUBLIC_API_URL=
 
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
-# plookpinto
+# Supabase URL & Key สำหรับ Query และ Storage
+EXPO_PUBLIC_SUPABASE_URL=https://ppuuyzsyroexgoluabon.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_obzqJqUM6Olggj17QHuzjQ_Jmoq4r8Q
+```
+> คู่มือระบบและภาพรวมทั้งหมดอยู่ที่ [README.md หลักของโปรเจกต์](../README.md)

@@ -3,9 +3,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCart } from '../../../context/CartContext';
-<<<<<<< HEAD
-import { API_BASE_URL } from '../../../lib/api';
-=======
 import { useRequireAuth } from '../../../hooks/useRequireAuth';
 import PickupPreviewCard from '../../../components/PickupPreviewCard';
 import { callRpc } from '../../../lib/api/core';
@@ -14,15 +11,10 @@ import { previewPickupDate } from '../../../lib/api/pickup';
 import { toThaiMessage } from '../../../lib/errors';
 import { DELIVERY_METHOD_LABEL, type DeliveryMethod } from '../../../lib/shipping';
 import type { PickupPreview } from '../../../types/api';
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
 import { supabase } from '../../../lib/supabase';
 import { escapeLike, roundMoney } from '../../../lib/validate';
 
-<<<<<<< HEAD
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-=======
 const DEFAULT_HOME_DELIVERY_FEE = 50;
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
 
 function formatShippingAddress(user: Record<string, string | null | undefined>) {
   const addressLine = [

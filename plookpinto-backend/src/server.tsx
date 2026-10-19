@@ -1,24 +1,21 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import { createApp } from './app.js';
-import { checkConfig } from './config.js';
-import { getPool } from './db.js';
-import { startWorker } from './payments/worker.js';
+import cors from 'cors';
+import express from 'express';
+import multer from 'multer';
+import pg from 'pg';
+import totalRoutes from './routes.js';
 
-const report = checkConfig();
-for (const w of report.warnings) console.warn(`[config] warning: ${w}`);
-if (report.errors.length > 0) {
-  for (const e of report.errors) console.error(`[config] error: ${e}`);
-  process.exit(1);
-}
+const { Pool } = pg;
+const app = express();
 
-// Fail fast on connection setup (no network call happens until the first query).
-getPool();
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+app.use('/uploads', express.static('uploads'));
 
-const app = createApp();
+const DEFAULT_SUPABASE_DATABASE_URL = 'postgresql://postgres.ppuuyzsyroexgoluabon:plookpinto1234@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres';
 
-<<<<<<< HEAD
 function getDatabaseConnectionString(): string {
   if (process.env.DATABASE_URL && process.env.DATABASE_URL.trim().length > 0) {
     return process.env.DATABASE_URL.trim();
@@ -31,7 +28,8 @@ function getDatabaseConnectionString(): string {
     const db = process.env.DB_NAME || 'postgres';
     return `postgresql://${user}${pass}@${host}:${port}/${db}`;
   }
-  return 'postgresql://postgres:postgres@localhost:5432/plookpinto_db';
+  // Default to shared Cloud Supabase so developers can run immediately without local DB setup
+  return DEFAULT_SUPABASE_DATABASE_URL;
 }
 
 const connectionString = getDatabaseConnectionString();
@@ -376,7 +374,7 @@ pool.on('error', (err) => {
   console.error('❌ เกิดข้อผิดพลาดกับ PostgreSQL Pool:', err.message);
 });
 
-app.use('/api', totalRoutes); 
+app.use('/api', totalRoutes);
 
 // Always return errors as JSON (e.g. file too large, malformed JSON body) instead of Express default HTML page
 app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
@@ -401,17 +399,3 @@ app.listen(PORT, '0.0.0.0', async () => {
 });
 
 export { pool };
-=======
-const PORT = Number(process.env['PORT']) || 8001;
-app.listen(PORT, '0.0.0.0', (error?: Error) => {
-  if (error) {
-    console.error(`[server] cannot listen on port ${PORT}:`, error.message);
-    process.exit(1);
-  }
-  console.log(`[server] payment server listening on port ${PORT}`);
-});
-
-if (process.env['DISABLE_WORKER'] !== 'true') {
-  startWorker();
-}
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec

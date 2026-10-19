@@ -2,16 +2,12 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-<<<<<<< HEAD
-import { API_BASE_URL } from '../../../lib/api';
-=======
 import { formatPickupDateThai } from '../../../components/PickupPreviewCard';
 import ReturnRequestModal, { canRequestReturn } from '../../../components/ReturnRequestModal';
 import { useRequireAuth } from '../../../hooks/useRequireAuth';
 import { callRpc } from '../../../lib/api/core';
 import { listMyReviewableItems, type ReviewableItem } from '../../../lib/api/reviews';
 import { toThaiMessage } from '../../../lib/errors';
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
 import { formatDateTime } from '../../../lib/format';
 import {
   autoCloseNote,

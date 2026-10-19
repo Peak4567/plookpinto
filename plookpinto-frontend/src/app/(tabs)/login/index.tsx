@@ -2,15 +2,10 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-<<<<<<< HEAD
-import SocialAuthModal from '../../../components/SocialAuthModal';
-import { loginUser } from '../../../lib/auth';
-=======
 import { useAuth } from '../../../context/AuthContext';
 import { loginStart } from '../../../lib/authFlow';
 import { toThaiMessage } from '../../../lib/errors';
 import { purgeLegacySessionKeys } from '../../../lib/secureStorage';
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -36,28 +31,7 @@ export default function LoginScreen() {
     loadingRef.current = true;
     setLoading(true);
     try {
-<<<<<<< HEAD
-      setLoading(true);
-
-      const { user } = await loginUser(account.trim(), password);
-
-      // Store login session tokens in device SecureStore
-      await SecureStore.setItemAsync('userToken', 'isLoggedIn_True');
-      await SecureStore.setItemAsync('username', user.username);
-      await SecureStore.setItemAsync('userId', String(user.id));
-
-      Alert.alert('สำเร็จ', 'เข้าสู่ระบบเรียบร้อยแล้วครับ!', [
-        { 
-          text: 'ตกลง', 
-          onPress: () => {
-            router.replace('/account'); 
-          } 
-        }
-      ]);
-
-=======
       const result = await loginStart({ identifier: identifier.trim(), password });
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
       setPassword('');
 
       if (result.step === 'trusted') {
@@ -68,12 +42,12 @@ export default function LoginScreen() {
       }
 
       if (result.step === 'add_email') {
-        router.replace({ pathname: '/login/add-email', params: { challenge_id: result.challenge_id } });
+        router.replace({ pathname: '/login/add-email' as any, params: { challenge_id: result.challenge_id } });
         return;
       }
 
       router.replace({
-        pathname: '/login/verify-otp',
+        pathname: '/login/verify-otp' as any,
         params: {
           mode: 'login',
           challenge_id: result.challenge_id,

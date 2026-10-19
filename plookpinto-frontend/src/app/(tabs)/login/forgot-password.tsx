@@ -1,10 +1,5 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-<<<<<<< HEAD
-import React, { useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { resetPasswordUser } from '../../../lib/auth';
-=======
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,7 +14,6 @@ import {
 } from 'react-native';
 import { authRecoverComplete, authRecoverStart } from '../../../lib/api/auth';
 import { toThaiMessage } from '../../../lib/errors';
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
 
 const RESEND_COOLDOWN_SECONDS = 60;
 const OTP_LENGTH = 6;
@@ -44,11 +38,6 @@ export default function ForgotPasswordScreen() {
   const [cooldown, setCooldown] = useState(0);
   const busyRef = useRef(false);
 
-<<<<<<< HEAD
-  const handleResetPassword = async () => {
-    if (!username.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อบัญชีผู้ใช้ที่ต้องการกู้คืนด้วยครับ');
-=======
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = setInterval(() => setCooldown((s) => Math.max(0, s - 1)), 1000);
@@ -76,7 +65,6 @@ export default function ForgotPasswordScreen() {
     const trimmed = identifier.trim();
     if (trimmed.length < 3) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อผู้ใช้หรืออีเมลของบัญชีคุณ');
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
       return;
     }
     guarded(async () => {
@@ -97,24 +85,10 @@ export default function ForgotPasswordScreen() {
     });
   };
 
-<<<<<<< HEAD
-      const data = await resetPasswordUser(username.trim());
-
-      // In production an email recovery link would be sent; mock Alert shows temp password for testing
-      Alert.alert('กู้คืนสำเร็จ', `ระบบได้ตั้งรหัสผ่านชั่วคราวให้คุณแล้ว:\n🔑 รหัสผ่านใหม่: ${data.temporaryPassword}`, [
-        { text: 'ตกลง', onPress: () => router.replace('/login') }
-      ]);
-
-    } catch (error: any) {
-      Alert.alert('ล้มเหลว', error.message);
-    } finally {
-      setLoading(false);
-=======
   const handleReset = () => {
     if (code.trim().length !== OTP_LENGTH) {
       Alert.alert('แจ้งเตือน', `กรุณากรอกรหัส OTP ให้ครบ ${OTP_LENGTH} หลัก`);
       return;
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
     }
     if (newPassword.length < MIN_PASSWORD_LENGTH || /\s/.test(newPassword)) {
       Alert.alert('แจ้งเตือน', `รหัสผ่านต้องมีอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร และไม่มีเว้นวรรค`);

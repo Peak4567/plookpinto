@@ -47,7 +47,7 @@ export default function AddEmailScreen() {
     try {
       const result = await authAddEmail({ challenge_id: challengeId, email: trimmed });
       router.replace({
-        pathname: '/login/verify-otp',
+        pathname: '/login/verify-otp' as any,
         params: {
           mode: 'login',
           challenge_id: result.challenge_id,

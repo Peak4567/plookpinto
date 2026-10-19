@@ -245,7 +245,7 @@ export default function ManageAccountScreen() {
                   {email || 'ยังไม่ได้ระบุอีเมล'}
                 </Text>
               </View>
-              <Link href="/account/change-email" asChild>
+              <Link href={"/account/change-email" as any} asChild>
                 <TouchableOpacity className="mt-2 self-start">
                   <Text className="text-xs font-ibm-bold text-[#5b8c4d]">เปลี่ยนอีเมล</Text>
                 </TouchableOpacity>

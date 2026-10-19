@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # 🌱 PlookPinto (ปลูกปิ่นโต) - Developer & Onboarding Guide
 
 แพลตฟอร์มเชื่อมโยงผลผลิตทางการเกษตรคุณภาพจากเกษตรกรสู่ผู้บริโภค ประกอบด้วย:
@@ -8,14 +7,23 @@
 
 ---
 
-## ⚡ เริ่มต้นใช้งานด่วนใน 3 ขั้นตอน (Quick Start)
+## ⚡ เริ่มต้นใช้งานด่วน (One-Command Quick Start)
 
-### 1. ติดตั้ง Dependencies ทั้งหมดในคำสั่งเดียว
-เปิด Terminal ที่โฟลเดอร์ Root (`/plookpinto`) แล้วรัน:
+สำหรับ Developer ที่เพิ่ง Clone โปรเจกต์นี้มาจาก GitHub สามารถเปิดและรันทุกอย่างได้ด้วย **คำสั่งเดียว**:
+
 ```bash
-npm run setup
+npm start
 ```
-> คำสั่งนี้จะติดตั้ง node_modules ให้ทั้ง **Root**, **Frontend** (`plookpinto-frontend`) และ **Backend** (`plookpinto-backend`) โดยอัตโนมัติ ไม่ต้อง cd แยกโฟลเดอร์
+
+> 💡 **คำสั่งเดียวทำอะไรให้บ้าง?**
+> 1. ตรวจจับอัตโนมัติว่าเพิ่งเปิดครั้งแรกหรือไม่ หากยังไม่มี `node_modules` ระบบจะติดตั้ง Dependencies ให้ครบทุกโฟลเดอร์ (**Root**, **Backend**, **Frontend**) อัตโนมัติ
+> 2. สตาร์ท **Express Backend API** (Port 8001) และ **Frontend Expo** ขึ้นมาพร้อมกัน
+> 3. เชื่อมต่อฐานข้อมูล Cloud Supabase ให้อัตโนมัติ ไม่ต้องลง PostgreSQL หรือตั้งค่า `.env` ใดๆ เพิ่มเติม สามารถ Login / Register ใช้งานได้ทันที!
+> 
+> *หรือหากต้องการรันและเปิดบน **Web Browser** ทันที:*
+> ```bash
+> npm run web
+> ```
 
 ---
 
@@ -179,9 +187,10 @@ plookpinto/
      ```
 3. **ต้องการ Reset รหัสผ่านแอดมินหรือผู้ใช้**
    * รันคำสั่ง `npm run db:init` เพื่อรีเซ็ตรหัสผ่านเริ่มต้นกลับมาเป็นค่ามาตรฐาน
-=======
-# plookpinto
 
-## ระบบล็อกอินใหม่ (Supabase Auth + OTP + RLS)
-ขั้นตอนติดตั้งสำหรับผู้ดูแลหลังบ้าน: [AUTH-DEPLOY-STEPS.md](AUTH-DEPLOY-STEPS.md) · ออกแบบ: [docs/AUTH-MIGRATION-DESIGN.md](docs/AUTH-MIGRATION-DESIGN.md)
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
+---
+
+## 📚 เอกสารสถาปัตยกรรมเพิ่มเติม (Architecture Docs)
+- ระบบล็อกอินขั้นสูงและการตั้งค่า Supabase Auth + OTP: [AUTH-DEPLOY-STEPS.md](AUTH-DEPLOY-STEPS.md)
+- เอกสารการออกแบบการย้ายระบบ Auth: [docs/AUTH-MIGRATION-DESIGN.md](docs/AUTH-MIGRATION-DESIGN.md)
+- เอกสาร Payment Server: [docs/PAYMENT_SERVER_SETUP.md](docs/PAYMENT_SERVER_SETUP.md)

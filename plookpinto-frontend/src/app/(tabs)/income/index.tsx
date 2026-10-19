@@ -153,7 +153,7 @@ export default function IncomeScreen() {
                   {data.amount >= 1000 ? `${(data.amount / 1000).toFixed(1)}k` : data.amount}
                 </Text>
                 <View 
-                  style={{ height: data.height }} 
+                  style={{ height: data.height as any }} 
                   className={`w-7 rounded-t-xl ${index === 4 ? 'bg-[#5b8c4d]' : 'bg-[#b1c2a3]'}`} 
                 />
                 <Text className="text-[10px] font-ibm-bold text-slate-400 mt-2">{data.month}</Text>

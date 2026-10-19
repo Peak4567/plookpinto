@@ -139,7 +139,7 @@ export default function SellerOrdersScreen() {
 
   const goScan = (order: SellerOrder) =>
     router.push({
-      pathname: '/account/open-shop/scan-tracking',
+      pathname: '/account/open-shop/scan-tracking' as any,
       params: { orderId: String(order.id), orderNo: order.order_no, deliveryMethod: order.delivery_method },
     });
 

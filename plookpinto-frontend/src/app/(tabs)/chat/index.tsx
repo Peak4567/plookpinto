@@ -15,13 +15,7 @@ import {
 import { API_BASE_URL } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 
-<<<<<<< HEAD
-const POLL_INTERVAL_MS = 3500;
-
-const getApiBaseUrl = () => API_BASE_URL;
-=======
 const POLL_INTERVAL_MS = 4000;
->>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
 
 interface Message {
   id: number;

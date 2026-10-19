@@ -61,7 +61,7 @@ export default function StaffHubScreen() {
         {ENTRIES.map((entry) => (
           <TouchableOpacity
             key={entry.id}
-            onPress={() => router.push(entry.href)}
+            onPress={() => router.push(entry.href as any)}
             accessibilityRole="button"
             accessibilityLabel={entry.title}
             className="bg-white rounded-xl border border-slate-200 p-4 mb-3 flex-row items-center active:bg-slate-50"
