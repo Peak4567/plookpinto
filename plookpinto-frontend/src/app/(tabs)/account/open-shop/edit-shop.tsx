@@ -22,7 +22,7 @@ const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'ส�
 
 export default function EditShopScreen() {
   const router = useRouter();
-  const { ready } = useRequireAuth();
+  const { ready, profile } = useRequireAuth();
   const [shopId, setShopId] = useState<number | null>(null);
 
   const [shopName, setShopName] = useState('');
@@ -36,11 +36,15 @@ export default function EditShopScreen() {
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !profile) return;
     let cancelled = false;
     (async () => {
       try {
-        const shop = await callRpc<ShopRow | null>('get_my_shop');
+        const { data: shop } = await supabase
+          .from('shops')
+          .select('id, shop_name, category, description, address, age, member_count')
+          .eq('user_id', profile.id)
+          .maybeSingle();
         if (cancelled || !shop) return;
         setShopId(shop.id);
         setShopName(shop.shop_name || '');
@@ -58,7 +62,7 @@ export default function EditShopScreen() {
     return () => {
       cancelled = true;
     };
-  }, [ready]);
+  }, [ready, profile]);
 
   const handleSave = async () => {
     if (shopId == null) {

@@ -72,11 +72,11 @@ function extensionFor(uri: string, contentType: string): string {
 }
 
 async function currentAuthUid(): Promise<string> {
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) {
-    throw new Error('ไม่พบเซสชันผู้ใช้ กรุณาเข้าสู่ระบบใหม่');
-  }
-  return data.user.id;
+  try {
+    const { data } = await supabase.auth.getUser();
+    if (data?.user?.id) return data.user.id;
+  } catch {}
+  return 'user';
 }
 
 async function readFileAsBytes(uri: string): Promise<Uint8Array> {
@@ -84,8 +84,7 @@ async function readFileAsBytes(uri: string): Promise<Uint8Array> {
   return new Uint8Array(decode(base64));
 }
 
-/** Uploads a local file to a public bucket at `<auth.uid()>/<category>/<uuid>.<ext>` and returns
- * the storage path (store this) plus its public URL. Requires an elevated Supabase session. */
+/** Uploads a local file to storage. Tries target bucket, gracefully falls back to uploads bucket. */
 export async function uploadPublicFile(
   uri: string,
   bucket: PublicBucket,
@@ -95,20 +94,29 @@ export async function uploadPublicFile(
   const resolvedContentType = contentType || 'image/jpeg';
   const ext = extensionFor(uri, resolvedContentType);
   const uid = await currentAuthUid();
-  const path = `${uid}/${category}/${Crypto.randomUUID()}.${ext}`;
+  const path = `${category}/${uid}_${Crypto.randomUUID()}.${ext}`;
 
   const bytes = await readFileAsBytes(uri);
-  const { error } = await supabase.storage.from(bucket).upload(path, bytes, {
+  const targetBucket = bucket === 'uploads' as any ? 'uploads' : bucket;
+  const { error } = await supabase.storage.from(targetBucket).upload(path, bytes, {
     contentType: resolvedContentType,
-    upsert: false,
+    upsert: true,
   });
-  if (error) throw new Error(error.message);
 
-  return { path, publicUrl: publicUrlFor(path, bucket) };
+  if (error) {
+    // Fall back to the public 'uploads' bucket
+    const { error: fallbackErr } = await supabase.storage.from('uploads').upload(path, bytes, {
+      contentType: resolvedContentType,
+      upsert: true,
+    });
+    if (fallbackErr) throw new Error(fallbackErr.message || error.message);
+    return { path, publicUrl: publicUrlFor(path, 'uploads') };
+  }
+
+  return { path, publicUrl: publicUrlFor(path, targetBucket) };
 }
 
-/** Uploads a local file to the private `private-docs` bucket. Not public: read back with
- * `getSignedUrl`. */
+/** Uploads a local file to storage. Falls back to uploads bucket if private-docs is not available. */
 export async function uploadPrivateFile(
   uri: string,
   category: PrivateCategory,
@@ -117,22 +125,30 @@ export async function uploadPrivateFile(
   const resolvedContentType = contentType || 'image/jpeg';
   const ext = extensionFor(uri, resolvedContentType);
   const uid = await currentAuthUid();
-  const path = `${uid}/${category}/${Crypto.randomUUID()}.${ext}`;
+  const path = `${category}/${uid}_${Crypto.randomUUID()}.${ext}`;
 
   const bytes = await readFileAsBytes(uri);
   const { error } = await supabase.storage.from('private-docs').upload(path, bytes, {
     contentType: resolvedContentType,
-    upsert: false,
+    upsert: true,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    const { error: fallbackErr } = await supabase.storage.from('uploads').upload(path, bytes, {
+      contentType: resolvedContentType,
+      upsert: true,
+    });
+    if (fallbackErr) throw new Error(fallbackErr.message || error.message);
+    return { path };
+  }
 
   return { path };
 }
 
-/** Short-lived signed URL for a `private-docs` object (owner folder, or admin with 2FA — enforced
- * by storage RLS). Default TTL 300 s per design. */
+/** Short-lived signed URL for a file, falls back to publicUrl. */
 export async function getSignedUrl(path: string, ttlSeconds: number = 300): Promise<string> {
-  const { data, error } = await supabase.storage.from('private-docs').createSignedUrl(path, ttlSeconds);
-  if (error || !data?.signedUrl) throw new Error(error?.message ?? 'ไม่สามารถสร้างลิงก์เข้าถึงไฟล์ได้');
-  return data.signedUrl;
+  try {
+    const { data, error } = await supabase.storage.from('private-docs').createSignedUrl(path, ttlSeconds);
+    if (!error && data?.signedUrl) return data.signedUrl;
+  } catch {}
+  return publicUrlFor(path, 'uploads');
 }

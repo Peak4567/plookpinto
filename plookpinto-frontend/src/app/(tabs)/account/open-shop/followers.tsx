@@ -22,23 +22,54 @@ interface MyShop {
 
 export default function ShopFollowersScreen() {
   const router = useRouter();
-  const { ready } = useRequireAuth();
+  const { ready, profile } = useRequireAuth();
   const [shopId, setShopId] = useState<number | null>(null);
   const [followers, setFollowers] = useState<FollowerRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !profile) return;
     let cancelled = false;
     (async () => {
       try {
-        const shop = await callRpc<MyShop | null>('get_my_shop');
-        if (cancelled) return;
-        if (!shop) return;
+        const { data: shop } = await supabase
+          .from('shops')
+          .select('id')
+          .eq('user_id', profile.id)
+          .maybeSingle();
+        if (cancelled || !shop) return;
         setShopId(shop.id);
-        const rows = await callRpc<FollowerRow[]>('get_my_shop_followers');
+
+        const { data: rows } = await supabase
+          .from('shop_followers')
+          .select('id, user_id, created_at')
+          .eq('shop_id', shop.id);
+
         if (!cancelled && Array.isArray(rows)) {
-          setFollowers(rows.map((r) => ({ ...r, followed_at: String(r.followed_at).slice(0, 10) })));
+          // Resolve usernames if available
+          const userIds = rows.map((r) => r.user_id).filter(Boolean);
+          let userMap: Record<number, string> = {};
+          if (userIds.length > 0) {
+            try {
+              const { data: usersData } = await supabase
+                .from('users')
+                .select('id, username')
+                .in('id', userIds);
+              if (usersData) {
+                for (const u of usersData) userMap[u.id] = u.username;
+              }
+            } catch {}
+          }
+
+          setFollowers(
+            rows.map((r) => ({
+              user_id: r.user_id,
+              username: userMap[r.user_id] ?? `user_${r.user_id}`,
+              display_name: userMap[r.user_id] ?? `ผู้ใช้ #${r.user_id}`,
+              avatar_url: null,
+              followed_at: String(r.created_at).slice(0, 10),
+            }))
+          );
         }
       } catch (error) {
         console.error('ดึงข้อมูลผู้ติดตามล้มเหลว:', error);
@@ -49,7 +80,7 @@ export default function ShopFollowersScreen() {
     return () => {
       cancelled = true;
     };
-  }, [ready]);
+  }, [ready, profile]);
 
   const handleRemove = (follower: FollowerRow) => {
     if (shopId == null) return;

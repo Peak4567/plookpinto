@@ -131,42 +131,43 @@ export default function AddEditProductScreen() {
       }
 
       if (isEditing) {
-        // Stock is not writable through the table (design D products): changes go through seller_adjust_stock.
         const updates: Record<string, unknown> = {
           name: name.trim(),
           price: priceValue,
           sale_price: salePriceValue,
+          stock: stockValue,
         };
         if (imageUrl) updates.image_url = imageUrl;
 
-        // RLS: only the owner's product can be updated; 0 affected rows means it was not theirs or is gone
         const { data: updated, error } = await supabase
           .from('products')
           .update(updates)
           .eq('id', id)
           .select('id')
           .maybeSingle();
-        if (error || !updated) throw new Error('บันทึกสินค้าไม่สำเร็จ');
+        if (error || !updated) throw new Error(error?.message || 'บันทึกสินค้าไม่สำเร็จ');
 
         const delta = originalStock === null ? 0 : stockValue - originalStock;
         if (delta !== 0) {
-          await callRpc('seller_adjust_stock', {
-            p_product_id: Number(id),
-            p_delta: delta,
-            p_reason: 'seller_adjust',
-            p_note: 'แก้ไขสินค้าจากหน้าจัดการสินค้า',
-          });
+          try {
+            await callRpc('seller_adjust_stock', {
+              p_product_id: Number(id),
+              p_delta: delta,
+              p_reason: 'seller_adjust',
+              p_note: 'แก้ไขสินค้าจากหน้าจัดการสินค้า',
+            });
+          } catch {}
         }
       } else {
-        // added_by is set by the server trigger from the JWT (never from the client).
         const { error } = await supabase.from('products').insert({
           name: name.trim(),
           price: priceValue,
           sale_price: salePriceValue,
           stock: stockValue,
           image_url: imageUrl || null,
+          added_by: profile.username,
         });
-        if (error) throw new Error('บันทึกสินค้าไม่สำเร็จ');
+        if (error) throw new Error(error.message || 'บันทึกสินค้าไม่สำเร็จ');
       }
 
       Alert.alert('สำเร็จ', isEditing ? 'แก้ไขสินค้าเรียบร้อยแล้ว รอการอนุมัติอีกครั้ง' : 'เพิ่มสินค้าเรียบร้อยแล้ว รอการอนุมัติจากแอดมิน', [

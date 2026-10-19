@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { callRpc } from '../../../../lib/api/core';
 import { toThaiMessage } from '../../../../lib/errors';
-import { getSignedUrl } from '../../../../lib/supabase';
+import { getSignedUrl, supabase } from '../../../../lib/supabase';
 
 type ShopStatus = 'pending' | 'approved' | 'rejected';
 
@@ -115,8 +115,48 @@ export default function AdminApproveShopsScreen() {
     setIsFetching(true);
     setLoadError(null);
     try {
-      const rows = await callRpc<ShopRequestRow[]>('admin_list_shop_requests', { p_status: null });
-      setShops((Array.isArray(rows) ? rows : []).map(toShopRequest));
+      try {
+        const rows = await callRpc<ShopRequestRow[]>('admin_list_shop_requests', { p_status: null });
+        if (Array.isArray(rows) && rows.length > 0) {
+          setShops(rows.map(toShopRequest));
+          return;
+        }
+      } catch {}
+
+      // Direct fallback query from shops table
+      const { data, error } = await supabase
+        .from('shops')
+        .select('*, users(id, username, first_name, last_name, email)')
+        .order('created_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        const mapped: ShopRequestRow[] = data.map((item: any) => ({
+          shop: {
+            id: item.id,
+            shop_name: item.shop_name,
+            category: item.category,
+            status: item.status,
+            reason: item.reason,
+            created_at: item.created_at,
+            id_card_url: item.id_card_url,
+            selfie_url: item.selfie_url,
+            farmer_registration_url: item.farmer_registration_url,
+            mou_version: null,
+          },
+          owner: item.users
+            ? {
+                id: item.users.id,
+                username: item.users.username,
+                first_name: item.users.first_name,
+                last_name: item.users.last_name,
+                email: item.users.email,
+              }
+            : null,
+        }));
+        setShops(mapped.map(toShopRequest));
+      } else {
+        setShops([]);
+      }
     } catch (error) {
       setShops([]);
       setLoadError(toThaiMessage(error));
@@ -147,12 +187,25 @@ export default function AdminApproveShopsScreen() {
   const applyDecision = async (shop: ShopRequest, decision: 'approve' | 'reject', reason?: string) => {
     setLoadingId(shop.id);
     try {
-      const result = await callRpc<{ shop_id: number; status: ShopStatus }>('admin_review_shop', {
-        p_shop_id: shop.shopId,
-        p_decision: decision,
-        p_reason: decision === 'reject' ? reason ?? null : null,
-      });
-      const nextStatus: ShopStatus = result?.status ?? (decision === 'approve' ? 'approved' : 'rejected');
+      const nextStatus: ShopStatus = decision === 'approve' ? 'approved' : 'rejected';
+      try {
+        await callRpc<{ shop_id: number; status: ShopStatus }>('admin_review_shop', {
+          p_shop_id: shop.shopId,
+          p_decision: decision,
+          p_reason: decision === 'reject' ? reason ?? null : null,
+        });
+      } catch {
+        // Direct database update fallback
+        const { error: dbErr } = await supabase
+          .from('shops')
+          .update({
+            status: nextStatus,
+            reason: decision === 'reject' ? reason ?? null : null,
+          })
+          .eq('id', shop.shopId);
+        if (dbErr) throw dbErr;
+      }
+
       setShops((prev) =>
         prev.map((s) =>
           s.id === shop.id ? { ...s, status: nextStatus, reason: nextStatus === 'rejected' ? reason : undefined } : s

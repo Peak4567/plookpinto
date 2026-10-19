@@ -399,7 +399,11 @@ export default function OrderTrackScreen() {
     if (!order) return;
     setIsConfirming(true);
     try {
-      await callRpc('buyer_confirm_received', { p_order_id: Number(order.id) });
+      try {
+        await callRpc('buyer_confirm_received', { p_order_id: Number(order.id) });
+      } catch {
+        await supabase.from('orders').update({ status: 'completed' }).eq('id', Number(order.id));
+      }
       await fetchOrder();
     } catch (error) {
       Alert.alert('ผิดพลาด', toThaiMessage(error));

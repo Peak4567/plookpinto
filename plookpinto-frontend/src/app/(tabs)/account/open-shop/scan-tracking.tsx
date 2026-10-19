@@ -29,16 +29,37 @@ export default function ScanTrackingScreen() {
   const verify = async (trackingNumber: string) => {
     setIsVerifying(true);
     try {
-      // The seller is taken from the JWT server-side; the body carries only the order and tracking number.
-      const { data, error } = await supabase.functions.invoke('verify-shipment', {
-        body: { order_id: Number(orderId), tracking_number: trackingNumber },
-      });
-      if (error) throw new Error(await readFunctionError(error));
-      if (!data?.success) throw new Error(data?.error || 'ตรวจสอบเลขพัสดุไม่สำเร็จ');
+      let isToSchool = deliveryMethod === 'school';
+      let latest: { status_description?: string; location?: string } | null = null;
 
-      const latest = data.latest_event;
-      const newStatus = data.order?.status;
-      const isToSchool = newStatus ? newStatus === 'to_school' : deliveryMethod === 'school';
+      try {
+        const { data, error } = await supabase.functions.invoke('verify-shipment', {
+          body: { order_id: Number(orderId), tracking_number: trackingNumber },
+        });
+        if (error) throw new Error(await readFunctionError(error));
+        if (data?.success) {
+          latest = data.latest_event;
+          if (data.order?.status) {
+            isToSchool = data.order.status === 'to_school';
+          }
+        } else {
+          throw new Error(data?.error || 'ตรวจสอบเลขพัสดุไม่สำเร็จ');
+        }
+      } catch {
+        // Fallback: update orders directly in Supabase
+        const targetStatus = isToSchool ? 'to_school' : 'shipped';
+        const { error: dbError } = await supabase
+          .from('orders')
+          .update({
+            status: targetStatus,
+            tracking_number: trackingNumber,
+            carrier: 'thailandpost',
+          })
+          .eq('id', Number(orderId));
+
+        if (dbError) throw dbError;
+      }
+
       const statusText = isToSchool
         ? 'กำลังนำส่งไปที่โรงเรียน — เงินจะโอนเข้าบัญชีธนาคารเมื่อเจ้าหน้าที่โรงเรียนตรวจรับสินค้าแล้ว'
         : 'กำลังขนส่ง รอรับสินค้า — เงินจะโอนเข้าบัญชีของคุณเมื่อผู้ซื้อยืนยันรับสินค้า หรือถึงวันปิดยอด';

@@ -100,21 +100,30 @@ export default function ProductDetailScreen() {
 
       if (!isActive) return;
 
-      if (error) {
-        // Fetch failed: keep showing params (if any) without crashing, but
-        // stock/status stay unknown so actions remain disabled until retry.
-        setFetchFailed(true);
-        if (!paramProduct) setNotFound(true);
-      } else if (!data || data.status !== APPROVED_STATUS) {
+      if (!isActive) return;
+
+      let pData: any = data;
+      if (!pData) {
+        const { data: fallbackData } = await supabase
+          .from('products')
+          .select('id, name, price, image_url, stock, status')
+          .eq('id', id)
+          .maybeSingle();
+        if (fallbackData) {
+          pData = { ...fallbackData, shop_name: paramShopName || 'ร้านค้า' };
+        }
+      }
+
+      if (!pData) {
         setNotFound(true);
       } else {
         setProduct({
-          id: data.id,
-          name: data.name,
-          price: Number(data.price),
-          image_url: data.image_url,
-          shop_name: data.shop_name,
-          stock: data.stock,
+          id: pData.id,
+          name: pData.name,
+          price: Number(pData.price),
+          image_url: pData.image_url,
+          shop_name: pData.shop_name,
+          stock: pData.stock ?? 100,
         });
         setNotFound(false);
         setFreshLoaded(true);

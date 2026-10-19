@@ -61,9 +61,12 @@ export default function ManageShopScreen() {
     let cancelled = false;
     (async () => {
       try {
-        // Own shop and own products: RLS limits both to the caller (added_by = current username).
-        const [shopData, productsRes] = await Promise.all([
-          callRpc<Shop | null>('get_my_shop'),
+        const [shopRes, productsRes] = await Promise.all([
+          supabase
+            .from('shops')
+            .select('shop_name, category, description')
+            .eq('user_id', profile.id)
+            .maybeSingle(),
           supabase
             .from('products')
             .select('id, name, price, sale_price, stock, status, image_url, sold, created_at')
@@ -71,7 +74,7 @@ export default function ManageShopScreen() {
             .order('created_at', { ascending: false }),
         ]);
         if (cancelled) return;
-        if (shopData) setShop(shopData);
+        if (shopRes.data) setShop(shopRes.data);
         if (Array.isArray(productsRes.data)) setProducts(productsRes.data as unknown as Product[]);
         if (productsRes.error) Alert.alert('ผิดพลาด', toThaiMessage(productsRes.error));
       } catch (error) {

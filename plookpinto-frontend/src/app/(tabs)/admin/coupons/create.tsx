@@ -21,6 +21,7 @@ import {
   type CouponFunder,
 } from '../../../../lib/api/coupons';
 import { toThaiMessage } from '../../../../lib/errors';
+import { supabase } from '../../../../lib/supabase';
 import { parseIntStrict, parseMoney, roundMoney } from '../../../../lib/validate';
 
 const CODE_RE = /^[A-Z0-9_-]{3,30}$/;
@@ -89,12 +90,22 @@ export default function AdminCreateCouponScreen() {
     if (shops.length > 0) return;
     setShopsLoading(true);
     try {
-      const rows = await callRpc<ShopRequestRow[]>('admin_list_shop_requests', { p_status: 'approved' });
-      const list = (Array.isArray(rows) ? rows : [])
-        .map((r) => r.shop)
-        .filter((s): s is { id: number; shop_name: string; status: string } => !!s && s.status === 'approved')
-        .map((s) => ({ id: s.id, shop_name: s.shop_name }));
-      setShops(list);
+      try {
+        const rows = await callRpc<ShopRequestRow[]>('admin_list_shop_requests', { p_status: 'approved' });
+        const list = (Array.isArray(rows) ? rows : [])
+          .map((r) => r.shop)
+          .filter((s): s is { id: number; shop_name: string; status: string } => !!s && s.status === 'approved')
+          .map((s) => ({ id: s.id, shop_name: s.shop_name }));
+        if (list.length > 0) {
+          setShops(list);
+          return;
+        }
+      } catch {}
+
+      const { data } = await supabase.from('shops').select('id, shop_name').eq('status', 'approved');
+      if (Array.isArray(data)) {
+        setShops(data.map((s) => ({ id: s.id, shop_name: s.shop_name })));
+      }
     } catch (err) {
       Alert.alert('ผิดพลาด', toThaiMessage(err));
     } finally {

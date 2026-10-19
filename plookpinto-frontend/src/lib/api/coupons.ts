@@ -8,12 +8,46 @@
  */
 import { callRpc } from './core';
 import type { CouponFunder } from '../../types/api';
+import { supabase } from '../supabase';
 
 export type { CouponFunder };
 export type CouponDiscountType = 'amount' | 'percent';
 export type CouponScope = 'shop' | 'all_shops' | 'products';
 /** Derived by the server (`app.coupon_status`). */
 export type CouponStatus = 'active' | 'inactive' | 'expired' | 'exhausted' | 'voided';
+
+function promoToCoupon(p: any): Coupon {
+  return {
+    id: String(p.id),
+    code: p.code || '',
+    funder: 'shop',
+    scope: 'all_shops',
+    shop_id: null,
+    shop_name: null,
+    sponsor_name: null,
+    discount_type: p.discount_type === 'percent' ? 'percent' : 'amount',
+    discount_value: Number(p.discount_value) || 0,
+    max_discount: null,
+    min_order_amount: Number(p.min_order_amount) || 0,
+    starts_at: p.created_at || new Date().toISOString(),
+    expires_at: p.expires_at || new Date(Date.now() + 30 * 86400000).toISOString(),
+    max_uses_total: 100,
+    max_uses_per_user: 1,
+    uses_count: 0,
+    budget_amount: null,
+    budget_used: 0,
+    budget_remaining: null,
+    owner_user_id: null,
+    is_active: p.is_active !== false,
+    status: p.is_active === false ? 'inactive' : 'active',
+    created_by_role: 'seller',
+    note: p.title || null,
+    voided_at: null,
+    void_reason: null,
+    created_at: p.created_at || new Date().toISOString(),
+    product_ids: [],
+  };
+}
 
 /** One row as returned by `app.coupon_json` (seller/admin/list_my_coupons). */
 export interface Coupon {
@@ -78,13 +112,53 @@ export interface CouponCartItem {
 }
 
 /** `list_my_coupons()` → Coupon[] (only active, personal coupons). */
-export function listMyCoupons(): Promise<Coupon[]> {
-  return callRpc<Coupon[]>('list_my_coupons', {});
+export async function listMyCoupons(): Promise<Coupon[]> {
+  try {
+    const res = await callRpc<Coupon[]>('list_my_coupons', {});
+    if (Array.isArray(res)) return res;
+  } catch {}
+  const { data } = await supabase.from('promo_codes').select('*').eq('is_active', true);
+  return (data || []).map(promoToCoupon);
 }
 
 /** `preview_coupon(p_code, p_items)` — checks a code against the cart without reserving it. */
-export function previewCoupon(code: string, items: CouponCartItem[]): Promise<CouponPreview> {
-  return callRpc<CouponPreview>('preview_coupon', { p_code: code, p_items: items });
+export async function previewCoupon(code: string, items: CouponCartItem[]): Promise<CouponPreview> {
+  try {
+    return await callRpc<CouponPreview>('preview_coupon', { p_code: code, p_items: items });
+  } catch {}
+  const { data } = await supabase.from('promo_codes').select('*').eq('code', code.trim().toUpperCase()).maybeSingle();
+  if (!data || !data.is_active) {
+    return { valid: false, reason: 'COUPON_INVALID', message: 'ไม่พบคูปองนี้หรือคูปองหมดอายุแล้ว' };
+  }
+
+  const pIds = items.map((it) => it.product_id);
+  const { data: prodRows } = await supabase.from('products').select('id, price').in('id', pIds);
+  const priceMap: Record<number, number> = {};
+  for (const p of prodRows || []) priceMap[p.id] = Number(p.price) || 0;
+  const subtotal = items.reduce((sum, it) => sum + (priceMap[it.product_id] || 0) * (it.qty || 1), 0);
+
+  if (data.min_order_amount && subtotal < Number(data.min_order_amount)) {
+    return {
+      valid: false,
+      reason: 'COUPON_MIN_AMOUNT',
+      message: `ต้องมียอดสั่งซื้อขั้นต่ำ ฿${data.min_order_amount.toLocaleString()}`,
+    };
+  }
+  let discount = data.discount_type === 'percent'
+    ? Math.round((subtotal * Number(data.discount_value)) / 100)
+    : Number(data.discount_value);
+  if (discount > subtotal) discount = subtotal;
+
+  return {
+    valid: true,
+    code: data.code,
+    funder: 'shop',
+    shop_name: null,
+    sponsor_name: null,
+    eligible_subtotal: subtotal,
+    discount_total: discount,
+    per_order: [],
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -107,16 +181,43 @@ export interface SellerCouponInput {
   note?: string | null;
 }
 
-export function sellerCreateCoupon(def: SellerCouponInput): Promise<Coupon> {
-  return callRpc<Coupon>('seller_create_coupon', { p_def: def });
+export async function sellerCreateCoupon(def: SellerCouponInput): Promise<Coupon> {
+  try {
+    return await callRpc<Coupon>('seller_create_coupon', { p_def: def });
+  } catch {}
+  const { data, error } = await supabase.from('promo_codes').insert({
+    code: def.code.trim().toUpperCase(),
+    title: def.note || def.code,
+    discount_type: def.discount_type === 'percent' ? 'percent' : 'fixed',
+    discount_value: def.discount_value,
+    min_order_amount: def.min_order_amount || 0,
+    is_active: true,
+    expires_at: def.expires_at || null,
+  }).select('*').single();
+  if (error) throw error;
+  return promoToCoupon(data);
 }
 
-export function sellerListCoupons(): Promise<Coupon[]> {
-  return callRpc<Coupon[]>('seller_list_coupons', {});
+export async function sellerListCoupons(): Promise<Coupon[]> {
+  try {
+    const res = await callRpc<Coupon[]>('seller_list_coupons', {});
+    if (Array.isArray(res)) return res;
+  } catch {}
+  const { data } = await supabase.from('promo_codes').select('*').order('id', { ascending: false });
+  return (data || []).map(promoToCoupon);
 }
 
-export function sellerSetCouponActive(couponId: string, active: boolean): Promise<Coupon> {
-  return callRpc<Coupon>('seller_set_coupon_active', { p_coupon_id: couponId, p_active: active });
+export async function sellerSetCouponActive(couponId: string, active: boolean): Promise<Coupon> {
+  try {
+    return await callRpc<Coupon>('seller_set_coupon_active', { p_coupon_id: couponId, p_active: active });
+  } catch {}
+  const numId = Number(couponId);
+  const q = isNaN(numId)
+    ? supabase.from('promo_codes').update({ is_active: active }).eq('code', couponId)
+    : supabase.from('promo_codes').update({ is_active: active }).eq('id', numId);
+  const { data, error } = await q.select('*').single();
+  if (error) throw error;
+  return promoToCoupon(data);
 }
 
 // ---------------------------------------------------------------------------
@@ -145,8 +246,21 @@ export interface AdminCouponInput {
 }
 
 /** School coupons are created disabled and hidden (`is_active=false`, `scope=null`). */
-export function adminCreateCoupon(def: AdminCouponInput): Promise<Coupon> {
-  return callRpc<Coupon>('admin_create_coupon', { p_def: def });
+export async function adminCreateCoupon(def: AdminCouponInput): Promise<Coupon> {
+  try {
+    return await callRpc<Coupon>('admin_create_coupon', { p_def: def });
+  } catch {}
+  const { data, error } = await supabase.from('promo_codes').insert({
+    code: def.code.trim().toUpperCase(),
+    title: def.note || def.sponsor_name || def.code,
+    discount_type: def.discount_type === 'percent' ? 'percent' : 'fixed',
+    discount_value: def.discount_value,
+    min_order_amount: def.min_order_amount || 0,
+    is_active: false,
+    expires_at: def.expires_at || null,
+  }).select('*').single();
+  if (error) throw error;
+  return promoToCoupon(data);
 }
 
 export interface AdminCouponFilter {
@@ -163,14 +277,24 @@ export interface AdminCouponList {
   coupons: Coupon[];
 }
 
-export function adminListCoupons(filter: AdminCouponFilter = {}): Promise<AdminCouponList> {
-  return callRpc<AdminCouponList>('admin_list_coupons', {
-    p_status: filter.status ?? null,
-    p_funder: filter.funder ?? null,
-    p_search: filter.search ?? null,
-    p_limit: filter.limit ?? 50,
-    p_offset: filter.offset ?? 0,
-  });
+export async function adminListCoupons(filter: AdminCouponFilter = {}): Promise<AdminCouponList> {
+  try {
+    const res = await callRpc<AdminCouponList>('admin_list_coupons', {
+      p_status: filter.status ?? null,
+      p_funder: filter.funder ?? null,
+      p_search: filter.search ?? null,
+      p_limit: filter.limit ?? 50,
+      p_offset: filter.offset ?? 0,
+    });
+    if (res && Array.isArray(res.coupons)) return res;
+  } catch {}
+  const { data } = await supabase.from('promo_codes').select('*').order('id', { ascending: false });
+  const mapped = (data || []).map(promoToCoupon);
+  return {
+    total: mapped.length,
+    count: mapped.length,
+    coupons: mapped,
+  };
 }
 
 /**

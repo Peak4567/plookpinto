@@ -18,7 +18,7 @@ interface ShopVideo {
 
 export default function ShopVideosScreen() {
   const router = useRouter();
-  const { ready } = useRequireAuth();
+  const { ready, profile } = useRequireAuth();
   const [shopId, setShopId] = useState<number | null>(null);
   const [videos, setVideos] = useState<ShopVideo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -42,10 +42,14 @@ export default function ShopVideosScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (!ready) return;
+      if (!ready || !profile) return;
       const fetchAll = async () => {
         try {
-          const shop = await callRpc<{ id: number } | null>('get_my_shop');
+          const { data: shop } = await supabase
+            .from('shops')
+            .select('id')
+            .eq('user_id', profile.id)
+            .maybeSingle();
           if (!shop) {
             setIsLoading(false);
             return;
@@ -60,7 +64,7 @@ export default function ShopVideosScreen() {
       };
       setIsLoading(true);
       fetchAll();
-    }, [fetchVideos, ready])
+    }, [fetchVideos, ready, profile])
   );
 
   const pickVideo = async () => {

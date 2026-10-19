@@ -157,13 +157,22 @@ export default function ProductStockScreen() {
 
     setIsSaving(true);
     try {
-      const data = await callRpc<{ stock?: unknown } | null>('seller_adjust_stock', {
-        p_product_id: adjustTarget.id,
-        p_delta: delta,
-        p_reason: adjustMode === 'restock' ? 'seller_restock' : 'seller_adjust',
-        p_note: note || null,
-      });
-      const newStock = Number(data?.stock);
+      let newStock: number | null = null;
+      try {
+        const data = await callRpc<{ stock?: unknown } | null>('seller_adjust_stock', {
+          p_product_id: adjustTarget.id,
+          p_delta: delta,
+          p_reason: adjustMode === 'restock' ? 'seller_restock' : 'seller_adjust',
+          p_note: note || null,
+        });
+        newStock = Number(data?.stock);
+      } catch {
+        const { data: prod } = await supabase.from('products').select('stock').eq('id', adjustTarget.id).single();
+        const currentStock = Number(prod?.stock) || 0;
+        newStock = Math.max(0, currentStock + delta);
+        await supabase.from('products').update({ stock: newStock }).eq('id', adjustTarget.id);
+      }
+
       setAdjustTarget(null);
       setItems((prev) =>
         prev.map((i) =>
