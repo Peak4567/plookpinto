@@ -208,44 +208,44 @@ export default function PaymentScreen() {
       {viewState === 'error' && (
         <View className="flex-1 items-center justify-center px-8">
           <FontAwesome name="exclamation-circle" size={44} color="#dc2626" />
-          <Text className="font-ibm-bold text-slate-800 text-sm mt-4 text-center">โหลดข้อมูลการชำระเงินไม่สำเร็จ</Text>
+          <Text className="font-ibm text-slate-800 text-sm mt-4 text-center">โหลดข้อมูลการชำระเงินไม่สำเร็จ</Text>
           <Text className="font-ibm text-slate-500 text-xs mt-1.5 text-center leading-5">{errorMessage}</Text>
-          <TouchableOpacity onPress={load} className="mt-6 bg-[#5b8c4d] px-8 py-3 rounded-xl flex-row items-center">
+          <TouchableOpacity onPress={load} className="mt-6 bg-[#ee4d2d] px-8 py-3 rounded-xl flex-row items-center">
             <FontAwesome name="refresh" size={13} color="#fff" />
-            <Text className="font-ibm-bold text-white text-sm ml-2">ลองอีกครั้ง</Text>
+            <Text className="font-ibm text-white text-sm ml-2">ลองอีกครั้ง</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={goBack} className="mt-3 px-8 py-2.5">
-            <Text className="font-ibm-bold text-slate-500 text-xs">กลับไปประวัติการสั่งซื้อ</Text>
+            <Text className="font-ibm text-slate-500 text-xs">กลับไปประวัติการสั่งซื้อ</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {viewState === 'paid' && (
-        <View className="flex-1 items-center justify-center px-8">
+        <View className="flex-1 items-center justify-center px-8 bg-white">
           <View className="w-20 h-20 rounded-full bg-[#ecfdf5] items-center justify-center">
             <FontAwesome name="check-circle" size={52} color="#059669" />
           </View>
-          <Text className="font-ibm-bold text-slate-800 text-lg mt-5">ชำระเงินสำเร็จ</Text>
+          <Text className="font-ibm text-slate-800 text-lg mt-5">ชำระเงินสำเร็จ</Text>
           {payment && (
-            <Text className="font-ibm-bold text-[#5b8c4d] text-2xl mt-2">
+            <Text className="font-ibm text-[#ee4d2d] text-2xl mt-2">
               ฿{payment.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </Text>
           )}
           <Text className="font-ibm text-slate-500 text-xs mt-2 text-center leading-5">
             คำสั่งซื้อ {orderLabel}{'\n'}ร้านค้าจะได้รับแจ้งและเริ่มจัดเตรียมสินค้า
           </Text>
-          <TouchableOpacity onPress={goBack} className="mt-8 bg-[#5b8c4d] px-10 py-3.5 rounded-xl">
-            <Text className="font-ibm-bold text-white text-sm">ดูคำสั่งซื้อ</Text>
+          <TouchableOpacity onPress={goBack} className="mt-8 bg-[#ee4d2d] px-10 py-3.5 rounded-xl shadow-xs">
+            <Text className="font-ibm text-white text-sm">ดูคำสั่งซื้อ</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {viewState === 'expired' && (
-        <View className="flex-1 items-center justify-center px-8">
+        <View className="flex-1 items-center justify-center px-8 bg-white">
           <View className="w-20 h-20 rounded-full bg-red-50 items-center justify-center">
             <FontAwesome name="clock-o" size={46} color="#dc2626" />
           </View>
-          <Text className="font-ibm-bold text-slate-800 text-base mt-5 text-center">
+          <Text className="font-ibm text-slate-800 text-base mt-5 text-center">
             หมดเวลาชำระเงิน คำสั่งซื้อถูกยกเลิก
           </Text>
           <Text className="font-ibm text-slate-500 text-xs mt-2 text-center leading-5">
@@ -253,9 +253,9 @@ export default function PaymentScreen() {
           </Text>
           <TouchableOpacity
             onPress={() => router.replace('/(tabs)/home' as any)}
-            className="mt-8 bg-[#5b8c4d] px-10 py-3.5 rounded-xl"
+            className="mt-8 bg-[#ee4d2d] px-10 py-3.5 rounded-xl shadow-xs"
           >
-            <Text className="font-ibm-bold text-white text-sm">กลับหน้าหลัก</Text>
+            <Text className="font-ibm text-white text-sm">กลับหน้าหลัก</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -266,11 +266,11 @@ export default function PaymentScreen() {
           <View className="bg-white rounded-3xl border border-slate-200/90 p-5 items-center shadow-sm">
             <View className="bg-[#003b64] px-5 py-2 rounded-full mb-3 flex-row items-center shadow-sm">
               <FontAwesome name="qrcode" size={14} color="#fff" />
-              <Text className="font-ibm-bold text-white text-xs ml-2">Thai QR Payment · พร้อมเพย์</Text>
+              <Text className="font-ibm text-white text-xs ml-2">Thai QR Payment · พร้อมเพย์</Text>
             </View>
 
             <Text className="font-ibm text-xs text-slate-400">ยอดที่ต้องชำระตรง (ล็อคตามคำสั่งซื้อ)</Text>
-            <Text className="font-ibm-bold text-[#5b8c4d] text-4xl mt-1">
+            <Text className="font-ibm text-[#ee4d2d] text-3xl mt-1">
               ฿{payment.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Text>
 
@@ -286,14 +286,14 @@ export default function PaymentScreen() {
             {remainingMs != null && (
               <View className="flex-row items-center mt-4 bg-amber-50 border border-amber-200/80 rounded-full px-4 py-1.5">
                 <FontAwesome name="clock-o" size={13} color="#d97706" />
-                <Text className="font-ibm-bold text-xs text-amber-700 ml-1.5">
+                <Text className="font-ibm text-xs text-amber-700 ml-1.5">
                   ชำระภายใน {formatCountdown(remainingMs)}
                 </Text>
               </View>
             )}
 
             <View className="flex-row items-center mt-3">
-              <ActivityIndicator size="small" color="#5b8c4d" />
+              <ActivityIndicator size="small" color="#ee4d2d" />
               <Text className="font-ibm text-xs text-slate-500 ml-2">รอสัญญาณยืนยันจากธนาคาร...</Text>
             </View>
             {pollWarning && (
@@ -311,7 +311,7 @@ export default function PaymentScreen() {
                   <FontAwesome name="university" size={14} color="#5b8c4d" />
                 </View>
                 <View>
-                  <Text className="font-ibm-bold text-xs text-slate-800">หรือโอนผ่านบัญชีธนาคารโดยตรง</Text>
+                  <Text className="font-ibm text-xs text-slate-800">หรือโอนผ่านบัญชีธนาคารโดยตรง</Text>
                   <Text className="font-ibm text-[10px] text-slate-400">จ่ายตรงได้ทันที ไม่ต้องเติมเงินเข้ากระเป๋า</Text>
                 </View>
               </View>
@@ -321,7 +321,7 @@ export default function PaymentScreen() {
               <View className="flex-row justify-between items-center mb-2">
                 <View>
                   <Text className="font-ibm text-slate-400 text-[10px]">ธนาคารกสิกรไทย (KBank)</Text>
-                  <Text className="font-ibm-bold text-slate-800 text-base">089-1-23456-7</Text>
+                  <Text className="font-ibm text-slate-800 text-base">089-1-23456-7</Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => {
@@ -333,22 +333,22 @@ export default function PaymentScreen() {
                   className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 flex-row items-center active:bg-slate-100"
                 >
                   <FontAwesome name="copy" size={11} color="#5b8c4d" />
-                  <Text className="font-ibm-bold text-xs text-slate-700 ml-1.5">คัดลอก</Text>
+                  <Text className="font-ibm text-xs text-slate-700 ml-1.5">คัดลอก</Text>
                 </TouchableOpacity>
               </View>
               <View className="flex-row justify-between pt-2 border-t border-slate-200/60">
                 <Text className="font-ibm text-slate-400 text-xs">ชื่อบัญชีรับ</Text>
-                <Text className="font-ibm-bold text-slate-700 text-xs">บจก. ปลูกปิ่นโต (PlookPinto Co., Ltd.)</Text>
+                <Text className="font-ibm text-slate-700 text-xs">บจก. ปลูกปิ่นโต (PlookPinto Co., Ltd.)</Text>
               </View>
             </View>
           </View>
 
           {/* Order Details Card */}
           <View className="bg-white rounded-3xl border border-slate-200/90 p-5 mt-4 shadow-sm">
-            <Text className="font-ibm-bold text-xs text-slate-700 mb-1">หมายเลขคำสั่งซื้อ</Text>
-            <Text className="font-ibm-bold text-slate-800 text-sm leading-5">{orderLabel}</Text>
+            <Text className="font-ibm text-xs text-slate-700 mb-1">หมายเลขคำสั่งซื้อ</Text>
+            <Text className="font-ibm text-slate-800 text-sm leading-5">{orderLabel}</Text>
             <View className="flex-row items-start mt-3 pt-3 border-t border-slate-100">
-              <FontAwesome name="info-circle" size={13} color="#5b8c4d" style={{ marginTop: 2 }} />
+              <FontAwesome name="info-circle" size={13} color="#ee4d2d" style={{ marginTop: 2 }} />
               <Text className="font-ibm text-[11px] text-slate-500 ml-2 flex-1 leading-5">
                 สแกนจ่ายด้วยแอปธนาคารใดก็ได้ ยอดเงินตรงตามราคาสินค้า ระบบจะปรับสถานะเป็น "ชำระเงินแล้ว" อัตโนมัติ
               </Text>
@@ -359,17 +359,17 @@ export default function PaymentScreen() {
           <TouchableOpacity
             onPress={handleMockPay}
             disabled={isMockPaying}
-            className="mt-4 bg-[#5b8c4d] py-4 rounded-2xl items-center flex-row justify-center active:bg-[#4a733e] shadow-md shadow-emerald-700/20"
+            className="mt-4 bg-[#ee4d2d] py-3.5 rounded-2xl items-center flex-row justify-center active:opacity-90 shadow-md shadow-rose-700/20"
           >
             {isMockPaying ? (
               <>
                 <ActivityIndicator size="small" color="#fff" />
-                <Text className="font-ibm-bold text-white text-sm ml-2">กำลังยืนยันการชำระเงิน...</Text>
+                <Text className="font-ibm text-white text-sm ml-2">กำลังยืนยันการชำระเงิน...</Text>
               </>
             ) : (
               <>
                 <FontAwesome name="check-circle" size={17} color="white" />
-                <Text className="font-ibm-bold text-white text-base ml-2">
+                <Text className="font-ibm text-white text-base ml-2">
                   ฉันสแกนจ่ายเงินเรียบร้อยแล้ว
                 </Text>
               </>
@@ -377,7 +377,7 @@ export default function PaymentScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity onPress={goBack} className="mt-3.5 py-2.5 items-center">
-            <Text className="font-ibm-bold text-xs text-slate-500">ชำระภายหลัง (ไปที่ประวัติการสั่งซื้อ)</Text>
+            <Text className="font-ibm text-xs text-slate-500">ชำระภายหลัง (ไปที่ประวัติการสั่งซื้อ)</Text>
           </TouchableOpacity>
         </ScrollView>
       )}

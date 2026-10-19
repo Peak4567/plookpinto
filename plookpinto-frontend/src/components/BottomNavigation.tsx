@@ -2,25 +2,26 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Href, useNavigation, usePathname, useRouter } from 'expo-router';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
+import { useCart } from '../context/CartContext';
+import { useInbox } from '../context/InboxContext';
 
-// `route` is the screen name in the (tabs) Stack, used to find an already-open instance of the tab.
-const TABS: { label: string; icon: React.ComponentProps<typeof FontAwesome>['name']; href: Href; route: string; base: string }[] = [
-  { label: 'หน้าแรก',      icon: 'home',          href: '/(tabs)/home',        route: 'home/index',        base: '/home' },
-  { label: 'ร้านปลูกปิ่นโต', icon: 'shopping-bag',  href: '/(tabs)/manage-shop', route: 'manage-shop/index', base: '/manage-shop' },
-  { label: 'แชท',           icon: 'comment-o',     href: '/(tabs)/chat',        route: 'chat/index',        base: '/chat' },
-  { label: 'วิดีโอ',        icon: 'play-circle-o', href: '/(tabs)/video',       route: 'video/index',       base: '/video' },
-  { label: 'บัญชี',         icon: 'user-o',        href: '/(tabs)/account',     route: 'account/index',     base: '/account' },
+const TABS: { label: string; icon: React.ComponentProps<typeof FontAwesome>['name']; href: Href; route: string; base: string; badgeKey?: 'cart' | 'chat' }[] = [
+  { label: 'หน้าแรก',       icon: 'home',          href: '/(tabs)/home',        route: 'home/index',        base: '/home' },
+  { label: 'ร้านปลูกปิ่นโต',  icon: 'shopping-bag',  href: '/(tabs)/manage-shop', route: 'manage-shop/index', base: '/manage-shop' },
+  { label: 'แชท AI/ช่วย',   icon: 'comments-o',    href: '/(tabs)/chat',        route: 'chat/index',        base: '/chat', badgeKey: 'chat' },
+  { label: 'ตะกร้า',         icon: 'shopping-cart', href: '/(tabs)/cart',        route: 'cart/index',        base: '/cart', badgeKey: 'cart' },
+  { label: 'ฉัน',           icon: 'user-o',        href: '/(tabs)/account',     route: 'account/index',     base: '/account' },
 ];
 
 export default function BottomNavigation() {
   const pathname = usePathname();
   const router = useRouter();
   const navigation = useNavigation();
+  const { totalQty: itemCount = 0 } = useCart();
+  const { unreadCount } = useInbox();
 
   const isActive = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
-  // A tab that is already in the back history is returned to (closing the screens above it)
-  // instead of being pushed again, so the stack keeps at most one instance of each tab.
   const goToTab = (tab: (typeof TABS)[number]) => {
     if (isActive(tab.base)) return;
     const openRoutes = navigation.getState()?.routes.map((r) => r.name) ?? [];
@@ -30,39 +31,66 @@ export default function BottomNavigation() {
 
   return (
     <View style={{
-      backgroundColor: '#fff',
+      backgroundColor: '#ffffff',
       borderTopWidth: 1,
       borderTopColor: '#f0f0f0',
       flexDirection: 'row',
       paddingBottom: 16,
-      paddingTop: 10,
+      paddingTop: 8,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: -2 },
+      shadowOpacity: 0.03,
+      shadowRadius: 4,
+      elevation: 4,
     }}>
       {TABS.map((tab) => {
         const active = isActive(tab.base);
+        const badgeNumber = tab.badgeKey === 'cart' ? itemCount : tab.badgeKey === 'chat' ? 0 : 0;
+
         return (
-          <TouchableOpacity key={tab.label} className="flex-1 items-center" activeOpacity={0.7} onPress={() => goToTab(tab)}>
-            <FontAwesome
-              name={tab.icon}
-              size={22}
-              color={active ? '#5b8c4d' : '#94a3b8'}
-            />
+          <TouchableOpacity
+            key={tab.label}
+            style={{ flex: 1, alignItems: 'center', position: 'relative' }}
+            activeOpacity={0.7}
+            onPress={() => goToTab(tab)}
+          >
+            <View style={{ position: 'relative' }}>
+              <FontAwesome
+                name={tab.icon}
+                size={21}
+                color={active ? '#EE4D2D' : '#888888'}
+              />
+              {badgeNumber > 0 && (
+                <View style={{
+                  position: 'absolute',
+                  top: -5,
+                  right: -9,
+                  minWidth: 15,
+                  height: 15,
+                  borderRadius: 7.5,
+                  backgroundColor: '#EE4D2D',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 3,
+                }}>
+                  <Text style={{ color: '#fff', fontSize: 9, fontWeight: '400', lineHeight: 11 }}>
+                    {badgeNumber > 99 ? '99+' : badgeNumber}
+                  </Text>
+                </View>
+              )}
+            </View>
             <Text
               style={{
-                fontFamily: active ? 'IBM-Bold' : 'IBM-Regular',
-                fontSize: 9,
+                fontFamily: 'Kanit-Regular',
+                fontSize: 10,
                 marginTop: 3,
-                color: active ? '#5b8c4d' : '#94a3b8',
+                fontWeight: active ? '500' : '300',
+                color: active ? '#EE4D2D' : '#777777',
               }}
               numberOfLines={1}
             >
               {tab.label}
             </Text>
-            {active && (
-              <View style={{
-                width: 4, height: 4, borderRadius: 2,
-                backgroundColor: '#5b8c4d', marginTop: 2,
-              }} />
-            )}
           </TouchableOpacity>
         );
       })}

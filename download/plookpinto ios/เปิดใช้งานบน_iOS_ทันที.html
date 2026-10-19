@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เปิดใช้งาน PlookPinto บน iOS (iPhone / iPad)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Kanit', sans-serif;
+      background: linear-gradient(135deg, #f0f4f9 0%, #d8e5f3 100%);
+      color: #1a2a3a;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 28px;
+      box-shadow: 0 16px 40px rgba(27, 49, 74, 0.12);
+      max-width: 660px;
+      width: 100%;
+      overflow: hidden;
+      border: 1px solid #d9e6f3;
+    }
+    .header {
+      background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 100%);
+      color: #ffffff;
+      padding: 36px 28px;
+      text-align: center;
+    }
+    .apple-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 68px;
+      height: 68px;
+      background: #ffffff;
+      color: #1b5e20;
+      border-radius: 22px;
+      font-size: 36px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    }
+    .title {
+      font-size: 26px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      font-size: 15px;
+      opacity: 0.9;
+      font-weight: 300;
+    }
+    .content {
+      padding: 32px 28px;
+    }
+    .option-banner {
+      background: #eef7ed;
+      border: 1px solid #c8e6c9;
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .option-banner-icon {
+      font-size: 28px;
+    }
+    .option-banner-title {
+      font-weight: 700;
+      color: #1b5e20;
+      font-size: 16px;
+    }
+    .option-banner-desc {
+      font-size: 13.5px;
+      color: #388e3c;
+    }
+    .qr-container {
+      background: #f8fafc;
+      border-radius: 20px;
+      padding: 24px;
+      text-align: center;
+      border: 2px dashed #b0bec5;
+      margin-bottom: 26px;
+    }
+    .qr-img {
+      width: 200px;
+      height: 200px;
+      background: #ffffff;
+      padding: 12px;
+      border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+      margin: 0 auto 14px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-label {
+      font-size: 14px;
+      color: #546e7a;
+      font-weight: 400;
+    }
+    .btn-expo {
+      display: inline-block;
+      background: #1b5e20;
+      color: #ffffff;
+      text-decoration: none;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 15px;
+      margin-top: 10px;
+      transition: background 0.2s;
+    }
+    .btn-expo:hover {
+      background: #2e7d32;
+    }
+    .steps {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .step {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .step-num {
+      width: 32px;
+      height: 32px;
+      background: #e8f5e9;
+      color: #1b5e20;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .step-text h4 {
+      font-size: 15.5px;
+      color: #1e293b;
+      margin-bottom: 3px;
+    }
+    .step-text p {
+      font-size: 13.5px;
+      color: #475569;
+      line-height: 1.5;
+    }
+    .footer {
+      background: #f8fafc;
+      padding: 18px;
+      text-align: center;
+      font-size: 13px;
+      color: #64748b;
+      border-top: 1px solid #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="apple-badge">🍏</div>
+      <h1 class="title">เปิดใช้งาน PlookPinto บน iOS</h1>
+      <p class="subtitle">วิธีเปิดใช้งานบน iPhone / iPad สำหรับผู้ใช้และผู้ทดสอบ (ไม่ต้องเจลเบรก)</p>
+    </div>
+
+    <div class="content">
+      <div class="option-banner">
+        <div class="option-banner-icon">⚡</div>
+        <div>
+          <div class="option-banner-title">เปิดใช้งานได้ทันทีผ่าน Expo Go</div>
+          <div class="option-banner-desc">เนื่องจากระบบความปลอดภัยของ Apple (iOS) ไม่อนุญาตให้ติดตั้งไฟล์ตรงๆ จาก Google Drive วิธีนี้จึงเป็นวิธีที่สะดวกรวดเร็วที่สุด</div>
+        </div>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-text">
+            <h4>ดาวน์โหลดแอป Expo Go บน iPhone / iPad</h4>
+            <p>เปิด <strong>App Store</strong> บนเครื่อง ค้นหาแอป <strong>"Expo Go"</strong> และกดติดตั้ง (ฟรี ไม่มีค่าใช้จ่าย)</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-text">
+            <h4>เปิดแอป PlookPinto เข้าสู่เครื่องของคุณ</h4>
+            <p>เปิดแอป <strong>กล้อง (Camera)</strong> บน iPhone สแกน QR Code ด้านล่าง หรือแตะปุ่มเพื่อเปิดลิงก์โครงการ PlookPinto</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-text">
+            <h4>พร้อมใช้งานทันที!</h4>
+            <p>แอปพลิเคชัน PlookPinto จะโหลดขึ้นมาทำงานแบบ Native บน iPhone ของคุณทันที ใช้งานกล้อง แจ้งเตือน และระบบต่างๆ ได้ครบถ้วน</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="qr-container" style="margin-top: 24px;">
+        <div class="qr-img">
+          <!-- QR Code vector representation -->
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=exp://plookpinto" alt="QR Code PlookPinto" width="176" height="176" style="border-radius: 8px;" onerror="this.src='https://chart.googleapis.com/chart?cht=qr&chs=180x180&chl=exp://plookpinto'">
+        </div>
+        <p class="qr-label">ใช้กล้อง iPhone สแกนเพื่อเปิดแอป หรือกดปุ่มด้านล่าง</p>
+        <a href="exp://plookpinto" class="btn-expo">📱 แตะเพื่อเปิดใน Expo Go (บน iPhone)</a>
+      </div>
+    </div>
+
+    <div class="footer">
+      💡 สำหรับนักพัฒนาที่ต้องการสร้างไฟล์ .ipa หรือนำขึ้น TestFlight / App Store โปรดดูไฟล์ <strong>วิธีติดตั้งและแจกจ่าย_iOS.html</strong>
+    </div>
+  </div>
+</body>
+</html>

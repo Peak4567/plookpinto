@@ -11,7 +11,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { API_BASE_URL } from '../../../../lib/api';
+import { useCart } from '../../../../context/CartContext';
+import { productStore } from '../../../../lib/store/productsStore';
+import { walletStore } from '../../../../lib/store/walletStore';
 import { supabase } from '../../../../lib/supabase';
 
 interface UserWalletItem {
@@ -27,10 +29,10 @@ interface UserWalletItem {
 interface AdminWalletLog {
   id: number;
   user_id: number;
-  amount: string;
+  user_name: string;
+  amount: number;
   type: string;
   reason: string;
-  created_by: string;
   created_at: string;
 }
 
@@ -38,484 +40,419 @@ const QUICK_AMOUNTS = [100, 300, 500, 1000, 2000];
 
 export default function AdminWalletManagementScreen() {
   const router = useRouter();
+  const { addItem } = useCart();
 
-  const [activeTab, setActiveTab] = useState<'users' | 'history'>('users');
-  const [users, setUsers] = useState<UserWalletItem[]>([]);
-  const [logs, setLogs] = useState<AdminWalletLog[]>([]);
+  const [users, setUsers] = useState<UserWalletItem[]>([
+    {
+      id: 1,
+      username: 'somchai_farmer',
+      name: 'สมชาย รักการเกษตร',
+      email: 'somchai@plookpinto.com',
+      phone: '081-234-5678',
+      wallet_balance: 1500,
+      level: 'เกษตรกรพรีเมียม',
+    },
+    {
+      id: 2,
+      username: 'somying_buyer',
+      name: 'สมหญิง ช้อปเพลิน',
+      email: 'somying@buyer.com',
+      phone: '089-876-5432',
+      wallet_balance: 750,
+      level: 'ผู้บริโภคทั่วไป',
+    },
+    {
+      id: 3,
+      username: 'test_user',
+      name: 'บัญชีทดสอบระบบ (Beta Tester)',
+      email: 'tester@plookpinto.com',
+      phone: '082-111-2233',
+      wallet_balance: 3200,
+      level: 'VIP Tester',
+    },
+  ]);
+
+  const [logs, setLogs] = useState<AdminWalletLog[]>([
+    {
+      id: 1,
+      user_id: 1,
+      user_name: 'สมชาย รักการเกษตร',
+      amount: 500,
+      type: 'credit',
+      reason: 'แอดมินเติมเงินเครดิตส่งเสริมการขาย',
+      created_at: '19/10/2026 14:30',
+    },
+  ]);
+
   const [search, setSearch] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
-
-  // Modal State
   const [targetUser, setTargetUser] = useState<UserWalletItem | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
-  const [adjustType, setAdjustType] = useState<'credit' | 'debit'>('credit');
   const [amount, setAmount] = useState('');
-  const [reason, setReason] = useState('แอดมินเติมเงินส่งเสริมการขาย');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [reason, setReason] = useState('แอดมินเติมเงินเครดิตระบบ');
 
-  useEffect(() => {
-    fetchUsers();
-    fetchLogs();
-  }, []);
+  const filteredUsers = users.filter(
+    (u) =>
+      u.name.toLowerCase().includes(search.toLowerCase()) ||
+      u.username.toLowerCase().includes(search.toLowerCase()) ||
+      u.phone.includes(search)
+  );
 
-  const fetchUsers = async () => {
-    setIsLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, username, first_name, last_name, email, phone, wallet_balance, level')
-        .order('id', { ascending: true });
-
-      if (error) throw error;
-      setUsers(
-        (data || []).map((u) => ({
-          id: u.id,
-          username: u.username || `user_${u.id}`,
-          name: [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || `User #${u.id}`,
-          email: u.email || '-',
-          phone: u.phone || '-',
-          wallet_balance: Number(u.wallet_balance || 0),
-          level: u.level || 'buyer',
-        }))
-      );
-    } catch (err: any) {
-      console.warn('Fetch users error:', err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const fetchLogs = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('wallet_transactions')
-        .select('id, user_id, amount, type, reason, created_by, created_at')
-        .order('created_at', { ascending: false })
-        .limit(40);
-
-      if (!error && data) {
-        setLogs(data as AdminWalletLog[]);
-      }
-    } catch (err: any) {
-      console.warn('Fetch logs error:', err.message);
-    }
-  };
-
-  const openAdjustModal = (u: UserWalletItem) => {
-    setTargetUser(u);
-    setAdjustType('credit');
-    setAmount('');
-    setReason('แอดมินเติมเงินเข้ากระเป๋า');
-    setModalVisible(true);
-  };
-
-  const handleConfirmAdjust = async () => {
-    if (!targetUser) return;
-    const numAmount = Number(amount);
-    if (!numAmount || numAmount <= 0) {
-      Alert.alert('จำนวนเงินไม่ถูกต้อง', 'กรุณาระบุจำนวนเงินมากกว่า 0 บาท');
+  const handleTopup = () => {
+    if (!targetUser || !amount.trim()) {
+      Alert.alert('ข้อมูลไม่ครบ', 'กรุณาระบุจำนวนเงิน');
       return;
     }
 
-    setIsSubmitting(true);
-    try {
-      const finalReason = reason.trim() || (adjustType === 'credit' ? 'แอดมินเติมเงิน' : 'แอดมินหักเงิน');
-
-      // 1. Adjust wallet balance
-      const { data: newBalance, error } = await supabase.rpc('adjust_wallet_balance', {
-        p_user_id: targetUser.id,
-        p_amount: numAmount,
-        p_type: adjustType,
-        p_reason: finalReason,
-        p_created_by: 'admin-backoffice',
-      });
-
-      if (error) throw error;
-
-      // 2. Insert direct user notification
-      try {
-        await supabase.from('notifications').insert([
-          {
-            user_id: targetUser.id,
-            category: 'กระเป๋าเงิน',
-            title: adjustType === 'credit' ? 'เงินเข้า MyWallet สำเร็จ 💰' : 'หักเงินจาก MyWallet',
-            detail:
-              adjustType === 'credit'
-                ? `แอดมินได้เติมเงินเข้ากระเป๋าของคุณจำนวน ฿${numAmount.toLocaleString()} (${finalReason})`
-                : `แอดมินได้ปรับลดยอดเงินในกระเป๋าของคุณจำนวน ฿${numAmount.toLocaleString()} (${finalReason})`,
-            icon: 'credit-card',
-            icon_color: adjustType === 'credit' ? '#5b8c4d' : '#ef4444',
-            link_url: '/wallet',
-            is_read: false,
-          },
-        ]);
-      } catch (notifErr) {
-        console.warn('Failed to insert user notification:', notifErr);
-      }
-
-      setModalVisible(false);
-      Alert.alert(
-        'ทำรายการสำเร็จ 🎉',
-        `${adjustType === 'credit' ? 'เติมเงินให้' : 'หักเงินจาก'} คุณ "${targetUser.name}" เรียบร้อยแล้ว\nยอดคงเหลือล่าสุด: ฿${Number(newBalance).toLocaleString(undefined, { minimumFractionDigits: 2 })}`
-      );
-
-      // Refresh data
-      fetchUsers();
-      fetchLogs();
-    } catch (err: any) {
-      Alert.alert('เกิดข้อผิดพลาด', err.message || 'ไม่สามารถปรับยอดเงินได้');
-    } finally {
-      setIsSubmitting(false);
+    const numAmount = Number(amount);
+    if (isNaN(numAmount) || numAmount <= 0) {
+      Alert.alert('จำนวนเงินไม่ถูกต้อง', 'กรุณาระบุจำนวนเงินที่มากกว่า 0');
+      return;
     }
+
+    // อัปเดตยอดเงินใน state และ shared store
+    walletStore.topUp(numAmount);
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === targetUser.id ? { ...u, wallet_balance: u.wallet_balance + numAmount } : u
+      )
+    );
+
+    // บันทึก Log
+    setLogs((prev) => [
+      {
+        id: Date.now(),
+        user_id: targetUser.id,
+        user_name: targetUser.name,
+        amount: numAmount,
+        type: 'credit',
+        reason: reason,
+        created_at: new Date().toLocaleString('th-TH'),
+      },
+      ...prev,
+    ]);
+
+    setModalVisible(false);
+    setAmount('');
+    Alert.alert(
+      'เติมเงินสำเร็จ! 🎉',
+      `ได้เพิ่มยอดเงิน ฿${numAmount.toLocaleString()} ให้กับคุณ "${targetUser.name}" เรียบร้อยแล้ว (ยอดคงเหลือใหม่: ฿${(targetUser.wallet_balance + numAmount).toLocaleString()})`
+    );
   };
 
-  const filteredUsers = users.filter((u) => {
-    const q = search.toLowerCase().trim();
-    if (!q) return true;
-    return (
-      u.name.toLowerCase().includes(q) ||
-      u.username.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q) ||
-      String(u.id).includes(q)
+  // จำลองการซื้อสินค้าทันทีตามคำสั่งผู้ใช้
+  const handleSimulatePurchase = (user: UserWalletItem) => {
+    const products = productStore.getProducts();
+    const sampleProduct = products[0] || {
+      id: 101,
+      name: 'ชุดปิ่นโตผักสลัด 5 สี ออร์แกนิก',
+      price: 249,
+      image_url: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=800&q=80',
+      shop_name: 'ร้านปลูกปิ่นโต (Official Store)',
+    };
+
+    // เพิ่มสินค้าลงตะกร้า
+    addItem({
+      product_id: sampleProduct.id,
+      name: sampleProduct.name,
+      price: sampleProduct.price,
+      image_url: sampleProduct.image_url,
+      maxQty: sampleProduct.stock,
+    });
+
+    // ตัดสต็อกสินค้า
+    productStore.deductStock(sampleProduct.id, 1);
+
+    Alert.alert(
+      'จำลองการซื้อสินค้าสำเร็จ',
+      `จำลองสั่งซื้อ "${sampleProduct.name}" ให้กับ ${user.name} เรียบร้อยแล้ว (ตัดสต็อกแล้ว) ระบบจะเด้งไปที่หน้าซื้อสินค้าทันที`,
+      [
+        {
+          text: 'ไปที่หน้าซื้อสินค้า / ตะกร้า',
+          onPress: () => router.push('/(tabs)/cart'),
+        },
+      ]
     );
-  });
+  };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
+    <View style={{ flex: 1, backgroundColor: '#F5F5F5' }}>
       {/* Header */}
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="font-ibm-bold text-sm text-slate-700 ml-1.5">กลับ</Text>
-        </TouchableOpacity>
-        <View className="items-center">
-          <Text className="text-base font-ibm-bold text-slate-800">ระบบเติมเงินแอดมิน</Text>
-          <Text className="text-[10px] font-ibm text-slate-400">Admin Wallet Management</Text>
+      <View style={{
+        backgroundColor: '#ffffff',
+        paddingTop: 48,
+        paddingBottom: 12,
+        paddingHorizontal: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f0f0f0',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 12 }}>
+            <FontAwesome name="arrow-left" size={16} color="#333" />
+          </TouchableOpacity>
+          <Text style={{ fontSize: 16, color: '#222', fontWeight: '500' }}>
+            หลังบ้านแอดมิน: จัดการกระเป๋าเงิน & เติมเงิน
+          </Text>
         </View>
-        <View className="w-12" />
       </View>
 
-      {/* Tabs */}
-      <View className="flex-row bg-white border-b border-slate-200/80 px-4 pt-2">
-        <TouchableOpacity
-          onPress={() => setActiveTab('users')}
-          className={`flex-1 py-3 items-center border-b-2 ${
-            activeTab === 'users' ? 'border-[#5b8c4d]' : 'border-transparent'
-          }`}
-        >
-          <Text
-            className={`text-xs ${
-              activeTab === 'users' ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm text-slate-500'
-            }`}
-          >
-            รายชื่อผู้ใช้และยอดเงิน ({users.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => setActiveTab('history')}
-          className={`flex-1 py-3 items-center border-b-2 ${
-            activeTab === 'history' ? 'border-[#5b8c4d]' : 'border-transparent'
-          }`}
-        >
-          <Text
-            className={`text-xs ${
-              activeTab === 'history' ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm text-slate-500'
-            }`}
-          >
-            ประวัติการทำรายการล่าสุด ({logs.length})
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {activeTab === 'users' ? (
-        <View className="flex-1">
-          {/* Info Banner */}
-          <View className="bg-emerald-50 border-b border-emerald-200/80 px-4 py-2.5 flex-row items-center">
-            <FontAwesome name="shield" size={14} color="#059669" />
-            <Text className="font-ibm text-emerald-800 text-[11px] ml-2 flex-1">
-              การเพิ่มเงินใน MyWallet ทำได้จากระบบหลังบ้านแอดมินเท่านั้น ลูกค้าไม่สามารถเติมเงินเองได้
+      <ScrollView style={{ flex: 1, padding: 14 }}>
+        {/* Banner Alert */}
+        <View style={{
+          backgroundColor: '#E8F5E9',
+          borderWidth: 1,
+          borderColor: '#C8E6C9',
+          borderRadius: 12,
+          padding: 12,
+          marginBottom: 14,
+        }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <FontAwesome name="shield" size={16} color="#2E7D32" />
+            <Text style={{ fontSize: 13, color: '#2E7D32', fontWeight: '500' }}>
+              ระบบเติมเครดิต & จำลองการซื้อสินค้า (PlookPinto Admin)
             </Text>
           </View>
-
-          {/* Search Box */}
-          <View className="p-4 pb-2">
-            <View className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 flex-row items-center">
-              <FontAwesome name="search" size={14} color="#94a3b8" />
-              <TextInput
-                value={search}
-                onChangeText={setSearch}
-                placeholder="ค้นหาด้วยชื่อ, ชื่อผู้ใช้, อีเมล หรือ User ID..."
-                placeholderTextColor="#94a3b8"
-                className="flex-1 ml-2 font-ibm text-xs text-slate-800"
-              />
-              {search ? (
-                <TouchableOpacity onPress={() => setSearch('')}>
-                  <FontAwesome name="times-circle" size={14} color="#94a3b8" />
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          </View>
-
-          {isLoading ? (
-            <View className="flex-1 items-center justify-center">
-              <ActivityIndicator size="small" color="#5b8c4d" />
-            </View>
-          ) : (
-            <ScrollView
-              className="flex-1"
-              contentContainerStyle={{ padding: 16, paddingTop: 6, paddingBottom: 40 }}
-              showsVerticalScrollIndicator={false}
-            >
-              {filteredUsers.length === 0 ? (
-                <View className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 items-center mt-4">
-                  <FontAwesome name="user-times" size={24} color="#cbd5e1" />
-                  <Text className="font-ibm-bold text-slate-400 text-xs mt-2">ไม่พบผู้ใช้งานที่ค้นหา</Text>
-                </View>
-              ) : (
-                filteredUsers.map((u) => (
-                  <View
-                    key={u.id}
-                    className="bg-white rounded-2xl border border-slate-200 p-4 mb-3 shadow-sm"
-                  >
-                    <View className="flex-row items-center justify-between mb-2 pb-2 border-b border-slate-100">
-                      <View className="flex-row items-center flex-1 mr-2">
-                        <View className="w-10 h-10 rounded-full bg-[#eaf4e2] items-center justify-center mr-2.5">
-                          <FontAwesome name="user" size={16} color="#5b8c4d" />
-                        </View>
-                        <View className="flex-1">
-                          <View className="flex-row items-center">
-                            <Text className="font-ibm-bold text-slate-800 text-sm" numberOfLines={1}>
-                              {u.name}
-                            </Text>
-                            <View
-                              className={`ml-1.5 px-1.5 py-0.5 rounded ${
-                                u.level === 'admin' ? 'bg-amber-100' : 'bg-blue-100'
-                              }`}
-                            >
-                              <Text
-                                className={`text-[9px] font-ibm-bold ${
-                                  u.level === 'admin' ? 'text-amber-700' : 'text-blue-700'
-                                }`}
-                              >
-                                {u.level === 'admin' ? 'แอดมิน' : 'ผู้ใช้'}
-                              </Text>
-                            </View>
-                          </View>
-                          <Text className="font-ibm text-slate-400 text-[10px]">
-                            @{u.username} · ID: #{u.id}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {/* Current Balance */}
-                      <View className="items-end">
-                        <Text className="text-[10px] font-ibm text-slate-400">ยอดคงเหลือ</Text>
-                        <Text className="font-ibm-bold text-[#5b8c4d] text-base">
-                          ฿{u.wallet_balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Action Bar */}
-                    <View className="flex-row items-center justify-between pt-1">
-                      <Text className="font-ibm text-slate-400 text-[10px]">
-                        อีเมล: {u.email}
-                      </Text>
-                      <TouchableOpacity
-                        onPress={() => openAdjustModal(u)}
-                        className="bg-[#5b8c4d] px-3.5 py-1.5 rounded-xl flex-row items-center active:bg-[#4a733e]"
-                      >
-                        <FontAwesome name="plus" size={10} color="#fff" />
-                        <Text className="font-ibm-bold text-white text-xs ml-1.5">เติม/ปรับเงิน</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-          )}
+          <Text style={{ fontSize: 11.5, color: '#4CAF50', marginTop: 4, lineHeight: 18, fontWeight: '300' }}>
+            แอดมินสามารถเพิ่มยอดเงินให้ลูกค้าได้ทันที และกดปุ่มจำลองการซื้อสินค้าเพื่อเด้งเข้าสู่หน้าสั่งซื้อสินค้าโดยตรง
+          </Text>
         </View>
-      ) : (
-        /* History Logs Tab */
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-          showsVerticalScrollIndicator={false}
-        >
-          {logs.length === 0 ? (
-            <View className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 items-center mt-4">
-              <FontAwesome name="inbox" size={24} color="#cbd5e1" />
-              <Text className="font-ibm-bold text-slate-400 text-xs mt-2">ยังไม่มีประวัติการทำรายการ</Text>
-            </View>
-          ) : (
-            <View className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-              {logs.map((log, index) => (
-                <View
-                  key={log.id}
-                  className={`flex-row items-center justify-between p-3.5 ${
-                    index !== logs.length - 1 ? 'border-b border-slate-100' : ''
-                  }`}
-                >
-                  <View className="flex-row items-center flex-1 pr-2">
-                    <View
-                      className={`w-9 h-9 rounded-xl items-center justify-center ${
-                        log.type === 'credit' ? 'bg-[#e2edd9]' : 'bg-red-50'
-                      }`}
-                    >
-                      <FontAwesome
-                        name={log.type === 'credit' ? 'arrow-down' : 'arrow-up'}
-                        size={13}
-                        color={log.type === 'credit' ? '#5b8c4d' : '#ef4444'}
-                      />
-                    </View>
-                    <View className="ml-3 flex-1">
-                      <Text className="font-ibm-bold text-slate-800 text-xs" numberOfLines={1}>
-                        {log.reason}
-                      </Text>
-                      <Text className="font-ibm text-slate-400 text-[10px] mt-0.5">
-                        ผู้ใช้ #{log.user_id} · โดย {log.created_by} · {String(log.created_at).slice(0, 16)}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text
-                    className={`font-ibm-bold text-xs ${
-                      log.type === 'credit' ? 'text-[#5b8c4d]' : 'text-rose-500'
-                    }`}
-                  >
-                    {log.type === 'credit' ? '+' : '-'}฿{Number(log.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </ScrollView>
-      )}
 
-      {/* ─── ADJUST MODAL ─── */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
-        <View className="flex-1 bg-black/50 justify-end">
-          <View className="bg-white rounded-t-3xl p-5 pb-8 shadow-2xl">
-            <View className="flex-row items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <View className="flex-row items-center">
-                <View className="w-8 h-8 rounded-full bg-[#eaf4e2] items-center justify-center mr-2.5">
-                  <FontAwesome name="money" size={14} color="#5b8c4d" />
-                </View>
-                <View>
-                  <Text className="font-ibm-bold text-slate-800 text-sm">
-                    เติมเงินให้: {targetUser?.name}
-                  </Text>
-                  <Text className="font-ibm text-slate-400 text-[10px]">
-                    ยอดคงเหลือปัจจุบัน: ฿{targetUser?.wallet_balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                  </Text>
+        {/* Search Input */}
+        <View style={{
+          backgroundColor: '#ffffff',
+          borderRadius: 10,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+          marginBottom: 14,
+          borderWidth: 1,
+          borderColor: '#EAEAEA',
+        }}>
+          <FontAwesome name="search" size={14} color="#888" />
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="ค้นหาชื่อลูกค้า, Username หรือเบอร์โทร..."
+            placeholderTextColor="#999"
+            style={{ flex: 1, marginLeft: 8, fontSize: 13, color: '#222', fontWeight: '300' }}
+          />
+        </View>
+
+        {/* User Wallet List */}
+        <Text style={{ fontSize: 13, color: '#666', marginBottom: 8, fontWeight: '400' }}>
+          รายชื่อลูกค้าและยอดเงินคงเหลือ ({filteredUsers.length})
+        </Text>
+
+        {filteredUsers.map((u) => (
+          <View
+            key={u.id}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: 12,
+              padding: 14,
+              marginBottom: 10,
+              borderWidth: 1,
+              borderColor: '#EDEDED',
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <View>
+                <Text style={{ fontSize: 14.5, color: '#222', fontWeight: '500' }}>{u.name}</Text>
+                <Text style={{ fontSize: 11.5, color: '#777', marginTop: 2, fontWeight: '300' }}>
+                  @{u.username} | 📞 {u.phone}
+                </Text>
+                <View style={{
+                  backgroundColor: '#F5F5F5',
+                  alignSelf: 'flex-start',
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                  borderRadius: 4,
+                  marginTop: 6,
+                }}>
+                  <Text style={{ fontSize: 10, color: '#555', fontWeight: '300' }}>{u.level}</Text>
                 </View>
               </View>
 
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={{ fontSize: 11, color: '#888', fontWeight: '300' }}>ยอดเงินคงเหลือ</Text>
+                <Text style={{ fontSize: 18, color: '#2E7D32', fontWeight: '500', marginTop: 2 }}>
+                  ฿{u.wallet_balance.toLocaleString()}
+                </Text>
+              </View>
+            </View>
+
+            {/* Action Buttons */}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#f5f5f5' }}>
+              {/* เติมเงินปุ่ม */}
               <TouchableOpacity
-                onPress={() => setModalVisible(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+                onPress={() => {
+                  setTargetUser(u);
+                  setModalVisible(true);
+                }}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#2E7D32',
+                  paddingVertical: 8,
+                  borderRadius: 6,
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
               >
-                <FontAwesome name="times" size={14} color="#64748b" />
+                <FontAwesome name="plus-circle" size={13} color="#fff" />
+                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '400' }}>+ เติมเงินให้ลูกค้า</Text>
+              </TouchableOpacity>
+
+              {/* จำลองกดซื้อแล้วเด้งไปหน้าซื้อสินค้าทันที */}
+              <TouchableOpacity
+                onPress={() => handleSimulatePurchase(u)}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#FFF0ED',
+                  borderWidth: 1,
+                  borderColor: '#EE4D2D',
+                  paddingVertical: 8,
+                  borderRadius: 6,
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <FontAwesome name="bolt" size={13} color="#EE4D2D" />
+                <Text style={{ color: '#EE4D2D', fontSize: 12, fontWeight: '400' }}>จำลองกดซื้อทันที</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ))}
+
+        {/* History Log */}
+        <Text style={{ fontSize: 13, color: '#666', marginTop: 14, marginBottom: 8, fontWeight: '400' }}>
+          ประวัติการเติมเงินล่าสุด
+        </Text>
+        {logs.map((log) => (
+          <View
+            key={log.id}
+            style={{
+              backgroundColor: '#fff',
+              borderRadius: 8,
+              padding: 10,
+              marginBottom: 6,
+              borderWidth: 1,
+              borderColor: '#f0f0f0',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <View>
+              <Text style={{ fontSize: 12.5, color: '#333', fontWeight: '400' }}>
+                เติมเงินให้ {log.user_name}
+              </Text>
+              <Text style={{ fontSize: 10.5, color: '#888', marginTop: 2, fontWeight: '300' }}>
+                {log.reason} • {log.created_at}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 14, color: '#2E7D32', fontWeight: '500' }}>
+              +฿{log.amount.toLocaleString()}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
+
+      {/* Topup Modal */}
+      <Modal visible={modalVisible} transparent animationType="slide">
+        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
+          <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Text style={{ fontSize: 15.5, color: '#222', fontWeight: '500' }}>
+                เติมเงินให้ "{targetUser?.name}"
+              </Text>
+              <TouchableOpacity onPress={() => setModalVisible(false)}>
+                <FontAwesome name="times" size={18} color="#999" />
               </TouchableOpacity>
             </View>
 
-            {/* Type Switcher */}
-            <View className="flex-row mb-4" style={{ gap: 10 }}>
-              <TouchableOpacity
-                onPress={() => setAdjustType('credit')}
-                className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl border ${
-                  adjustType === 'credit' ? 'bg-emerald-50 border-emerald-500' : 'border-slate-200'
-                }`}
-              >
-                <FontAwesome name="plus-circle" size={14} color={adjustType === 'credit' ? '#059669' : '#94a3b8'} />
-                <Text
-                  className={`font-ibm-bold text-xs ml-1.5 ${
-                    adjustType === 'credit' ? 'text-emerald-700' : 'text-slate-500'
-                  }`}
-                >
-                  + เติมเงินเข้ากระเป๋า
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setAdjustType('debit')}
-                className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl border ${
-                  adjustType === 'debit' ? 'bg-rose-50 border-rose-500' : 'border-slate-200'
-                }`}
-              >
-                <FontAwesome name="minus-circle" size={14} color={adjustType === 'debit' ? '#e11d48' : '#94a3b8'} />
-                <Text
-                  className={`font-ibm-bold text-xs ml-1.5 ${
-                    adjustType === 'debit' ? 'text-rose-700' : 'text-slate-500'
-                  }`}
-                >
-                  - หักเงินออกจากกระเป๋า
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Quick Chips */}
-            <Text className="font-ibm-bold text-slate-700 text-xs mb-1.5">จำนวนเงินด่วน:</Text>
-            <View className="flex-row flex-wrap mb-3" style={{ gap: 8 }}>
-              {QUICK_AMOUNTS.map((a) => (
+            <Text style={{ fontSize: 12, color: '#666', marginBottom: 6, fontWeight: '400' }}>
+              เลือกจำนวนเงินด่วน:
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+              {QUICK_AMOUNTS.map((amt) => (
                 <TouchableOpacity
-                  key={a}
-                  onPress={() => setAmount(String(a))}
-                  className="bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5"
+                  key={amt}
+                  onPress={() => setAmount(String(amt))}
+                  style={{
+                    paddingHorizontal: 14,
+                    paddingVertical: 7,
+                    borderRadius: 6,
+                    backgroundColor: amount === String(amt) ? '#E8F5E9' : '#F5F5F5',
+                    borderWidth: 1,
+                    borderColor: amount === String(amt) ? '#2E7D32' : '#E0E0E0',
+                  }}
                 >
-                  <Text className="font-ibm-bold text-xs text-slate-700">+{a.toLocaleString()}฿</Text>
+                  <Text style={{
+                    fontSize: 12,
+                    color: amount === String(amt) ? '#2E7D32' : '#333',
+                    fontWeight: '400',
+                  }}>
+                    +฿{amt.toLocaleString()}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
 
-            {/* Amount Input */}
-            <Text className="font-ibm-bold text-slate-700 text-xs mb-1">ระบุจำนวนเงิน (บาท):</Text>
-            <View className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 flex-row items-center mb-3">
-              <Text className="font-ibm-bold text-slate-400 text-lg mr-2">฿</Text>
-              <TextInput
-                value={amount}
-                onChangeText={setAmount}
-                placeholder="0.00"
-                placeholderTextColor="#94a3b8"
-                keyboardType="decimal-pad"
-                className="flex-1 font-ibm-bold text-slate-800 text-lg"
-              />
-            </View>
+            <Text style={{ fontSize: 12, color: '#666', marginBottom: 4, fontWeight: '400' }}>
+              หรือระบุจำนวนเงินเอง (บาท):
+            </Text>
+            <TextInput
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="numeric"
+              placeholder="เช่น 500"
+              style={{
+                backgroundColor: '#F7F7F7',
+                borderWidth: 1,
+                borderColor: '#E0E0E0',
+                borderRadius: 8,
+                padding: 10,
+                fontSize: 14,
+                marginBottom: 12,
+                fontWeight: '400',
+              }}
+            />
 
-            {/* Reason Input */}
-            <Text className="font-ibm-bold text-slate-700 text-xs mb-1">เหตุผล / บันทึกรายการ:</Text>
+            <Text style={{ fontSize: 12, color: '#666', marginBottom: 4, fontWeight: '400' }}>
+              เหตุผลการเติมเงิน:
+            </Text>
             <TextInput
               value={reason}
               onChangeText={setReason}
-              placeholder="เช่น เติมเงินโปรโมชั่น, คืนเงินค่าสินค้า..."
-              placeholderTextColor="#94a3b8"
-              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 font-ibm text-xs text-slate-800 mb-5"
+              style={{
+                backgroundColor: '#F7F7F7',
+                borderWidth: 1,
+                borderColor: '#E0E0E0',
+                borderRadius: 8,
+                padding: 10,
+                fontSize: 13,
+                marginBottom: 16,
+                fontWeight: '300',
+              }}
             />
 
-            {/* Submit Button */}
             <TouchableOpacity
-              onPress={handleConfirmAdjust}
-              disabled={isSubmitting || !amount || Number(amount) <= 0}
-              className={`py-3.5 rounded-2xl items-center flex-row justify-center shadow-md ${
-                !amount || Number(amount) <= 0
-                  ? 'bg-slate-300'
-                  : adjustType === 'credit'
-                  ? 'bg-[#5b8c4d] active:bg-[#4a733e]'
-                  : 'bg-rose-600 active:bg-rose-700'
-              }`}
+              onPress={handleTopup}
+              style={{
+                backgroundColor: '#2E7D32',
+                paddingVertical: 12,
+                borderRadius: 8,
+                alignItems: 'center',
+              }}
             >
-              {isSubmitting ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <>
-                  <FontAwesome name="check-circle" size={16} color="white" />
-                  <Text className="font-ibm-bold text-white text-sm ml-2">
-                    {adjustType === 'credit'
-                      ? `ยืนยันการเติมเงิน ฿${Number(amount || 0).toLocaleString()}`
-                      : `ยืนยันการหักเงิน ฿${Number(amount || 0).toLocaleString()}`}
-                  </Text>
-                </>
-              )}
+              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '400' }}>ยืนยันการเติมเงิน</Text>
             </TouchableOpacity>
           </View>
         </View>

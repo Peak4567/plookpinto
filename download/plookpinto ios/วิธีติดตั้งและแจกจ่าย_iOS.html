@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>คู่มือนักพัฒนาและการแจกจ่าย PlookPinto สำหรับ iOS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Kanit', sans-serif;
+      background: #f8fafc;
+      color: #1e293b;
+      line-height: 1.6;
+      padding: 32px 20px;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 36px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+      border: 1px solid #e2e8f0;
+    }
+    h1 {
+      color: #0f172a;
+      font-size: 26px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .badge {
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+    .desc {
+      color: #64748b;
+      margin-bottom: 28px;
+      font-size: 15px;
+    }
+    .method-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+      background: #ffffff;
+      transition: all 0.2s;
+    }
+    .method-card:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.04);
+    }
+    .method-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #1b5e20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .code-block {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px 18px;
+      border-radius: 10px;
+      font-family: Consolas, monospace;
+      font-size: 13.5px;
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+    ul, ol {
+      margin-left: 20px;
+      margin-top: 8px;
+      color: #334155;
+    }
+    li {
+      margin-bottom: 6px;
+    }
+    .note {
+      background: #fffbeb;
+      border-left: 4px solid #f59e0b;
+      padding: 12px 16px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      color: #92400e;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🍏 การติดตั้งและแจกจ่ายแอป PlookPinto บนระบบ iOS <span class="badge">SDK 57</span></h1>
+    <p class="desc">
+      เนื่องจากระบบปฏิบัติการ iOS ของ Apple มีข้อกำหนดด้านความปลอดภัยขั้นสูง การนำไฟล์ไปติดตั้งบนเครื่องผู้อื่นสามารถทำได้ 3 ช่องทางหลักตามความเหมาะสม:
+    </p>
+
+    <!-- Method 1 -->
+    <div class="method-card">
+      <div class="method-title">1. ช่องทางที่ 1: ติดตั้งผ่าน Expo Go (แนะนำที่สุดสำหรับทดสอบทันที)</div>
+      <p>วิธีนี้<strong>ไม่ต้องมีเครื่อง Mac</strong> และ<strong>ไม่ต้องมี Apple Developer Account ($99/ปี)</strong> ผู้ใช้ทุกคนสามารถเปิดแอปได้ใน 1 นาที:</p>
+      <ol>
+        <li>ติดตั้งแอป <strong>Expo Go</strong> จาก App Store บน iPhone/iPad</li>
+        <li>เปิดไฟล์ <code>เปิดใช้งานบน_iOS_ทันที.html</code> แล้วใช้กล้อง iPhone สแกน QR Code หรือเปิดลิงก์โครงการ</li>
+        <li>แอป PlookPinto จะทำงานแบบ Native บนอุปกรณ์ทันที</li>
+      </ol>
+    </div>
+
+    <!-- Method 2 -->
+    <div class="method-card">
+      <div class="method-title">2. ช่องทางที่ 2: Build ไฟล์ .ipa ผ่าน Expo EAS Build (Cloud Service)</div>
+      <p>หากต้องการไฟล์ <code>.ipa</code> สำหรับแจกจ่าย (เช่น นำไป Sideload ผ่าน AltStore / Sideloadly หรือส่งเข้า TestFlight) สามารถสั่ง Build บน Cloud ของ Expo ได้โดยไม่ต้องใช้เครื่อง Mac:</p>
+      <div class="code-block">
+# 1. ติดตั้ง EAS CLI (หากยังไม่มี)<br>
+npm install -g eas-cli<br><br>
+# 2. ล็อกอินบัญชี Expo<br>
+eas login<br><br>
+# 3. สั่ง Build สำหรับ iOS โดยอัตโนมัติ<br>
+eas build --platform ios
+      </div>
+      <div class="note">
+        💡 ระบบได้จัดเตรียมไฟล์การตั้งค่า <code>eas.json</code> ไว้ให้เรียบร้อยแล้วในโฟลเดอร์นี้ สามารถสั่งรันคำสั่งด้านบนได้ทันที
+      </div>
+    </div>
+
+    <!-- Method 3 -->
+    <div class="method-card">
+      <div class="method-title">3. ช่องทางที่ 3: คอมไพล์ผ่าน Xcode บนเครื่อง macOS (สำหรับส่งขึ้น App Store)</div>
+      <p>หากมีเครื่อง Mac หรือต้องการเปิดและรันผ่านโปรแกรม Xcode โดยตรง:</p>
+      <ol>
+        <li>นำซอร์สโค้ดโปรเจกต์ <code>plookpinto-frontend</code> ไปเปิดบน Mac</li>
+        <li>สั่งคำสั่ง <code>npx expo run:ios</code> ระบบจะสร้าง Native iOS Workspace ให้อัตโนมัติ</li>
+        <li>เปิดไฟล์ <code>ios/plookpinto.xcworkspace</code> ด้วย Xcode เพื่อกด Run หรือ Archive ขึ้น App Store Connect</li>
+      </ol>
+    </div>
+  </div>
+</body>
+</html>

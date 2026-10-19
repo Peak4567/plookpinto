@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>คู่มือการติดตั้ง PlookPinto สำหรับ Android</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Kanit', sans-serif;
+      background: linear-gradient(135deg, #f3f7f0 0%, #e2ecd9 100%);
+      color: #273822;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 24px;
+      box-shadow: 0 16px 40px rgba(46, 75, 37, 0.12);
+      max-width: 620px;
+      width: 100%;
+      overflow: hidden;
+      border: 1px solid #e1eed8;
+    }
+    .header {
+      background: linear-gradient(135deg, #447738 0%, #2f5624 100%);
+      color: #ffffff;
+      padding: 36px 28px;
+      text-align: center;
+    }
+    .logo-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 72px;
+      height: 72px;
+      background: #fbf9ec;
+      border-radius: 20px;
+      font-size: 38px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+    }
+    .title {
+      font-size: 26px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      letter-spacing: -0.5px;
+    }
+    .subtitle {
+      font-size: 15px;
+      opacity: 0.9;
+      font-weight: 300;
+    }
+    .content {
+      padding: 32px 28px;
+    }
+    .file-box {
+      background: #f8faf6;
+      border: 2px dashed #97c08a;
+      border-radius: 16px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .file-name {
+      font-size: 18px;
+      font-weight: 600;
+      color: #2f5624;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .file-desc {
+      font-size: 13px;
+      color: #647d5c;
+      margin-top: 4px;
+    }
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .step-item {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      background: #ffffff;
+      border: 1px solid #edf4ea;
+      border-radius: 14px;
+      padding: 16px;
+      transition: all 0.2s ease;
+    }
+    .step-item:hover {
+      border-color: #97c08a;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(68, 119, 56, 0.08);
+    }
+    .step-num {
+      width: 34px;
+      height: 34px;
+      background: #e7f2e3;
+      color: #35622a;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .step-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #22351c;
+      margin-bottom: 4px;
+    }
+    .step-desc {
+      font-size: 14px;
+      color: #556c4f;
+      line-height: 1.5;
+    }
+    .tip-box {
+      margin-top: 24px;
+      background: #fff8e8;
+      border-left: 4px solid #f39c12;
+      padding: 14px 18px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      color: #835607;
+      line-height: 1.5;
+    }
+    .footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 13px;
+      color: #7d9675;
+      background: #fafcf9;
+      border-top: 1px solid #edf4ea;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="logo-badge">🌱</div>
+      <h1 class="title">วิธีติดตั้งแอปพลิเคชัน PlookPinto</h1>
+      <p class="subtitle">สำหรับสมาร์ตโฟนและแท็บเล็ตระบบ Android</p>
+    </div>
+
+    <div class="content">
+      <div class="file-box">
+        <div class="file-name">
+          <span>📦</span>
+          <span>plookpinto.apk</span>
+        </div>
+        <p class="file-desc">ไฟล์ตัวติดตั้งมาตรฐาน Android Standalone APK (พร้อมใช้งาน)</p>
+      </div>
+
+      <div class="step-list">
+        <div class="step-item">
+          <div class="step-num">1</div>
+          <div>
+            <div class="step-title">ดาวน์โหลดไฟล์ APK</div>
+            <div class="step-desc">แตะดาวน์โหลดไฟล์ <strong>plookpinto.apk</strong> ลงในเครื่องมือถือ Android ของคุณ (หรือบันทึกจาก Google Drive)</div>
+          </div>
+        </div>
+
+        <div class="step-item">
+          <div class="step-num">2</div>
+          <div>
+            <div class="step-title">เปิดไฟล์เพื่อเริ่มติดตั้ง</div>
+            <div class="step-desc">แตะที่แถบแจ้งเตือนการดาวน์โหลดเสร็จสิ้น หรือไปที่โฟลเดอร์ <strong>ดาวน์โหลด (Downloads)</strong> แล้วกดเปิดไฟล์ <code>plookpinto.apk</code></div>
+          </div>
+        </div>
+
+        <div class="step-item">
+          <div class="step-num">3</div>
+          <div>
+            <div class="step-title">อนุญาตติดตั้งแอปจากแหล่งที่ไม่รู้จัก</div>
+            <div class="step-desc">หากมือถือขึ้นเตือนความปลอดภัย ให้กด <strong>"การตั้งค่า" (Settings)</strong> แล้วเปิดสวิตช์ <strong>"อนุญาตจากแหล่งที่มานี้" (Allow from this source)</strong></div>
+          </div>
+        </div>
+
+        <div class="step-item">
+          <div class="step-num">4</div>
+          <div>
+            <div class="step-title">ยืนยันการติดตั้ง</div>
+            <div class="step-desc">กดย้อนกลับแล้วกดปุ่ม <strong>"ติดตั้ง" (Install)</strong> รอระบบติดตั้งสักครู่ จากนั้นกด <strong>"เปิด" (Open)</strong> เพื่อเริ่มใช้งานแอป PlookPinto ได้ทันที!</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tip-box">
+        <strong>💡 คำแนะนำ:</strong> หากเครื่องมีการเปิด Google Play Protect ไว้แล้วแจ้งเตือนว่าไม่รู้จักผู้พัฒนา ให้กด <em>"ติดตั้งต่อไป" (Install anyway)</em> ได้อย่างปลอดภัย เนื่องจากเป็นไฟล์ Build สำหรับทดสอบในองค์กร
+      </div>
+    </div>
+
+    <div class="footer">
+      🌱 PlookPinto (ปลูกปิ่นโต) - เชื่อมโยงผลผลิตคุณภาพจากเกษตรกรสู่ผู้บริโภค
+    </div>
+  </div>
+</body>
+</html>

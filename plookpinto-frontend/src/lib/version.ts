@@ -4,14 +4,17 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { supabase } from './supabase';
 
-/** Parses a "x.y.z" string into a 3-tuple of numbers, or null if any part is missing/non-numeric.
+import { APP_VERSION } from '../constants/version';
+
+/** Parses a "x.y.z" or "beta-v.x.y.z" string into a 3-tuple of numbers, or null if any part is missing/non-numeric.
  * Missing trailing parts are treated as 0 (e.g. "1.2" -> [1, 2, 0]). */
 function parseVersionParts(input: string): [number, number, number] | null {
   if (typeof input !== 'string') return null;
-  const trimmed = input.trim();
-  if (trimmed === '') return null;
+  // Clean prefixes like "beta-v.", "v.", "beta-"
+  const cleaned = input.trim().replace(/^[a-zA-Z_-]+v?\.?/i, '').replace(/^v\.?/i, '');
+  if (cleaned === '') return null;
 
-  const parts = trimmed.split('.');
+  const parts = cleaned.split('.');
   if (parts.length > 3) return null;
 
   const numbers: number[] = [];
@@ -62,10 +65,7 @@ export function compareVersions(a: string, b: string): number {
 export function getInstalledVersion(): string {
   // expo-application is not installed in this branch; the app.json `version` is the version string
   // baked into the native build, so it matches the installed build for store releases.
-  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
-    return Constants.expoConfig?.version ?? '0.0.0';
-  }
-  return Constants.expoConfig?.version ?? '0.0.0';
+  return Constants.expoConfig?.version ?? APP_VERSION;
 }
 
 export interface VersionPolicy {

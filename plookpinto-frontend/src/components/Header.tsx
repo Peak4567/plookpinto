@@ -3,62 +3,128 @@ import { Link, useRouter } from 'expo-router';
 import React from 'react';
 import { Image, Text, TouchableOpacity, View } from 'react-native';
 import LogoImg from '../assets/images/logo.png';
+import { useCart } from '../context/CartContext';
 import { useInbox } from '../context/InboxContext';
 
 export default function Header() {
   const router = useRouter();
   const { unreadCount } = useInbox();
+  const { totalQty: itemCount = 0 } = useCart();
   const badgeText = unreadCount > 99 ? '99+' : String(unreadCount);
+  const cartBadgeText = itemCount > 99 ? '99+' : String(itemCount);
 
   return (
-    <View className="bg-white pt-14 pb-2 px-4">
-      {/* Row 1: Logo + Brand + Notification */}
-      <View className="flex-row items-center justify-between mb-2">
-        <View className="flex-row items-center">
-          <View className="w-8 h-8 rounded-xl overflow-hidden mr-2">
-            <Image source={LogoImg} className="w-full h-full" resizeMode="contain" />
+    <View style={{
+      backgroundColor: '#ffffff',
+      paddingTop: 52,
+      paddingBottom: 10,
+      paddingHorizontal: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: '#f0f0f0',
+    }}>
+      {/* Row 1: Logo Brand + Mall Badge + Notification + Cart */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => router.push('/(tabs)/home')}
+          style={{ flexDirection: 'row', alignItems: 'center' }}
+        >
+          <View style={{ width: 30, height: 30, borderRadius: 8, overflow: 'hidden', marginRight: 8 }}>
+            <Image source={LogoImg} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
           </View>
-          <Text className="font-ibm-bold text-[#5b8c4d] text-base">plook pinto</Text>
-        </View>
+          <Text style={{ fontSize: 18, color: '#2E7D32', fontWeight: '500', letterSpacing: -0.3 }}>
+            PlookPinto
+          </Text>
+          <View style={{
+            backgroundColor: '#EE4D2D',
+            paddingHorizontal: 6,
+            paddingVertical: 1.5,
+            borderRadius: 4,
+            marginLeft: 6,
+          }}>
+            <Text style={{ color: '#fff', fontSize: 10, fontWeight: '400' }}>Mall</Text>
+          </View>
+        </TouchableOpacity>
 
-        <View className="flex-row items-center" style={{ gap: 16 }}>
-          <Link href="/notification" asChild>
-            <TouchableOpacity
-              style={{ position: 'relative' }}
-              accessibilityRole="button"
-              accessibilityLabel={unreadCount > 0 ? `การแจ้งเตือน ยังไม่อ่าน ${unreadCount} รายการ` : 'การแจ้งเตือน'}
-            >
-              <FontAwesome name="bell-o" size={22} color="#475569" />
-              {unreadCount > 0 ? (
-                <View
-                  style={{
-                    position: 'absolute', top: -6, right: -8,
-                    minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4,
-                    backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center',
-                  }}
-                >
-                  <Text className="font-ibm-bold text-white" style={{ fontSize: 9, lineHeight: 11 }}>{badgeText}</Text>
+        {/* Action Icons (Notification & Cart with Badges) */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+          {/* Chat Icon Shortcut */}
+          <TouchableOpacity onPress={() => router.push('/(tabs)/chat')}>
+            <FontAwesome name="commenting-o" size={21} color="#555" />
+          </TouchableOpacity>
+
+          {/* Notification with Badge */}
+          <Link href="/(tabs)/notification" asChild>
+            <TouchableOpacity style={{ position: 'relative' }}>
+              <FontAwesome name="bell-o" size={21} color="#555" />
+              {unreadCount > 0 && (
+                <View style={{
+                  position: 'absolute',
+                  top: -6,
+                  right: -8,
+                  minWidth: 16,
+                  height: 16,
+                  borderRadius: 8,
+                  paddingHorizontal: 4,
+                  backgroundColor: '#EE4D2D',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                  <Text style={{ color: '#fff', fontSize: 9, fontWeight: '400', lineHeight: 11 }}>
+                    {badgeText}
+                  </Text>
                 </View>
-              ) : null}
+              )}
             </TouchableOpacity>
           </Link>
-          <Link href="/cart" asChild>
-            <TouchableOpacity>
-              <FontAwesome name="shopping-bag" size={22} color="#475569" />
+
+          {/* Cart with Badge */}
+          <Link href="/(tabs)/cart" asChild>
+            <TouchableOpacity style={{ position: 'relative' }}>
+              <FontAwesome name="shopping-basket" size={21} color="#555" />
+              {itemCount > 0 && (
+                <View style={{
+                  position: 'absolute',
+                  top: -6,
+                  right: -8,
+                  minWidth: 16,
+                  height: 16,
+                  borderRadius: 8,
+                  paddingHorizontal: 4,
+                  backgroundColor: '#EE4D2D',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                  <Text style={{ color: '#fff', fontSize: 9, fontWeight: '400', lineHeight: 11 }}>
+                    {cartBadgeText}
+                  </Text>
+                </View>
+              )}
             </TouchableOpacity>
           </Link>
         </View>
       </View>
 
-      {/* Row 2: Search bar */}
+      {/* Row 2: Search Bar (Shopee Style Curved Search Input) */}
       <TouchableOpacity
-        onPress={() => router.push('/search')}
-        className="flex-row items-center bg-[#f5f5f5] rounded-xl px-3 py-2.5"
+        activeOpacity={0.85}
+        onPress={() => router.push('/(tabs)/search')}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: '#F5F5F5',
+          borderRadius: 20,
+          paddingHorizontal: 14,
+          paddingVertical: 8,
+          borderWidth: 1,
+          borderColor: '#EDEDED',
+        }}
       >
-        <FontAwesome name="search" size={14} color="#94a3b8" />
-        <Text className="font-ibm text-slate-400 text-sm ml-2 flex-1">ค้นหาสินค้าเกษตร...</Text>
-        <View className="h-4 w-px bg-slate-300 mx-2" />
-        <FontAwesome name="camera" size={14} color="#94a3b8" />
+        <FontAwesome name="search" size={13} color="#EE4D2D" />
+        <Text style={{ fontSize: 13, color: '#888', marginLeft: 8, flex: 1, fontWeight: '300' }}>
+          ค้นหาในร้านปลูกปิ่นโต, เกษตรวัยเยา, ผักผลไม้สด...
+        </Text>
+        <FontAwesome name="camera" size={14} color="#999" />
       </TouchableOpacity>
     </View>
   );

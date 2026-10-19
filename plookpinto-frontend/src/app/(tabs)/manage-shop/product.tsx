@@ -1,9 +1,7 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
   Dimensions,
   Image,
   ScrollView,
@@ -12,29 +10,12 @@ import {
   View,
 } from 'react-native';
 import { ReviewList } from '../../../components/ReviewList';
-import { StarRating } from '../../../components/StarRating';
-import PurchaseModal from '../../../components/PurchaseModal';
+import ProductSlideSheet, { ProductSlideSheetItem } from '../../../components/ProductSlideSheet';
 import { useCart } from '../../../context/CartContext';
-import { getProductReviews, type ReviewItem, type ReviewSummary } from '../../../lib/api/reviews';
-import { toThaiMessage } from '../../../lib/errors';
-import { supabase } from '../../../lib/supabase';
+import { productStore, ProductItem } from '../../../lib/store/productsStore';
 import { firstParam } from '../../../lib/validate';
 
-type AddToCartResult = { addedQty: number; blocked: boolean };
-
-const SCREEN_WIDTH = Dimensions.get('window').width;
-
-interface ProductData {
-  id: number;
-  name: string;
-  price: number;
-  image_url: string | null;
-  shop_name: string | null;
-  stock?: number;
-}
-
-const APPROVED_STATUS = 'อนุมัติ';
-const REVIEW_PAGE_SIZE = 10;
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function ProductDetailScreen() {
   const router = useRouter();
@@ -45,447 +26,330 @@ export default function ProductDetailScreen() {
     image_url: string | string[];
     shop_name: string | string[];
   }>();
-  const { items: cartItems, addItem } = useCart();
 
+  const { addItem, setQty } = useCart();
   const id = firstParam(rawParams.id);
-  const paramName = firstParam(rawParams.name);
-  const paramPrice = firstParam(rawParams.price);
-  const paramImage = firstParam(rawParams.image_url);
-  const paramShopName = firstParam(rawParams.shop_name);
+  const paramIdNum = Number(id) || 101;
 
-  const buildParamProduct = (): ProductData | null =>
-    paramName && paramPrice
-      ? {
-          id: Number(id) || 0,
-          name: paramName,
-          price: Number(paramPrice) || 0,
-          image_url: paramImage || null,
-          shop_name: paramShopName || null,
-        }
-      : null;
+  // ดึงข้อมูลสินค้าจาก Store (มีภาพหลายภาพ + สต็อกแบบเรียลไทม์)
+  const storeProduct = productStore.getProductById(paramIdNum);
 
-  const [qty, setQty] = useState(1);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [sheetVisible, setSheetVisible] = useState(false);
   const [liked, setLiked] = useState(false);
-  const [product, setProduct] = useState<ProductData | null>(buildParamProduct());
-  const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(!product);
-  const [notFound, setNotFound] = useState(!product && !id);
-  // true only once a fresh row for the CURRENT id has been successfully fetched.
-  // Stock/status are unknown until then, so add-to-cart must stay disabled.
-  const [freshLoaded, setFreshLoaded] = useState(false);
-  const [fetchFailed, setFetchFailed] = useState(false);
-  const [retryKey, setRetryKey] = useState(0);
 
-  useEffect(() => {
-    // Reset to the params for the (possibly new) id so a stale product from a
-    // previous id never lingers while the fresh fetch is in flight.
-    const paramProduct = buildParamProduct();
-    setProduct(paramProduct);
-    setNotFound(!paramProduct && !id);
-    setFreshLoaded(false);
-    setFetchFailed(false);
+  const fallbackProduct: ProductItem = {
+    id: paramIdNum,
+    name: firstParam(rawParams.name) || 'ชุดผักสลัดออร์แกนิก 5 สี ปลูกปิ่นโต',
+    price: Number(firstParam(rawParams.price)) || 249,
+    original_price: 320,
+    discount_percent: 22,
+    stock: 45,
+    sold_count: 1240,
+    rating: 4.9,
+    review_count: 312,
+    shop_name: firstParam(rawParams.shop_name) || 'ร้านปลูกปิ่นโต (Official Store)',
+    shop_id: 1,
+    shop_badge: 'mall',
+    image_url: firstParam(rawParams.image_url) || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=800&q=80',
+    images: [
+      firstParam(rawParams.image_url) || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=800&q=80',
+      'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=800&q=80',
+      'https://images.unsplash.com/photo-1556801712-76c8eb07bbc9?w=800&q=80',
+      'https://images.unsplash.com/photo-1506484381205-f7945653044d?w=800&q=80',
+    ],
+    description: 'ผลผลิตอินทรีย์สดจากแปลง ปลอดภัย ได้มาตรฐาน GAP และ Organic Thailand เก็บสดเช้าวันจัดส่ง ทานสดกรอบอร่อย',
+    category: 'ผัก',
+    origin: 'ฟาร์มปลูกปิ่นโต',
+    is_organic: true,
+  };
 
-    if (!id) {
-      setIsLoading(false);
-      return;
-    }
+  const product = storeProduct || fallbackProduct;
 
-    let isActive = true;
-    setIsLoading(!paramProduct);
+  const imagesList = product.images && product.images.length > 0 ? product.images : [product.image_url];
 
-    (async () => {
-      const { data, error } = await supabase
-        .from('v_products_with_shop')
-        .select('id, name, price, image_url, shop_name, stock, status')
-        .eq('id', id)
-        .maybeSingle();
-
-      if (!isActive) return;
-
-      if (!isActive) return;
-
-      let pData: any = data;
-      if (!pData) {
-        const { data: fallbackData } = await supabase
-          .from('products')
-          .select('id, name, price, image_url, stock, status')
-          .eq('id', id)
-          .maybeSingle();
-        if (fallbackData) {
-          pData = { ...fallbackData, shop_name: paramShopName || 'ร้านค้า' };
-        }
-      }
-
-      if (!pData) {
-        setNotFound(true);
-      } else {
-        setProduct({
-          id: pData.id,
-          name: pData.name,
-          price: Number(pData.price),
-          image_url: pData.image_url,
-          shop_name: pData.shop_name,
-          stock: pData.stock ?? 100,
-        });
-        setNotFound(false);
-        setFreshLoaded(true);
-      }
-      setIsLoading(false);
-    })();
-
-    return () => {
-      isActive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, retryKey]);
-
-  // Reviews for this product (get_product_reviews). Declared before the early returns below.
-  const reviewProductId = Number(id) > 0 ? Number(id) : null;
-  const [reviewSummary, setReviewSummary] = useState<ReviewSummary | null>(null);
-  const [reviewItems, setReviewItems] = useState<ReviewItem[]>([]);
-  const [reviewsLoading, setReviewsLoading] = useState(false);
-  const [reviewsLoadingMore, setReviewsLoadingMore] = useState(false);
-  const [reviewsError, setReviewsError] = useState(false);
-  const [reviewsHasMore, setReviewsHasMore] = useState(false);
-  // Latest-request guard: a slow page for a previous product/offset never overwrites newer data.
-  const reviewsReqRef = useRef(0);
-
-  const loadReviews = useCallback(async (productId: number, offset: number) => {
-    const reqId = ++reviewsReqRef.current;
-    const isFirstPage = offset === 0;
-    if (isFirstPage) {
-      setReviewsLoading(true);
-      setReviewsError(false);
-    } else {
-      setReviewsLoadingMore(true);
-    }
-    try {
-      const res = await getProductReviews({ p_product_id: productId, p_limit: REVIEW_PAGE_SIZE, p_offset: offset });
-      if (reqId !== reviewsReqRef.current) return;
-      setReviewSummary(res.summary);
-      setReviewItems((prev) => (isFirstPage ? res.items : [...prev, ...res.items]));
-      setReviewsHasMore(res.items.length === REVIEW_PAGE_SIZE);
-    } catch (err) {
-      if (reqId !== reviewsReqRef.current) return;
-      // First-page failure replaces the list with a retry state; a failed "load more" keeps the
-      // items already shown and leaves the "ดูรีวิวเพิ่มเติม" button for another try.
-      if (isFirstPage) setReviewsError(true);
-      console.error('โหลดรีวิวสินค้าไม่สำเร็จ:', toThaiMessage(err));
-    } finally {
-      if (reqId === reviewsReqRef.current) {
-        setReviewsLoading(false);
-        setReviewsLoadingMore(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    setReviewSummary(null);
-    setReviewItems([]);
-    setReviewsHasMore(false);
-    if (reviewProductId === null) {
-      setReviewsLoading(false);
-      return;
-    }
-    void loadReviews(reviewProductId, 0);
-  }, [reviewProductId, loadReviews]);
-
-  if (isLoading && !product) {
-    return (
-      <View className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="small" color="#5b8c4d" />
-      </View>
-    );
-  }
-
-  if (notFound || !product) {
-    return (
-      <View className="flex-1 bg-white items-center justify-center px-8">
-        <FontAwesome name="exclamation-circle" size={40} color="#cbd5e1" />
-        <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">ไม่พบสินค้า</Text>
-        <TouchableOpacity onPress={() => router.back()} className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl">
-          <Text className="font-ibm-bold text-white text-sm">กลับ</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  const price = product.price;
-  const stock = typeof product.stock === 'number' ? product.stock : undefined;
-  const isOutOfStock = typeof stock === 'number' && stock <= 0;
-  // While the fresh row hasn't loaded (still loading or last fetch failed),
-  // stock/status are unknown — block adding to cart entirely.
-  const actionsDisabled = !freshLoaded || isOutOfStock;
-
-  const handleAddToCart = (): AddToCartResult => {
-    if (!freshLoaded) {
-      Alert.alert('กำลังโหลดข้อมูลสินค้า', 'กรุณารอสักครู่แล้วลองใหม่');
-      return { addedQty: 0, blocked: true };
-    }
-
-    if (typeof stock === 'number' && stock <= 0) {
-      Alert.alert('สินค้าหมด', 'ขออภัย สินค้านี้หมดสต็อกแล้ว');
-      return { addedQty: 0, blocked: true };
-    }
-
-    if (typeof stock === 'number') {
-      const alreadyInCart = cartItems.find((i) => i.product_id === product.id)?.qty ?? 0;
-      const available = stock - alreadyInCart;
-      if (qty > available) {
-        Alert.alert(
-          'สินค้าในสต็อกไม่พอ',
-          available > 0
-            ? `สินค้าในสต็อกไม่พอ (เพิ่มได้อีก ${available} ชิ้น)`
-            : 'คุณเพิ่มสินค้านี้ในตะกร้าครบจำนวนสต็อกที่มีแล้ว'
-        );
-        return { addedQty: 0, blocked: true };
-      }
-    }
-
-    let addedQty = 0;
-    for (let i = 0; i < qty; i++) {
-      const ok = addItem({
-        product_id: product.id,
-        name: product.name,
-        price: product.price,
-        image_url: product.image_url,
-        maxQty: stock,
-      });
-      if (!ok) break;
-      addedQty++;
-    }
-    return { addedQty, blocked: false };
+  const sheetItem: ProductSlideSheetItem = {
+    id: product.id,
+    name: product.name,
+    price: product.price,
+    original_price: product.original_price,
+    discount_percent: product.discount_percent,
+    image_url: product.image_url,
+    images: product.images,
+    shop_name: product.shop_name,
+    shop_id: product.shop_id,
+    shop_badge: product.shop_badge,
+    stock: product.stock,
   };
 
   return (
-    <View className="flex-1 bg-white">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
-
-        {/* ── Product Image ── */}
-        <View style={{ position: 'relative' }}>
-          {product.image_url ? (
-            <Image
-              source={{ uri: product.image_url }}
-              style={{ width: SCREEN_WIDTH, height: SCREEN_WIDTH }}
-              resizeMode="cover"
-              className="bg-slate-100"
-            />
-          ) : (
-            <View
-              style={{ width: SCREEN_WIDTH, height: SCREEN_WIDTH }}
-              className="bg-slate-100 items-center justify-center"
-            >
-              <FontAwesome name="image" size={36} color="#b1c2a3" />
-            </View>
-          )}
-          {/* Back */}
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={{
-              position: 'absolute', top: 48, left: 16,
-              backgroundColor: 'rgba(0,0,0,0.3)',
-              width: 34, height: 34, borderRadius: 17,
-              alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <FontAwesome name="arrow-left" size={15} color="#fff" />
-          </TouchableOpacity>
-          {/* Like */}
-          <TouchableOpacity
-            onPress={() => setLiked((l) => !l)}
-            style={{
-              position: 'absolute', top: 48, right: 16,
-              backgroundColor: 'rgba(0,0,0,0.3)',
-              width: 34, height: 34, borderRadius: 17,
-              alignItems: 'center', justifyContent: 'center',
-            }}
-          >
-            <FontAwesome
-              name={liked ? 'heart' : 'heart-o'}
-              size={15}
-              color={liked ? '#ef4444' : '#fff'}
-            />
-          </TouchableOpacity>
-        </View>
-
-        {/* ── Product Info ── */}
-        <View className="px-4 pt-4 pb-3 bg-white">
-          <Text className="font-ibm-bold text-slate-800 text-lg leading-6">{product.name}</Text>
-
-          <View className="flex-row items-center justify-between mt-2">
-            <Text className="font-ibm-bold text-[#5b8c4d] text-2xl">
-              ฿{price.toLocaleString()}
-            </Text>
-            {reviewSummary && reviewSummary.count > 0 && reviewSummary.avg_rating !== null ? (
-              <View className="flex-row items-center" style={{ gap: 4 }}>
-                <StarRating value={reviewSummary.avg_rating} size={12} />
-                <Text className="font-ibm-bold text-xs text-slate-700">{reviewSummary.avg_rating.toFixed(1)}</Text>
-                <Text className="font-ibm text-slate-400 text-xs">({reviewSummary.count} รีวิว)</Text>
-              </View>
-            ) : (
-              <Text className="font-ibm text-slate-400 text-xs">ยังไม่มีรีวิว</Text>
-            )}
-          </View>
-
-          {/* Tags */}
-          <View className="flex-row mt-3" style={{ gap: 6 }}>
-            {['ออร์แกนิก', 'ส่งฟรี', 'สินค้าสด'].map((tag) => (
-              <View key={tag} className="bg-[#f5f5f5] rounded-full px-3 py-1">
-                <Text className="font-ibm text-slate-500 text-[10px]">{tag}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <View className="h-2 bg-[#f5f5f5]" />
-
-        {/* ── Shop ── */}
+    <View style={{ flex: 1, backgroundColor: '#F5F5F5' }}>
+      {/* Floating Header */}
+      <View style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 50,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingTop: 46,
+        paddingBottom: 10,
+        backgroundColor: 'rgba(255,255,255,0.85)',
+        borderBottomWidth: 1,
+        borderBottomColor: '#f0f0f0',
+      }}>
         <TouchableOpacity
           onPress={() => router.back()}
-          className="bg-white px-4 py-3 flex-row items-center"
+          style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.06)', alignItems: 'center', justifyContent: 'center' }}
         >
-          <View className="w-9 h-9 rounded-full bg-[#eaf4e2] items-center justify-center mr-3">
-            <Text style={{ fontSize: 16 }}>🌱</Text>
-          </View>
-          <View className="flex-1">
-            <Text className="font-ibm-bold text-slate-700 text-sm">{product.shop_name ?? 'ร้านค้า'}</Text>
-          </View>
-          <FontAwesome name="chevron-right" size={12} color="#94a3b8" />
+          <FontAwesome name="arrow-left" size={15} color="#333" />
         </TouchableOpacity>
 
-        <View className="h-2 bg-[#f5f5f5]" />
+        <Text style={{ fontSize: 14, color: '#333', fontWeight: '400', maxWidth: '60%' }} numberOfLines={1}>
+          {product.name}
+        </Text>
 
-        {/* ── Description ── */}
-        <View className="bg-white px-4 py-4">
-          <Text className="font-ibm-bold text-slate-800 text-sm mb-2">รายละเอียดสินค้า</Text>
-          <Text className="font-ibm text-slate-500 text-sm leading-6">
-            สินค้าเกษตรคุณภาพสูงจากร้านปลูกปิ่นโต คัดสรรจากเกษตรกรออร์แกนิกโดยตรง
-            ปลอดสารพิษ ปลอดภัยสำหรับทุกคนในครอบครัว ส่งตรงถึงบ้านภายใน 1–2 วัน
-          </Text>
-
-          <View className="mt-4" style={{ gap: 8 }}>
-            {[
-              { icon: 'leaf',       text: 'ปลอดสารพิษ 100%' },
-              { icon: 'truck',      text: 'จัดส่งภายใน 1–2 วัน' },
-              { icon: 'refresh',    text: 'คืนสินค้าได้ภายใน 7 วัน' },
-              { icon: 'check-circle', text: 'รับประกันความสด' },
-            ].map((item) => (
-              <View key={item.text} className="flex-row items-center">
-                <FontAwesome name={item.icon as any} size={13} color="#5b8c4d" />
-                <Text className="font-ibm text-slate-500 text-sm ml-3">{item.text}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <View className="h-2 bg-[#f5f5f5]" />
-
-        {/* ── Reviews ── */}
-        <View className="bg-[#f8f9fa] px-4 py-4">
-          <Text className="font-ibm-bold text-slate-800 text-sm mb-3">รีวิวจากผู้ซื้อ</Text>
-          <ReviewList
-            summary={reviewSummary}
-            items={reviewItems}
-            loading={reviewsLoading}
-            loadingMore={reviewsLoadingMore}
-            hasMore={reviewsHasMore}
-            error={reviewsError}
-            onRetry={() => {
-              if (reviewProductId !== null) void loadReviews(reviewProductId, reviewItems.length);
-            }}
-            onLoadMore={() => {
-              if (reviewProductId !== null) void loadReviews(reviewProductId, reviewItems.length);
-            }}
-          />
-        </View>
-
-        {/* ── Quantity ── */}
-        <View className="bg-white px-4 py-4 flex-row items-center justify-between">
-          <Text className="font-ibm-bold text-slate-700 text-sm">จำนวน</Text>
-          <View className="flex-row items-center" style={{ gap: 16 }}>
-            <TouchableOpacity
-              onPress={() => setQty((q) => Math.max(1, q - 1))}
-              className="w-8 h-8 rounded-full bg-[#f5f5f5] items-center justify-center"
-            >
-              <FontAwesome name="minus" size={11} color="#475569" />
-            </TouchableOpacity>
-            <Text className="font-ibm-bold text-slate-800 text-base w-6 text-center">{qty}</Text>
-            <TouchableOpacity
-              onPress={() => setQty((q) => q + 1)}
-              className="w-8 h-8 rounded-full bg-[#f5f5f5] items-center justify-center"
-            >
-              <FontAwesome name="plus" size={11} color="#5b8c4d" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-      </ScrollView>
-
-      {/* ── Bottom Action ── */}
-      <View
-        className="bg-white px-4 pt-3 pb-8"
-        style={{ borderTopWidth: 1, borderTopColor: '#f0f0f0' }}
-      >
-        {fetchFailed && (
-          <TouchableOpacity
-            onPress={() => setRetryKey((k) => k + 1)}
-            className="mb-2 items-center"
-          >
-            <Text className="font-ibm text-red-500 text-xs">
-              โหลดข้อมูลสินค้าไม่สำเร็จ — ลองใหม่
-            </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <TouchableOpacity onPress={() => setLiked(!liked)}>
+            <FontAwesome name={liked ? 'heart' : 'heart-o'} size={20} color={liked ? '#EE4D2D' : '#555'} />
           </TouchableOpacity>
-        )}
-        <View className="flex-row" style={{ gap: 10 }}>
-          <TouchableOpacity
-            className="flex-1 py-3 rounded-xl bg-[#f5f5f5] items-center"
-            disabled={actionsDisabled}
-            style={actionsDisabled ? { opacity: 0.5 } : undefined}
-            onPress={() => {
-              const { addedQty } = handleAddToCart();
-              if (addedQty > 0) {
-                Alert.alert('เพิ่มลงตะกร้าแล้ว', `${product.name} x${addedQty}`);
-              }
-            }}
-          >
-            <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
-              {isOutOfStock ? 'สินค้าหมด' : 'เพิ่มลงตะกร้า'}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            className="flex-1 py-3 rounded-xl bg-[#5b8c4d] items-center"
-            disabled={actionsDisabled}
-            style={actionsDisabled ? { opacity: 0.5 } : undefined}
-            onPress={() => {
-              setIsPurchaseModalOpen(true);
-            }}
-          >
-            <Text className="font-ibm-bold text-white text-sm">
-              {isOutOfStock ? 'สินค้าหมด' : 'ซื้อเลย'}
-            </Text>
+          <TouchableOpacity onPress={() => router.push('/(tabs)/cart')}>
+            <FontAwesome name="shopping-basket" size={20} color="#555" />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Buy Product Direct Modal */}
-      {product && (
-        <PurchaseModal
-          visible={isPurchaseModalOpen}
-          product={{
-            id: product.id,
-            name: product.name,
-            price: product.price,
-            image_url: product.image_url,
-            shop_name: product.shop_name || 'ร้านค้า PlookPinto',
-            stock: product.stock,
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 88, paddingBottom: 80 }}>
+        {/* Multi-Image Gallery Carousel (รองรับรูปภาพหลายรูป ไม่จำกัดจำนวน) */}
+        <View style={{ position: 'relative', width: SCREEN_WIDTH, height: 320, backgroundColor: '#fff' }}>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => {
+              const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+              setActiveImageIndex(idx);
+            }}
+          >
+            {imagesList.map((img, i) => (
+              <View key={i} style={{ width: SCREEN_WIDTH, height: 320 }}>
+                <Image source={{ uri: img }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              </View>
+            ))}
+          </ScrollView>
+
+          {/* Image Counter Badge แบบ Shopee เช่น 1/4 */}
+          <View style={{
+            position: 'absolute',
+            bottom: 12,
+            right: 14,
+            backgroundColor: 'rgba(0,0,0,0.6)',
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+            borderRadius: 12,
+          }}>
+            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '300' }}>
+              {activeImageIndex + 1}/{imagesList.length}
+            </Text>
+          </View>
+        </View>
+
+        {/* Price & Name Box (Shopee Clean Style) */}
+        <View style={{ backgroundColor: '#fff', padding: 16, marginBottom: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+            <Text style={{ fontSize: 26, color: '#EE4D2D', fontWeight: '500' }}>
+              ฿{product.price.toLocaleString()}
+            </Text>
+            {product.original_price ? (
+              <Text style={{ fontSize: 14, color: '#999', textDecorationLine: 'line-through', fontWeight: '300' }}>
+                ฿{product.original_price.toLocaleString()}
+              </Text>
+            ) : null}
+            {product.discount_percent ? (
+              <View style={{ backgroundColor: '#FFF0ED', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}>
+                <Text style={{ color: '#EE4D2D', fontSize: 11, fontWeight: '400' }}>-{product.discount_percent}%</Text>
+              </View>
+            ) : null}
+          </View>
+
+          <Text style={{ fontSize: 16, color: '#222', marginTop: 8, lineHeight: 23, fontWeight: '400' }}>
+            {product.name}
+          </Text>
+
+          {/* Rating, Sold & Stock */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#f5f5f5' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <FontAwesome name="star" size={13} color="#FFB300" />
+              <Text style={{ fontSize: 12, color: '#222', fontWeight: '400' }}>{product.rating}</Text>
+              <Text style={{ fontSize: 12, color: '#999', fontWeight: '300' }}>({product.review_count} รีวิว)</Text>
+            </View>
+
+            <Text style={{ fontSize: 12, color: '#777', fontWeight: '300' }}>
+              ขายแล้ว {product.sold_count} ชิ้น
+            </Text>
+
+            <Text style={{ fontSize: 12, color: product.stock > 0 ? '#2E7D32' : '#EE4D2D', fontWeight: '400' }}>
+              คลัง: {product.stock} ชิ้น
+            </Text>
+          </View>
+        </View>
+
+        {/* Store Info Banner */}
+        <View style={{ backgroundColor: '#fff', padding: 16, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#E8F5E9', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+              <FontAwesome name="leaf" size={20} color="#2E7D32" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 14, color: '#222', fontWeight: '500' }}>{product.shop_name}</Text>
+                {product.shop_badge === 'mall' ? (
+                  <View style={{ backgroundColor: '#EE4D2D', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3 }}>
+                    <Text style={{ color: '#fff', fontSize: 9, fontWeight: '400' }}>Mall</Text>
+                  </View>
+                ) : (
+                  <View style={{ backgroundColor: '#2E7D32', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3 }}>
+                    <Text style={{ color: '#fff', fontSize: 9, fontWeight: '400' }}>แนะนำ</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={{ fontSize: 11, color: '#888', marginTop: 2, fontWeight: '300' }}>📍 {product.origin}</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => router.push(`/(tabs)/manage-shop?shop_id=${product.shop_id || 1}` as any)}
+            style={{ borderWidth: 1, borderColor: '#EE4D2D', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 }}
+          >
+            <Text style={{ fontSize: 12, color: '#EE4D2D', fontWeight: '400' }}>ไปที่ร้านค้า</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Product Details & Description */}
+        <View style={{ backgroundColor: '#fff', padding: 16, marginBottom: 8 }}>
+          <Text style={{ fontSize: 14, color: '#222', fontWeight: '500', marginBottom: 10 }}>รายละเอียดสินค้า</Text>
+          <Text style={{ fontSize: 13, color: '#555', lineHeight: 22, fontWeight: '300' }}>
+            {product.description}
+          </Text>
+
+          <View style={{ marginTop: 14, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#f5f5f5', gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 12, color: '#888', fontWeight: '300' }}>หมวดหมู่</Text>
+              <Text style={{ fontSize: 12, color: '#333', fontWeight: '400' }}>{product.category}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 12, color: '#888', fontWeight: '300' }}>แหล่งกำเนิด</Text>
+              <Text style={{ fontSize: 12, color: '#333', fontWeight: '400' }}>{product.origin}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 12, color: '#888', fontWeight: '300' }}>มาตรฐาน</Text>
+              <Text style={{ fontSize: 12, color: '#2E7D32', fontWeight: '400' }}>อินทรีย์ ปลอดภัย 100%</Text>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Shopee Bottom Bar: Chat + Add to Cart + Buy Now */}
+      <View style={{
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: 60,
+        backgroundColor: '#fff',
+        borderTopWidth: 1,
+        borderTopColor: '#eee',
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        gap: 8,
+      }}>
+        {/* Chat with Store / AI Assistant */}
+        <TouchableOpacity
+          onPress={() => router.push(`/(tabs)/chat?shop_name=${encodeURIComponent(product.shop_name)}` as any)}
+          style={{ width: 50, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <FontAwesome name="comments-o" size={20} color="#EE4D2D" />
+          <Text style={{ fontSize: 9.5, color: '#666', marginTop: 2, fontWeight: '300' }}>แชทเลย</Text>
+        </TouchableOpacity>
+
+        {/* Add to Cart */}
+        <TouchableOpacity
+          onPress={() => setSheetVisible(true)}
+          disabled={product.stock <= 0}
+          style={{
+            flex: 1,
+            backgroundColor: '#FFF0ED',
+            borderWidth: 1,
+            borderColor: '#EE4D2D',
+            height: 42,
+            borderRadius: 6,
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexDirection: 'row',
+            gap: 6,
+            opacity: product.stock <= 0 ? 0.5 : 1,
           }}
-          initialQty={qty}
-          onClose={() => setIsPurchaseModalOpen(false)}
-          onSuccess={() => {
-            setIsPurchaseModalOpen(false);
+        >
+          <FontAwesome name="cart-plus" size={15} color="#EE4D2D" />
+          <Text style={{ fontSize: 13, color: '#EE4D2D', fontWeight: '400' }}>เพิ่มลงรถเข็น</Text>
+        </TouchableOpacity>
+
+        {/* Buy Now (เด้งไปหน้าชำระเงินทันที) */}
+        <TouchableOpacity
+          onPress={() => setSheetVisible(true)}
+          disabled={product.stock <= 0}
+          style={{
+            flex: 1,
+            backgroundColor: product.stock > 0 ? '#EE4D2D' : '#ccc',
+            height: 42,
+            borderRadius: 6,
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
-        />
-      )}
+        >
+          <Text style={{ fontSize: 13, color: '#fff', fontWeight: '400' }}>
+            {product.stock > 0 ? 'ซื้อสินค้าเลย' : 'สินค้าหมด'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Slide-Up Purchase Sheet */}
+      <ProductSlideSheet
+        visible={sheetVisible}
+        product={sheetItem}
+        onClose={() => setSheetVisible(false)}
+        onAddToCart={(p, qty, variant) => {
+          addItem({
+            product_id: p.id,
+            name: `${p.name} (${variant.name})`,
+            price: Math.round(p.price * variant.priceMultiplier),
+            image_url: p.image_url,
+            maxQty: p.stock,
+          });
+          if (qty > 1) {
+            setQty(p.id, qty);
+          }
+          setSheetVisible(false);
+        }}
+        onBuyNow={(p, qty, variant) => {
+          addItem({
+            product_id: p.id,
+            name: `${p.name} (${variant.name})`,
+            price: Math.round(p.price * variant.priceMultiplier),
+            image_url: p.image_url,
+            maxQty: p.stock,
+          });
+          if (qty > 1) {
+            setQty(p.id, qty);
+          }
+          setSheetVisible(false);
+          router.push('/(tabs)/cart');
+        }}
+      />
     </View>
   );
 }

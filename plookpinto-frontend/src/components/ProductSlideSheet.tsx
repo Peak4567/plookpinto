@@ -10,16 +10,22 @@ import {
   View,
 } from 'react-native';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export interface ProductSlideSheetItem {
   id: number;
   name: string;
   shop_name: string;
   shop_id?: number | null;
+  shop_badge?: 'mall' | 'star' | 'regular';
   price: number;
+  original_price?: number;
+  discount_percent?: number;
   image_url: string | null;
+  images?: string[];
   stock?: number;
+  rating?: number;
+  sold_count?: number;
 }
 
 interface ProductVariant {
@@ -30,9 +36,9 @@ interface ProductVariant {
 }
 
 const DEFAULT_VARIANTS: ProductVariant[] = [
-  { id: 'regular', name: 'ขนาดปกติ (1 กก. / 1 แพ็ค)', subtitle: 'ขนาดยอดนิยม เหมาะสำหรับ 1-2 คน', priceMultiplier: 1.0 },
-  { id: 'small', name: 'ขนาดทดลอง (500 กรัม)', subtitle: 'ขนาดกะทัดรัด ทานสดวันต่อวัน', priceMultiplier: 0.65 },
-  { id: 'large', name: 'ขนาดจุใจ (2 กิโลกรัม / เซ็ตคู่)', subtitle: 'คุ้มค่า สำหรับครอบครัวหรือปรุงอาหาร', priceMultiplier: 1.85 },
+  { id: 'regular', name: 'ขนาดมาตรฐาน (1 แพ็ค / 1 กก.)', subtitle: 'ขนาดแนะนำ สดใหม่พอดีมื้อ', priceMultiplier: 1.0 },
+  { id: 'small', name: 'ขนาดทดลอง (500 กรัม)', subtitle: 'ขนาดกะทัดรัด ทานวันต่อวัน', priceMultiplier: 0.65 },
+  { id: 'large', name: 'เซ็ตสุดคุ้ม (2 กิโลกรัม / ชุดคู่)', subtitle: 'ประหยัดยิ่งขึ้น สำหรับครอบครัว', priceMultiplier: 1.85 },
 ];
 
 interface ProductSlideSheetProps {
@@ -54,11 +60,13 @@ export default function ProductSlideSheet({
 }: ProductSlideSheetProps) {
   const [qty, setQty] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant>(DEFAULT_VARIANTS[0]);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   useEffect(() => {
     if (visible) {
       setQty(1);
       setSelectedVariant(DEFAULT_VARIANTS[0]);
+      setActiveImageIndex(0);
     }
   }, [visible, product]);
 
@@ -67,7 +75,15 @@ export default function ProductSlideSheet({
   const basePrice = Number(product.price) || 0;
   const currentUnitPrice = Math.round(basePrice * selectedVariant.priceMultiplier);
   const totalPrice = currentUnitPrice * qty;
-  const maxStock = typeof product.stock === 'number' && product.stock > 0 ? product.stock : 99;
+  const maxStock = typeof product.stock === 'number' ? product.stock : 99;
+
+  // รวบรวมรูปภาพสินค้าทั้งหมด (ไม่จำกัดจำนวน)
+  const imageList: string[] =
+    Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : product.image_url
+      ? [product.image_url]
+      : ['https://images.unsplash.com/photo-1540420773420-3366772f4999?w=800&q=80'];
 
   return (
     <Modal
@@ -76,134 +92,153 @@ export default function ProductSlideSheet({
       transparent
       onRequestClose={onClose}
     >
-      <View className="flex-1 justify-end bg-black/50">
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
         {/* Backdrop touch to close */}
         <TouchableOpacity
           activeOpacity={1}
           onPress={onClose}
-          className="flex-1"
+          style={{ flex: 1 }}
         />
 
         <View
-          style={{ maxHeight: SCREEN_HEIGHT * 0.88 }}
-          className="bg-white rounded-t-3xl overflow-hidden shadow-2xl border-t border-slate-100"
+          style={{
+            maxHeight: SCREEN_HEIGHT * 0.90,
+            backgroundColor: '#ffffff',
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            overflow: 'hidden',
+          }}
         >
-          {/* Drag Handle Bar */}
-          <View className="items-center pt-2.5 pb-1">
-            <View className="w-12 h-1.5 bg-slate-300 rounded-full" />
-          </View>
-
-          {/* Header Bar */}
-          <View className="flex-row items-center justify-between px-5 pt-2 pb-3 border-b border-slate-100">
-            <View className="flex-row items-center">
-              <FontAwesome name="shopping-bag" size={15} color="#5b8c4d" />
-              <Text className="font-ibm-bold text-slate-800 text-base ml-2">เลือกขนาดและจำนวนสินค้า</Text>
+          {/* Top Bar with Close Button */}
+          <View style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingTop: 12,
+            paddingBottom: 8,
+            borderBottomWidth: 1,
+            borderBottomColor: '#f0f0f0',
+          }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              {product.shop_badge === 'mall' ? (
+                <View style={{ backgroundColor: '#EE4D2D', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, marginRight: 6 }}>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '500' }}>Mall</Text>
+                </View>
+              ) : (
+                <View style={{ backgroundColor: '#2E7D32', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, marginRight: 6 }}>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '400' }}>แนะนำ</Text>
+                </View>
+              )}
+              <Text style={{ fontSize: 13, color: '#666', fontWeight: '400' }}>{product.shop_name}</Text>
             </View>
-
-            <TouchableOpacity
-              onPress={onClose}
-              className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center active:bg-slate-200"
-            >
-              <FontAwesome name="times" size={14} color="#64748b" />
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <FontAwesome name="times" size={18} color="#999" />
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20 }}>
-            {/* Product Summary Preview */}
-            <View className="flex-row bg-[#f8faf8] border border-slate-200/80 rounded-2xl p-3.5 mb-4">
-              <View className="w-20 h-20 rounded-2xl bg-slate-100 overflow-hidden mr-3.5">
-                {product.image_url ? (
-                  <Image source={{ uri: product.image_url }} className="w-full h-full" resizeMode="cover" />
-                ) : (
-                  <View className="w-full h-full items-center justify-center bg-slate-100">
-                    <FontAwesome name="image" size={24} color="#cbd5e1" />
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+            {/* Multi-Image Gallery Carousel (รองรับหลายรูปภาพ ไม่จำกัด) */}
+            <View style={{ position: 'relative', width: '100%', height: 230, backgroundColor: '#f9f9f9' }}>
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={(e) => {
+                  const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+                  setActiveImageIndex(idx);
+                }}
+              >
+                {imageList.map((imgUrl, idx) => (
+                  <View key={idx} style={{ width: SCREEN_WIDTH, height: 230 }}>
+                    <Image
+                      source={{ uri: imgUrl }}
+                      style={{ width: '100%', height: '100%' }}
+                      resizeMode="cover"
+                    />
                   </View>
-                )}
+                ))}
+              </ScrollView>
+
+              {/* Image Counter Badge แบบ Shopee (เช่น 1/4) */}
+              {imageList.length > 1 && (
+                <View style={{
+                  position: 'absolute',
+                  bottom: 10,
+                  right: 14,
+                  backgroundColor: 'rgba(0,0,0,0.6)',
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: 12,
+                }}>
+                  <Text style={{ color: '#fff', fontSize: 11, fontWeight: '400' }}>
+                    {activeImageIndex + 1}/{imageList.length}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/* Price & Name Info (Shopee Style Clean Typography) */}
+            <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#f5f5f5' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                <Text style={{ fontSize: 24, color: '#EE4D2D', fontWeight: '500' }}>
+                  ฿{currentUnitPrice.toLocaleString()}
+                </Text>
+                {product.original_price && product.original_price > currentUnitPrice ? (
+                  <Text style={{ fontSize: 14, color: '#999', textDecorationLine: 'line-through', fontWeight: '300' }}>
+                    ฿{product.original_price.toLocaleString()}
+                  </Text>
+                ) : null}
+                {product.discount_percent ? (
+                  <View style={{ backgroundColor: '#FFF0ED', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                    <Text style={{ fontSize: 11, color: '#EE4D2D', fontWeight: '400' }}>-{product.discount_percent}%</Text>
+                  </View>
+                ) : null}
               </View>
 
-              <View className="flex-1 justify-between">
-                <View>
-                  <Text className="font-ibm-bold text-slate-800 text-sm" numberOfLines={2}>
-                    {product.name}
-                  </Text>
-                  <View className="flex-row items-center mt-1">
-                    <FontAwesome name="home" size={11} color="#94a3b8" />
-                    <Text className="font-ibm text-slate-500 text-[11px] ml-1.5" numberOfLines={1}>
-                      {product.shop_name || 'ร้านค้า PlookPinto'}
-                    </Text>
-                  </View>
-                </View>
+              <Text style={{ fontSize: 15, color: '#222', marginTop: 4, lineHeight: 22, fontWeight: '400' }}>
+                {product.name}
+              </Text>
 
-                <View className="flex-row items-baseline justify-between mt-1">
-                  <View className="flex-row items-baseline">
-                    <Text className="font-ibm-bold text-[#5b8c4d] text-lg">
-                      ฿{currentUnitPrice.toLocaleString()}
-                    </Text>
-                    {selectedVariant.priceMultiplier !== 1 && (
-                      <Text className="font-ibm text-slate-400 text-xs line-through ml-2">
-                        ฿{basePrice.toLocaleString()}
-                      </Text>
-                    )}
-                  </View>
-                  <View className="bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                    <Text className="font-ibm-bold text-[10px] text-emerald-700">
-                      คงเหลือ {maxStock} ชิ้น
-                    </Text>
-                  </View>
-                </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 14 }}>
+                <Text style={{ fontSize: 12, color: '#777', fontWeight: '300' }}>
+                  สต็อกคงเหลือ: <Text style={{ color: maxStock > 0 ? '#2E7D32' : '#EE4D2D', fontWeight: '400' }}>{maxStock} ชิ้น</Text>
+                </Text>
+                {product.sold_count ? (
+                  <Text style={{ fontSize: 12, color: '#777', fontWeight: '300' }}>
+                    ขายแล้ว {product.sold_count} ชิ้น
+                  </Text>
+                ) : null}
               </View>
             </View>
 
-            {/* Section 1: Choose Variant / Size */}
-            <View className="mb-4">
-              <View className="flex-row items-center justify-between mb-2">
-                <Text className="font-ibm-bold text-slate-800 text-xs">เลือกขนาด / รูปแบบบรรจุ</Text>
-                <Text className="font-ibm text-slate-400 text-[11px]">เลือกตามความต้องการ</Text>
-              </View>
-
-              <View style={{ gap: 8 }}>
-                {DEFAULT_VARIANTS.map((variant) => {
-                  const isSelected = selectedVariant.id === variant.id;
-                  const variantPrice = Math.round(basePrice * variant.priceMultiplier);
+            {/* Variants Selection (Shopee Style Tag Chips) */}
+            <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 }}>
+              <Text style={{ fontSize: 13, color: '#555', marginBottom: 10, fontWeight: '400' }}>
+                ตัวเลือกสินค้า / ขนาด
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {DEFAULT_VARIANTS.map((v) => {
+                  const isSelected = selectedVariant.id === v.id;
                   return (
                     <TouchableOpacity
-                      key={variant.id}
-                      onPress={() => setSelectedVariant(variant)}
-                      activeOpacity={0.8}
-                      className={`p-3 rounded-2xl border flex-row items-center justify-between ${
-                        isSelected
-                          ? 'border-[#5b8c4d] bg-[#f0f9eb]'
-                          : 'border-slate-200 bg-white'
-                      }`}
+                      key={v.id}
+                      onPress={() => setSelectedVariant(v)}
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
+                        borderRadius: 8,
+                        backgroundColor: isSelected ? '#FFF5F1' : '#F7F7F7',
+                        borderWidth: 1,
+                        borderColor: isSelected ? '#EE4D2D' : '#E8E8E8',
+                      }}
                     >
-                      <View className="flex-row items-center flex-1 mr-2">
-                        <View
-                          className={`w-4 h-4 rounded-full border items-center justify-center mr-2.5 ${
-                            isSelected ? 'border-[#5b8c4d] bg-[#5b8c4d]' : 'border-slate-300 bg-white'
-                          }`}
-                        >
-                          {isSelected && <FontAwesome name="check" size={9} color="white" />}
-                        </View>
-                        <View className="flex-1">
-                          <Text
-                            className={`text-xs ${
-                              isSelected ? 'font-ibm-bold text-slate-800' : 'font-ibm text-slate-700'
-                            }`}
-                          >
-                            {variant.name}
-                          </Text>
-                          <Text className="font-ibm text-slate-400 text-[10px] mt-0.5">
-                            {variant.subtitle}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <Text
-                        className={`text-xs ${
-                          isSelected ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm text-slate-600'
-                        }`}
-                      >
-                        ฿{variantPrice.toLocaleString()}
+                      <Text style={{
+                        fontSize: 13,
+                        color: isSelected ? '#EE4D2D' : '#333',
+                        fontWeight: isSelected ? '500' : '400',
+                      }}>
+                        {v.name}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -211,93 +246,111 @@ export default function ProductSlideSheet({
               </View>
             </View>
 
-            {/* Section 2: Quantity Stepper */}
-            <View className="bg-white border border-slate-200 rounded-2xl p-4 mb-4">
-              <View className="flex-row items-center justify-between">
-                <View>
-                  <Text className="font-ibm-bold text-slate-800 text-xs">จำนวนสินค้าที่ต้องการ</Text>
-                  <Text className="font-ibm text-slate-400 text-[10px] mt-0.5">
-                    สูงสุด {maxStock} ชิ้นตามสต็อกจริง
-                  </Text>
+            {/* Quantity Selector */}
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 16,
+              paddingTop: 10,
+              paddingBottom: 16,
+            }}>
+              <Text style={{ fontSize: 13, color: '#555', fontWeight: '400' }}>จำนวน</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 6, overflow: 'hidden' }}>
+                <TouchableOpacity
+                  onPress={() => setQty((prev) => Math.max(1, prev - 1))}
+                  disabled={qty <= 1}
+                  style={{ width: 34, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fafafa' }}
+                >
+                  <FontAwesome name="minus" size={12} color={qty <= 1 ? '#ccc' : '#555'} />
+                </TouchableOpacity>
+
+                <View style={{ width: 44, height: 32, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#e0e0e0' }}>
+                  <Text style={{ fontSize: 14, color: '#222', fontWeight: '400' }}>{qty}</Text>
                 </View>
 
-                <View className="flex-row items-center">
-                  <TouchableOpacity
-                    onPress={() => setQty((prev) => Math.max(prev - 1, 1))}
-                    disabled={qty <= 1}
-                    className={`w-9 h-9 rounded-xl items-center justify-center border ${
-                      qty <= 1 ? 'border-slate-200 bg-slate-50 opacity-40' : 'border-slate-300 bg-white'
-                    }`}
-                  >
-                    <FontAwesome name="minus" size={11} color="#5b8c4d" />
-                  </TouchableOpacity>
-
-                  <View className="w-12 items-center justify-center">
-                    <Text className="font-ibm-bold text-slate-800 text-base">{qty}</Text>
-                  </View>
-
-                  <TouchableOpacity
-                    onPress={() => setQty((prev) => Math.min(prev + 1, maxStock))}
-                    disabled={qty >= maxStock}
-                    className={`w-9 h-9 rounded-xl items-center justify-center border ${
-                      qty >= maxStock ? 'border-slate-200 bg-slate-50 opacity-40' : 'border-slate-300 bg-white'
-                    }`}
-                  >
-                    <FontAwesome name="plus" size={11} color="#5b8c4d" />
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                  onPress={() => setQty((prev) => Math.min(maxStock, prev + 1))}
+                  disabled={qty >= maxStock}
+                  style={{ width: 34, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fafafa' }}
+                >
+                  <FontAwesome name="plus" size={12} color={qty >= maxStock ? '#ccc' : '#555'} />
+                </TouchableOpacity>
               </View>
             </View>
+          </ScrollView>
 
-            {/* Section 3: Total Price Summary Card */}
-            <View className="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 mb-4">
-              <View className="flex-row justify-between mb-1.5">
-                <Text className="font-ibm text-slate-500 text-xs">ขนาด / ตัวเลือก</Text>
-                <Text className="font-ibm-bold text-slate-700 text-xs">{selectedVariant.name}</Text>
-              </View>
-              <View className="flex-row justify-between mb-1.5">
-                <Text className="font-ibm text-slate-500 text-xs">ราคาต่อหน่วย</Text>
-                <Text className="font-ibm-bold text-slate-700 text-xs">฿{currentUnitPrice.toLocaleString()} / ชิ้น</Text>
-              </View>
-              <View className="flex-row justify-between mb-1.5">
-                <Text className="font-ibm text-slate-500 text-xs">จำนวน</Text>
-                <Text className="font-ibm-bold text-slate-700 text-xs">{qty} ชิ้น</Text>
-              </View>
-              <View className="flex-row justify-between items-center pt-2 mt-1 border-t border-slate-200">
-                <Text className="font-ibm-bold text-slate-800 text-sm">ยอดรวมทั้งสิ้น</Text>
-                <Text className="font-ibm-bold text-[#5b8c4d] text-2xl">฿{totalPrice.toLocaleString()}</Text>
-              </View>
-            </View>
-
-            {/* Action Buttons */}
-            <View className="flex-row mb-2" style={{ gap: 10 }}>
-              <TouchableOpacity
-                onPress={() => onAddToCart(product, qty, selectedVariant)}
-                className="flex-1 py-3.5 rounded-2xl bg-white border border-[#5b8c4d] items-center flex-row justify-center active:bg-emerald-50"
-              >
-                <FontAwesome name="cart-plus" size={15} color="#5b8c4d" />
-                <Text className="font-ibm-bold text-[#5b8c4d] text-sm ml-2">เพิ่มลงตะกร้า</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => onBuyNow(product, qty, selectedVariant)}
-                className="flex-1 py-3.5 rounded-2xl bg-[#5b8c4d] items-center flex-row justify-center active:bg-[#4a733e] shadow-md shadow-emerald-700/20"
-              >
-                <FontAwesome name="bolt" size={15} color="white" />
-                <Text className="font-ibm-bold text-white text-sm ml-2">ซื้อเลย / QR จ่าย</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* View Full Product Details Link */}
+          {/* Action Footer: Add to Cart + Buy Now (Shopee Standard Bottom Action Bar) */}
+          <View style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            borderTopWidth: 1,
+            borderTopColor: '#f0f0f0',
+            backgroundColor: '#ffffff',
+            gap: 10,
+          }}>
+            {/* View Full Detail Button */}
             {onViewDetail && (
               <TouchableOpacity
                 onPress={() => onViewDetail(product)}
-                className="py-2.5 items-center flex-row justify-center"
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 12,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: '#ddd',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
               >
-                <Text className="font-ibm text-xs text-slate-500">ดูหน้ารายละเอียดสินค้าแบบเต็ม →</Text>
+                <FontAwesome name="eye" size={16} color="#666" />
               </TouchableOpacity>
             )}
-          </ScrollView>
+
+            {/* Add to Cart Button */}
+            <TouchableOpacity
+              onPress={() => onAddToCart(product, qty, selectedVariant)}
+              disabled={maxStock <= 0}
+              style={{
+                flex: 1,
+                backgroundColor: '#FFF0ED',
+                borderWidth: 1,
+                borderColor: '#EE4D2D',
+                paddingVertical: 12,
+                borderRadius: 8,
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'row',
+                gap: 6,
+                opacity: maxStock <= 0 ? 0.5 : 1,
+              }}
+            >
+              <FontAwesome name="cart-plus" size={16} color="#EE4D2D" />
+              <Text style={{ color: '#EE4D2D', fontSize: 13, fontWeight: '400' }}>
+                เพิ่มไปยังรถเข็น
+              </Text>
+            </TouchableOpacity>
+
+            {/* Buy Now Button (เด้งไปหน้าซื้อสินค้าทันที) */}
+            <TouchableOpacity
+              onPress={() => onBuyNow(product, qty, selectedVariant)}
+              disabled={maxStock <= 0}
+              style={{
+                flex: 1,
+                backgroundColor: maxStock > 0 ? '#EE4D2D' : '#ccc',
+                paddingVertical: 12,
+                borderRadius: 8,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ color: '#ffffff', fontSize: 14, fontWeight: '400' }}>
+                {maxStock > 0 ? `ซื้อทันที (฿${totalPrice.toLocaleString()})` : 'สินค้าหมด'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
     </Modal>

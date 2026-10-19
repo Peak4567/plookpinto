@@ -62,7 +62,7 @@ function DeliveryOption({
         <FontAwesome name={method === 'home' ? 'truck' : 'graduation-cap'} size={16} color={selected ? '#5b8c4d' : '#94a3b8'} />
         <FontAwesome name={selected ? 'dot-circle-o' : 'circle-o'} size={16} color={selected ? '#5b8c4d' : '#cbd5e1'} />
       </View>
-      <Text className="font-ibm-bold text-xs text-slate-800">{DELIVERY_METHOD_LABEL[method]}</Text>
+      <Text className="font-ibm text-xs text-slate-800">{DELIVERY_METHOD_LABEL[method]}</Text>
       <Text className="font-ibm text-[10px] text-slate-500 mt-1 leading-4">{subtitle}</Text>
     </TouchableOpacity>
   );
@@ -448,195 +448,229 @@ export default function CartScreen() {
   };
 
   return (
-    <View className="flex-1 bg-white">
-      <View className="pt-14 pb-3 px-4 flex-row items-center bg-white border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="mr-3">
-          <FontAwesome name="arrow-left" size={18} color="#5b8c4d" />
+    <View className="flex-1 bg-[#f5f5f5]">
+      {/* Shopee Style Cart Top Header */}
+      <View className="pt-12 pb-3 px-4 flex-row items-center justify-between bg-white border-b border-slate-100 shadow-2xs">
+        <View className="flex-row items-center">
+          <TouchableOpacity onPress={() => router.back()} className="mr-3 p-1">
+            <FontAwesome name="arrow-left" size={17} color="#334155" />
+          </TouchableOpacity>
+          <Text className="font-ibm text-slate-800 text-base">รถเข็นสินค้า ({items.length})</Text>
+        </View>
+        <TouchableOpacity onPress={() => router.push('/(tabs)/home')}>
+          <Text className="font-ibm text-xs text-[#ee4d2d]">เลือกสินค้าเพิ่ม</Text>
         </TouchableOpacity>
-        <Text className="font-ibm-bold text-slate-800 text-base">ตะกร้าสินค้า</Text>
       </View>
 
       {items.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <FontAwesome name="shopping-basket" size={56} color="#d1d5db" />
-          <Text className="font-ibm-bold text-slate-700 text-base mt-5 mb-2">
-            ตะกร้าของคุณยังว่างอยู่
+        <View className="flex-1 items-center justify-center px-8 bg-white">
+          <View className="w-24 h-24 rounded-full bg-slate-50 items-center justify-center mb-4 border border-slate-100">
+            <FontAwesome name="shopping-basket" size={40} color="#cbd5e1" />
+          </View>
+          <Text className="font-ibm text-slate-700 text-base mb-1">
+            รถเข็นของคุณยังว่างอยู่
           </Text>
-          <Text className="font-ibm text-slate-400 text-sm text-center leading-5">
-            เลือกสินค้าเกษตรที่คุณต้องการแล้วเพิ่มลงตะกร้าได้เลย
+          <Text className="font-ibm text-slate-400 text-xs text-center leading-5 mb-6">
+            เลือกช้อปสินค้าผัก ผลไม้สดจากร้านปลูกปิ่นโต หรือร้านเกษตรวัยเยาได้เลย
           </Text>
           <TouchableOpacity
             onPress={() => router.push('/(tabs)/home')}
-            className="mt-8 bg-[#5b8c4d] px-8 py-3 rounded-xl"
+            className="bg-[#ee4d2d] px-8 py-2.5 rounded-full shadow-xs active:opacity-90"
           >
-            <Text className="font-ibm-bold text-white text-sm">เลือกสินค้า</Text>
+            <Text className="font-ibm text-white text-xs">ไปช้อปปิ้งเลย</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <>
-          <ScrollView className="flex-1 bg-[#f8f9fa]" contentContainerStyle={{ padding: 16, paddingBottom: 20 }}>
-            {items.map((item) => (
-              <View key={item.product_id} className="bg-white rounded-xl border border-slate-200 p-3 mb-3 flex-row items-center">
-                <View className="w-16 h-16 rounded-xl bg-slate-100 overflow-hidden mr-3">
-                  {item.image_url ? (
-                    <Image source={{ uri: item.image_url }} className="w-full h-full" resizeMode="cover" />
-                  ) : (
-                    <View className="w-full h-full items-center justify-center">
-                      <FontAwesome name="image" size={18} color="#b1c2a3" />
+          <ScrollView className="flex-1" contentContainerStyle={{ padding: 12, paddingBottom: 24 }}>
+            {/* Shopee Free Shipping / Voucher Banner */}
+            <View className="bg-[#fffbf8] border border-[#fbd3b6] rounded-xl px-3 py-2.5 mb-2.5 flex-row items-center">
+              <FontAwesome name="truck" size={13} color="#ee4d2d" />
+              <Text className="font-ibm text-[11px] text-[#ee4d2d] ml-2 flex-1">
+                ส่งฟรีเมื่อรับที่โรงเรียน หรือรับโค้ดส่วนลดพิเศษจากร้านปลูกปิ่นโต
+              </Text>
+            </View>
+
+            {/* Shop Section Header */}
+            <View className="bg-white rounded-t-xl border border-b-0 border-slate-200 px-3 py-2.5 flex-row items-center">
+              <View className="bg-[#ee4d2d] px-1.5 py-0.5 rounded mr-1.5">
+                <Text className="text-[9px] font-ibm text-white">Mall</Text>
+              </View>
+              <Text className="font-ibm text-xs text-slate-800 flex-1">ร้านปลูกปิ่นโต (Official Store)</Text>
+              <Text className="font-ibm text-[11px] text-[#5b8c4d]">คุ้มครองผู้ซื้อ</Text>
+            </View>
+
+            {/* Cart Items List */}
+            <View className="bg-white rounded-b-xl border border-slate-200 p-3 mb-3 shadow-2xs divide-y divide-slate-100">
+              {items.map((item) => (
+                <View key={item.product_id} className="py-2.5 flex-row items-center">
+                  <View className="w-18 h-18 rounded-lg bg-slate-100 overflow-hidden mr-3 border border-slate-100">
+                    {item.image_url ? (
+                      <Image source={{ uri: item.image_url }} className="w-full h-full" resizeMode="cover" />
+                    ) : (
+                      <View className="w-full h-full items-center justify-center">
+                        <FontAwesome name="image" size={18} color="#b1c2a3" />
+                      </View>
+                    )}
+                  </View>
+                  <View className="flex-1 pr-1">
+                    <Text className="font-ibm text-slate-800 text-xs leading-4" numberOfLines={2}>{item.name}</Text>
+                    <View className="flex-row items-baseline mt-1">
+                      <Text className="font-ibm text-[#ee4d2d] text-sm">฿{item.price.toLocaleString()}</Text>
+                      <Text className="font-ibm text-slate-400 text-[10px] ml-1.5 line-through">฿{(item.price * 1.2).toFixed(0)}</Text>
                     </View>
-                  )}
-                </View>
-                <View className="flex-1">
-                  <Text className="font-ibm-bold text-slate-800 text-xs" numberOfLines={1}>{item.name}</Text>
-                  <Text className="font-ibm-bold text-[#5b8c4d] text-sm mt-1">฿{item.price.toLocaleString()}</Text>
-                  <View className="flex-row items-center mt-2">
-                    <TouchableOpacity
-                      onPress={() => setQty(item.product_id, item.qty - 1)}
-                      className="w-7 h-7 items-center justify-center border border-slate-200 rounded-xl"
-                    >
-                      <FontAwesome name="minus" size={10} color="#5b8c4d" />
-                    </TouchableOpacity>
-                    <Text className="font-ibm-bold text-slate-800 text-xs mx-3">{item.qty}</Text>
-                    <TouchableOpacity
-                      onPress={() => setQty(item.product_id, item.qty + 1)}
-                      className="w-7 h-7 items-center justify-center border border-slate-200 rounded-xl"
-                    >
-                      <FontAwesome name="plus" size={10} color="#5b8c4d" />
-                    </TouchableOpacity>
+                    <View className="flex-row items-center justify-between mt-2">
+                      <View className="flex-row items-center border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
+                        <TouchableOpacity
+                          onPress={() => setQty(item.product_id, item.qty - 1)}
+                          className="w-6 h-6 items-center justify-center"
+                        >
+                          <FontAwesome name="minus" size={9} color="#64748b" />
+                        </TouchableOpacity>
+                        <View className="w-8 h-6 items-center justify-center bg-white border-x border-slate-200">
+                          <Text className="font-ibm text-slate-800 text-xs">{item.qty}</Text>
+                        </View>
+                        <TouchableOpacity
+                          onPress={() => setQty(item.product_id, item.qty + 1)}
+                          className="w-6 h-6 items-center justify-center"
+                        >
+                          <FontAwesome name="plus" size={9} color="#64748b" />
+                        </TouchableOpacity>
+                      </View>
+
+                      <TouchableOpacity onPress={() => removeItem(item.product_id)} className="p-1.5">
+                        <FontAwesome name="trash-o" size={15} color="#94a3b8" />
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 </View>
-                <TouchableOpacity onPress={() => removeItem(item.product_id)} className="p-2">
-                  <FontAwesome name="trash-o" size={16} color="#ef4444" />
+              ))}
+            </View>
+
+            {/* Shopee Voucher Card */}
+            <View className="bg-white rounded-xl border border-slate-200 p-3 mb-3 shadow-2xs">
+              <View className="flex-row items-center justify-between mb-2">
+                <View className="flex-row items-center">
+                  <FontAwesome name="ticket" size={14} color="#ee4d2d" />
+                  <Text className="font-ibm text-xs text-slate-800 ml-2">โค้ดส่วนลดของ PlookPinto</Text>
+                </View>
+                <TouchableOpacity onPress={() => router.push('/coupons' as any)}>
+                  <Text className="font-ibm text-[11px] text-[#ee4d2d]">เลือกคูปอง</Text>
                 </TouchableOpacity>
               </View>
-            ))}
+              <View className="flex-row items-center bg-slate-50 rounded-lg p-1 border border-slate-200">
+                <TextInput
+                  value={promoCode}
+                  onChangeText={setPromoCode}
+                  placeholder="กรอกโค้ดส่วนลด"
+                  placeholderTextColor="#94a3b8"
+                  autoCapitalize="characters"
+                  className="flex-1 px-2.5 font-ibm text-xs text-slate-800"
+                />
+                <TouchableOpacity
+                  onPress={handleApplyPromo}
+                  disabled={isApplyingPromo}
+                  className="bg-[#ee4d2d] rounded-md px-3 py-1.5 active:opacity-90"
+                >
+                  {isApplyingPromo ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text className="font-ibm text-white text-[11px]">ใช้โค้ด</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
 
-            <View className="bg-white rounded-xl border border-slate-200 p-3 flex-row items-center mt-1">
-              <FontAwesome name="tag" size={14} color="#d97706" />
-              <TextInput
-                value={promoCode}
-                onChangeText={setPromoCode}
-                placeholder="กรอกโค้ดส่วนลด / คูปอง"
-                placeholderTextColor="#a0aec0"
-                autoCapitalize="characters"
-                className="flex-1 ml-2.5 font-ibm-bold text-sm text-slate-800"
-              />
+            {/* Delivery Method */}
+            <View className="bg-white rounded-xl border border-slate-200 p-3 mb-3 shadow-2xs">
+              <Text className="font-ibm text-xs text-slate-800 mb-2.5">ช่องทางการจัดส่ง</Text>
+              <View className="flex-row gap-2">
+                <DeliveryOption
+                  method="school"
+                  subtitle={
+                    schoolBlocked
+                      ? 'ขณะนี้ปิดรับชั่วคราว'
+                      : pickupPreview
+                        ? `ไม่มีค่าส่ง · รับได้ ${pickupPreview.pickup_start_time}–${pickupPreview.pickup_deadline_time} น.`
+                        : 'ไม่มีค่าส่ง · รับที่โรงเรียน'
+                  }
+                  selected={deliveryMethod === 'school'}
+                  disabled={schoolBlocked}
+                  onPress={() => setDeliveryMethod('school')}
+                />
+                <DeliveryOption
+                  method="home"
+                  subtitle={`ส่งถึงหน้าบ้าน ฿${homeFee.toLocaleString()} ต่อร้าน`}
+                  selected={deliveryMethod === 'home'}
+                  onPress={() => setDeliveryMethod('home')}
+                />
+              </View>
+
+              {(deliveryMethod === 'school' || schoolBlocked) && (
+                <View className="mt-2.5">
+                  <PickupPreviewCard
+                    preview={pickupPreview}
+                    loading={isPreviewLoading}
+                    onRetry={loadPickupPreview}
+                  />
+                </View>
+              )}
+
+              {deliveryMethod === 'home' && (
+                <View className="bg-slate-50 rounded-lg p-2.5 mt-2.5 border border-slate-200">
+                  <View className="flex-row items-center justify-between mb-1.5">
+                    <View className="flex-row items-center">
+                      <FontAwesome name="map-marker" size={13} color="#ee4d2d" />
+                      <Text className="font-ibm text-xs text-slate-800 ml-1.5">ที่อยู่จัดส่ง</Text>
+                    </View>
+                    <TouchableOpacity onPress={() => router.push('/account/edit-address')}>
+                      <Text className="font-ibm text-[11px] text-[#ee4d2d]">แก้ไขที่อยู่</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {isAddressLoading ? (
+                    <ActivityIndicator size="small" color="#ee4d2d" />
+                  ) : shippingAddress ? (
+                    <Text className="font-ibm text-[11px] text-slate-600 leading-4">{shippingAddress}</Text>
+                  ) : (
+                    <Text className="font-ibm text-[11px] text-red-500">ยังไม่มีที่อยู่จัดส่ง กรุณาเพิ่มที่อยู่ก่อนสั่งซื้อ</Text>
+                  )}
+                </View>
+              )}
+            </View>
+          </ScrollView>
+
+          {/* Shopee Bottom Checkout Bar */}
+          <View className="bg-white border-t border-slate-200 px-4 pt-2.5 pb-8 shadow-lg">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-1 pr-2">
+                <View className="flex-row items-baseline">
+                  <Text className="font-ibm text-[11px] text-slate-500">ยอดรวมทั้งสิ้น: </Text>
+                  <Text className="font-ibm text-[#ee4d2d] text-base">฿{total.toLocaleString()}</Text>
+                </View>
+                {(discount > 0 || couponDiscount > 0) && (
+                  <Text className="font-ibm text-[10px] text-red-500">
+                    ประหยัดได้ ฿{(discount + couponDiscount).toLocaleString()}
+                  </Text>
+                )}
+                {deliveryMethod === 'home' && (
+                  <Text className="font-ibm text-[10px] text-slate-400">
+                    รวมค่าส่ง ฿{shippingTotal.toLocaleString()}
+                  </Text>
+                )}
+              </View>
+
               <TouchableOpacity
-                onPress={handleApplyPromo}
-                disabled={isApplyingPromo}
-                className="bg-[#5b8c4d] rounded-xl px-3 py-1.5"
+                onPress={handleCheckout}
+                disabled={isCheckingOut}
+                className="bg-[#ee4d2d] px-6 py-3 rounded-xl items-center flex-row justify-center active:opacity-90"
               >
-                {isApplyingPromo ? <ActivityIndicator size="small" color="#fff" /> : (
-                  <Text className="font-ibm-bold text-white text-xs">ใช้โค้ด</Text>
+                {isCheckingOut ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Text className="font-ibm text-white text-sm">สั่งสินค้า ({items.reduce((acc, curr) => acc + curr.qty, 0)})</Text>
                 )}
               </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              onPress={() => router.push('/coupons' as any)}
-              accessibilityRole="link"
-              className="flex-row items-center justify-between px-1 py-2.5"
-            >
-              <View className="flex-row items-center">
-                <FontAwesome name="ticket" size={13} color="#5b8c4d" />
-                <Text className="font-ibm-bold text-xs text-[#5b8c4d] ml-2">คูปองของฉัน</Text>
-              </View>
-              <FontAwesome name="chevron-right" size={11} color="#cbd5e1" />
-            </TouchableOpacity>
-
-            <Text className="font-ibm-bold text-slate-800 text-sm mt-5 mb-2">วิธีรับสินค้า</Text>
-            <View className="flex-row gap-2.5">
-              <DeliveryOption
-                method="school"
-                subtitle={
-                  schoolBlocked
-                    ? 'ขณะนี้ปิดรับชั่วคราว'
-                    : pickupPreview
-                      ? `ไม่มีค่าส่ง · รับได้ ${pickupPreview.pickup_start_time}–${pickupPreview.pickup_deadline_time} น.`
-                      : 'ไม่มีค่าส่ง · รับที่โรงเรียน'
-                }
-                selected={deliveryMethod === 'school'}
-                disabled={schoolBlocked}
-                onPress={() => setDeliveryMethod('school')}
-              />
-              <DeliveryOption
-                method="home"
-                subtitle={`ผู้ซื้อชำระค่าส่ง ฿${homeFee.toLocaleString()} ต่อร้าน`}
-                selected={deliveryMethod === 'home'}
-                onPress={() => setDeliveryMethod('home')}
-              />
-            </View>
-
-            {(deliveryMethod === 'school' || schoolBlocked) && (
-              <PickupPreviewCard
-                preview={pickupPreview}
-                loading={isPreviewLoading}
-                onRetry={loadPickupPreview}
-              />
-            )}
-
-            {deliveryMethod === 'home' && (
-              <View className="bg-white rounded-xl border border-slate-200 p-3 mt-3">
-                <View className="flex-row items-center justify-between mb-2">
-                  <View className="flex-row items-center">
-                    <FontAwesome name="map-marker" size={14} color="#5b8c4d" />
-                    <Text className="font-ibm-bold text-xs text-slate-800 ml-2">ที่อยู่จัดส่ง</Text>
-                  </View>
-                  <TouchableOpacity onPress={() => router.push('/account/edit-address')}>
-                    <Text className="font-ibm-bold text-[11px] text-[#5b8c4d]">แก้ไขที่อยู่</Text>
-                  </TouchableOpacity>
-                </View>
-                {isAddressLoading ? (
-                  <ActivityIndicator size="small" color="#5b8c4d" />
-                ) : shippingAddress ? (
-                  <Text className="font-ibm text-xs text-slate-600 leading-5">{shippingAddress}</Text>
-                ) : (
-                  <Text className="font-ibm text-xs text-red-500 leading-5">ยังไม่มีที่อยู่จัดส่ง กรุณาเพิ่มที่อยู่ก่อนสั่งซื้อ</Text>
-                )}
-              </View>
-            )}
-          </ScrollView>
-
-          <View className="bg-white border-t border-slate-100 px-4 pt-3 pb-8">
-            <View className="flex-row justify-between mb-1">
-              <Text className="font-ibm text-slate-500 text-xs">ยอดรวมสินค้า</Text>
-              <Text className="font-ibm-bold text-slate-700 text-xs">฿{subtotal.toLocaleString()}</Text>
-            </View>
-            {appliedPromo && (
-              <View className="flex-row justify-between mb-1">
-                <Text className="font-ibm text-slate-500 text-xs">ส่วนลด ({appliedPromo.code})</Text>
-                <Text className="font-ibm-bold text-red-500 text-xs">-฿{discount.toLocaleString()}</Text>
-              </View>
-            )}
-            {appliedCoupon && (
-              <View className="flex-row justify-between mb-1">
-                <Text className="font-ibm text-slate-500 text-xs">คูปอง ({appliedCoupon.code})</Text>
-                <Text className="font-ibm-bold text-red-500 text-xs">-฿{couponDiscount.toLocaleString()}</Text>
-              </View>
-            )}
-            <View className="flex-row justify-between mb-1">
-              <Text className="font-ibm text-slate-500 text-xs">
-                ค่าส่ง{deliveryMethod === 'home' && sellerCount > 0 ? ` (${sellerCount} ร้าน)` : ''}
-              </Text>
-              <Text className="font-ibm-bold text-slate-700 text-xs">
-                {deliveryMethod === 'home' ? `฿${shippingTotal.toLocaleString()}` : 'ฟรี'}
-              </Text>
-            </View>
-            <View className="flex-row justify-between items-center mb-3 mt-1 pt-2 border-t border-slate-100">
-              <Text className="font-ibm-bold text-slate-800 text-sm">ยอดชำระทั้งหมด</Text>
-              <Text className="font-ibm-bold text-[#5b8c4d] text-lg">฿{total.toLocaleString()}</Text>
-            </View>
-            <TouchableOpacity
-              onPress={handleCheckout}
-              disabled={isCheckingOut}
-              className="bg-[#5b8c4d] py-3.5 rounded-xl items-center flex-row justify-center"
-            >
-              {isCheckingOut ? <ActivityIndicator size="small" color="#fff" /> : (
-                <>
-                  <FontAwesome name="qrcode" size={14} color="white" />
-                  <Text className="font-ibm-bold text-white text-sm ml-2">ชำระเงินด้วย QR พร้อมเพย์</Text>
-                </>
-              )}
-            </TouchableOpacity>
           </View>
         </>
       )}
