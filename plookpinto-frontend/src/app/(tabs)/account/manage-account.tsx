@@ -252,6 +252,21 @@ export default function ManageAccountScreen() {
               </Link>
             </View>
 
+            <View className="mb-4">
+              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">เบอร์โทรศัพท์</Text>
+              <View className="bg-slate-100 rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-2.5">
+                <FontAwesome name="phone" size={15} color="#5b8c4d" />
+                <Text className="flex-1 text-slate-600 font-ibm-bold text-sm ml-2.5" numberOfLines={1}>
+                  {phone || 'ยังไม่ได้ระบุเบอร์โทรศัพท์'}
+                </Text>
+              </View>
+              <Link href={"/account/change-phone" as any} asChild>
+                <TouchableOpacity className="mt-2 self-start">
+                  <Text className="text-xs font-ibm-bold text-[#5b8c4d]">เปลี่ยนเบอร์โทรศัพท์</Text>
+                </TouchableOpacity>
+              </Link>
+            </View>
+
             <TouchableOpacity
               onPress={handleUpdateProfile}
               disabled={isSaving}
