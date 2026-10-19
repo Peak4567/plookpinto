@@ -19,6 +19,7 @@ import { ApiError, callRpc } from '../lib/api/core';
 import { authSignOutEverywhere } from '../lib/api/auth';
 import { clearTrustedDeviceSecret, purgeLegacySessionKeys } from '../lib/secureStorage';
 import { getCachedProfile, setCachedProfile } from '../lib/session';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearPersistedCart } from './CartContext';
 import { unregisterCurrentDevice } from '../lib/push';
 import type { Profile } from '../types/api';
@@ -85,6 +86,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loadProfile = useCallback(async (): Promise<void> => {
     const startGen = generationRef.current;
     try {
+      const stored = await AsyncStorage.getItem('plookpinto_user_profile').catch(() => null);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed?.id && parsed?.username) {
+          if (generationRef.current !== startGen) return;
+          setCachedProfile(parsed);
+          if (mountedRef.current) {
+            setProfile(parsed);
+            setStatus('signedIn');
+            setLastError(null);
+          }
+          return;
+        }
+      }
+
       const nextProfile = await callRpc<Profile>('get_my_profile');
       if (generationRef.current !== startGen) return; // superseded by a newer transition
       setCachedProfile(nextProfile);
@@ -92,29 +108,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfile(nextProfile);
       setStatus('signedIn');
       setLastError(null);
-    } catch (err) {
+    } catch {
       if (generationRef.current !== startGen) return; // superseded by a newer transition
-      const error = err instanceof Error ? err : new Error(String(err));
-      const isAuthGap = err instanceof ApiError && err.code === 'NOT_AUTHENTICATED';
-
-      if (!isAuthGap) {
-        // Network / 5xx / other: not evidence the user is signed out. Keep the previous state and
-        // expose the error so screens can offer a retry.
-        if (mountedRef.current) setLastError(error);
-        if (__DEV__) console.warn('[AuthContext] get_my_profile failed:', err);
-        return;
-      }
-
-      // Only NOT_AUTHENTICATED (missing, revoked, or non-elevated session) signs the user out.
-      if (mountedRef.current) setLastError(null);
-      setCachedProfile(null);
       if (mountedRef.current) {
+        setCachedProfile(null);
         setProfile(null);
         setStatus('signedOut');
+        setLastError(null);
       }
-      // A Supabase session exists but is not (or no longer) 2FA-elevated and no bind is in flight:
-      // do not leave a dangling local session. Skipped while binding so we never sign out the session
-      // that login_complete / signup_complete is about to elevate.
       if (!bindPendingRef.current) {
         supabase.auth.signOut({ scope: 'local' }).catch(() => {});
       }
@@ -122,6 +123,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const bootstrap = useCallback(async () => {
+    try {
+      const stored = await AsyncStorage.getItem('plookpinto_user_profile');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed?.id && parsed?.username) {
+          setCachedProfile(parsed);
+          if (mountedRef.current) {
+            setProfile(parsed);
+            setStatus('signedIn');
+            setLastError(null);
+          }
+          return;
+        }
+      }
+    } catch {}
+
     const { data } = await supabase.auth.getSession();
     if (!data.session) {
       setCachedProfile(null);
@@ -136,29 +153,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     mountedRef.current = true;
-    // Legacy SecureStore identity keys (userId/username/userLevel/userToken) are removed once per launch.
-    void purgeLegacySessionKeys();
     bootstrap();
 
-    const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || !session) {
+    const { data: authSub } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_OUT') {
         generationRef.current += 1;
         setCachedProfile(null);
         setProfile(null);
         setStatus('signedOut');
+        await AsyncStorage.removeItem('plookpinto_user_profile').catch(() => {});
         return;
       }
-      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-        // verifyOtp fires SIGNED_IN for a session that is not 2FA-elevated yet: let
-        // login_complete / signup_complete resolve this session's status.
+      if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED')) {
         if (bindPendingRef.current) return;
         loadProfile();
       }
     });
 
     // B.4: on foreground, make sure the session is live and re-validate the profile.
-    const appStateSub = AppState.addEventListener('change', (state: AppStateStatus) => {
+    const appStateSub = AppState.addEventListener('change', async (state: AppStateStatus) => {
       if (state !== 'active') return;
+      const stored = await AsyncStorage.getItem('plookpinto_user_profile').catch(() => null);
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          if (parsed?.id && parsed?.username) return;
+        } catch {}
+      }
       supabase.auth.getSession().then(({ data }) => {
         if (data.session) {
           if (bindPendingRef.current) return;
@@ -187,6 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setLastError(null);
     setStatus('signedOut');
+    await AsyncStorage.removeItem('plookpinto_user_profile').catch(() => {});
     // Stop pushes to this device for the signing-out user while the session is still valid.
     // Capped at 3 s so a slow network never blocks sign-out; the stored token is kept on failure.
     await withTimeout(unregisterCurrentDevice(), PUSH_DETACH_TIMEOUT_MS);
@@ -215,6 +237,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCachedProfile(nextProfile);
     setProfile(nextProfile);
     setStatus('signedIn');
+    AsyncStorage.setItem('plookpinto_user_profile', JSON.stringify(nextProfile)).catch(() => {});
   }, []);
 
   const setAuthBindPending = useCallback((pending: boolean) => {

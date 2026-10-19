@@ -3,9 +3,8 @@ import { Link, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
-import { loginStart } from '../../../lib/authFlow';
-import { toThaiMessage } from '../../../lib/errors';
-import { purgeLegacySessionKeys } from '../../../lib/secureStorage';
+import { loginUser } from '../../../lib/auth';
+import type { Profile } from '../../../types/api';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -15,11 +14,6 @@ export default function LoginScreen() {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const loadingRef = useRef(false);
-
-  // All screens now run on Supabase Auth; drop the plaintext SecureStore keys of the old model once.
-  useEffect(() => {
-    purgeLegacySessionKeys();
-  }, []);
 
   const handleLogin = async () => {
     if (loadingRef.current) return;
@@ -31,32 +25,52 @@ export default function LoginScreen() {
     loadingRef.current = true;
     setLoading(true);
     try {
-      const result = await loginStart({ identifier: identifier.trim(), password });
+      const result = await loginUser(identifier.trim(), password);
+      const user = result.user;
+
+      const profile: Profile = {
+        id: user.id,
+        username: user.username,
+        level: (user.level as any) || 'user',
+        status: 'active',
+        first_name: user.first_name ?? null,
+        last_name: user.last_name ?? null,
+        email: user.email ?? null,
+        phone: (user as any).phone ?? null,
+        avatar_url: user.avatar_url ?? null,
+        address: {
+          house_number: null,
+          village: null,
+          soi: null,
+          road: null,
+          sub_district: null,
+          district: null,
+          province: null,
+          postal_code: null,
+        },
+        legacy_needs_email: false,
+        email_verified_at: null,
+        has_bank_account: false,
+        shop: null,
+      };
+
+      setSessionFromFlow(profile);
       setPassword('');
 
-      if (result.step === 'trusted') {
-        // Trusted device: session already installed by loginStart, no OTP needed.
-        setSessionFromFlow(result.profile);
-        router.replace('/home');
-        return;
-      }
-
-      if (result.step === 'add_email') {
-        router.replace({ pathname: '/login/add-email' as any, params: { challenge_id: result.challenge_id } });
-        return;
-      }
-
-      router.replace({
-        pathname: '/login/verify-otp' as any,
-        params: {
-          mode: 'login',
-          challenge_id: result.challenge_id,
-          email: result.email,
-          masked_email: result.masked_email,
+      Alert.alert('สำเร็จ', 'เข้าสู่ระบบเรียบร้อยแล้วครับ!', [
+        {
+          text: 'ตกลง',
+          onPress: () => {
+            if (profile.level === 'admin') {
+              router.replace('/admin');
+            } else {
+              router.replace('/account');
+            }
+          },
         },
-      });
-    } catch (error) {
-      Alert.alert('ล้มเหลว', toThaiMessage(error));
+      ]);
+    } catch (error: any) {
+      Alert.alert('ล้มเหลว', error.message || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
     } finally {
       loadingRef.current = false;
       setLoading(false);
