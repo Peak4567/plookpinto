@@ -53,8 +53,14 @@
         {
           "color": "#5b8c4d"
         }
-      ]
+      ],
+      "expo-updates"
     ],
+    "updates": {
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "experiments": {
       "typedRoutes": true
     }

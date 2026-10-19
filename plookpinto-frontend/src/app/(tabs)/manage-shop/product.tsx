@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { ReviewList } from '../../../components/ReviewList';
 import { StarRating } from '../../../components/StarRating';
+import PurchaseModal from '../../../components/PurchaseModal';
 import { useCart } from '../../../context/CartContext';
 import { getProductReviews, type ReviewItem, type ReviewSummary } from '../../../lib/api/reviews';
 import { toThaiMessage } from '../../../lib/errors';
@@ -66,6 +67,7 @@ export default function ProductDetailScreen() {
   const [qty, setQty] = useState(1);
   const [liked, setLiked] = useState(false);
   const [product, setProduct] = useState<ProductData | null>(buildParamProduct());
+  const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(!product);
   const [notFound, setNotFound] = useState(!product && !id);
   // true only once a fresh row for the CURRENT id has been successfully fetched.
@@ -455,10 +457,7 @@ export default function ProductDetailScreen() {
             disabled={actionsDisabled}
             style={actionsDisabled ? { opacity: 0.5 } : undefined}
             onPress={() => {
-              const { addedQty } = handleAddToCart();
-              if (addedQty >= qty) {
-                router.push('/cart');
-              }
+              setIsPurchaseModalOpen(true);
             }}
           >
             <Text className="font-ibm-bold text-white text-sm">
@@ -467,6 +466,26 @@ export default function ProductDetailScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Buy Product Direct Modal */}
+      {product && (
+        <PurchaseModal
+          visible={isPurchaseModalOpen}
+          product={{
+            id: product.id,
+            name: product.name,
+            price: product.price,
+            image_url: product.image_url,
+            shop_name: product.shop_name || 'ร้านค้า PlookPinto',
+            stock: product.stock,
+          }}
+          initialQty={qty}
+          onClose={() => setIsPurchaseModalOpen(false)}
+          onSuccess={() => {
+            setIsPurchaseModalOpen(false);
+          }}
+        />
+      )}
     </View>
   );
 }

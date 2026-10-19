@@ -2,8 +2,10 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React from 'react';
 import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useAppUpdate } from '../../../components/AppUpdateGate';
 import { useAuth } from '../../../context/AuthContext';
 import { useCart } from '../../../context/CartContext';
+import { getCurrentAppVersion } from '../../../lib/appUpdate';
 
 type SettingsItem = { id: string; title: string; icon: any; href?: string };
 
@@ -24,6 +26,7 @@ const PREFERENCE_ITEMS: SettingsItem[] = [
 ];
 
 const SUPPORT_ITEMS: SettingsItem[] = [
+  { id: 'updates', title: 'ตรวจสอบการอัปเดต (Check for Updates)', icon: 'refresh' },
   { id: 'help', title: 'ศูนย์ช่วยเหลือ', icon: 'support', href: '/help-center' },
   { id: 'rules', title: 'ข้อกำหนดการใช้งาน', icon: 'gavel', href: '/legal/terms' },
   { id: 'policy', title: 'นโยบาย PlookPinto', icon: 'file-text-o', href: '/legal/privacy' },
@@ -31,7 +34,15 @@ const SUPPORT_ITEMS: SettingsItem[] = [
   { id: 'about', title: 'เกี่ยวกับ', icon: 'info-circle' },
 ];
 
-function SettingsGroup({ items, notReady }: { items: SettingsItem[]; notReady: (title: string) => void }) {
+function SettingsGroup({
+  items,
+  onPressItem,
+  versionText,
+}: {
+  items: SettingsItem[];
+  onPressItem: (item: SettingsItem) => void;
+  versionText?: string;
+}) {
   return (
     <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
       {items.map((item, index) => {
@@ -40,15 +51,20 @@ function SettingsGroup({ items, notReady }: { items: SettingsItem[]; notReady: (
             className={`flex-row items-center justify-between p-3.5 active:bg-slate-50 ${
               index !== items.length - 1 ? 'border-b border-slate-100' : ''
             }`}
-            onPress={item.href ? undefined : () => notReady(item.title)}
+            onPress={item.href ? undefined : () => onPressItem(item)}
           >
-            <View className="flex-row items-center">
+            <View className="flex-row items-center flex-1 mr-2">
               <View className="w-6 items-center">
                 <FontAwesome name={item.icon} size={16} color="#5b8c4d" />
               </View>
               <Text className="text-xs font-ibm-bold text-slate-800 ml-2.5">{item.title}</Text>
             </View>
-            <FontAwesome name="chevron-right" size={12} color="#b1c2a3" />
+            <View className="flex-row items-center">
+              {item.id === 'updates' && versionText && (
+                <Text className="text-[11px] font-ibm text-slate-400 mr-2">{versionText}</Text>
+              )}
+              <FontAwesome name="chevron-right" size={12} color="#b1c2a3" />
+            </View>
           </TouchableOpacity>
         );
 
@@ -66,8 +82,25 @@ function SettingsGroup({ items, notReady }: { items: SettingsItem[]; notReady: (
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { checkUpdate } = useAppUpdate();
+  const currentVersion = getCurrentAppVersion();
 
   const notReady = (title: string) => Alert.alert(title, 'ฟีเจอร์นี้กำลังอยู่ระหว่างการพัฒนาครับ');
+
+  const handlePressItem = (item: SettingsItem) => {
+    if (item.id === 'updates') {
+      checkUpdate(true);
+      return;
+    }
+    if (item.id === 'about') {
+      Alert.alert(
+        'เกี่ยวกับ PlookPinto',
+        `PlookPinto v${currentVersion}\nแพลตฟอร์มสินค้าเกษตรและอาหารสดออนไลน์เพื่อชุมชน\nระบบรองรับการอัปเดตแบบอัตโนมัติ (OTA Sync & Version Management)`
+      );
+      return;
+    }
+    notReady(item.title);
+  };
 
   const { clearCart } = useCart();
   const { signOut } = useAuth();
@@ -138,9 +171,9 @@ export default function SettingsScreen() {
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <SettingsGroup items={ACCOUNT_ITEMS} notReady={notReady} />
-        <SettingsGroup items={PREFERENCE_ITEMS} notReady={notReady} />
-        <SettingsGroup items={SUPPORT_ITEMS} notReady={notReady} />
+        <SettingsGroup items={ACCOUNT_ITEMS} onPressItem={handlePressItem} />
+        <SettingsGroup items={PREFERENCE_ITEMS} onPressItem={handlePressItem} />
+        <SettingsGroup items={SUPPORT_ITEMS} onPressItem={handlePressItem} versionText={`v${currentVersion}`} />
 
         <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
           <TouchableOpacity
@@ -161,6 +194,11 @@ export default function SettingsScreen() {
           >
             <Text className="text-xs font-ibm-bold text-red-500">ออกจากระบบทุกอุปกรณ์</Text>
           </TouchableOpacity>
+        </View>
+
+        <View className="items-center mt-6 mb-4">
+          <Text className="text-[11px] font-ibm text-slate-400">PlookPinto Application v{currentVersion}</Text>
+          <Text className="text-[10px] font-ibm text-slate-300 mt-0.5">ระบบอัปเดตแบบ OTA และซิงค์เวอร์ชันอัตโนมัติ</Text>
         </View>
       </ScrollView>
     </View>

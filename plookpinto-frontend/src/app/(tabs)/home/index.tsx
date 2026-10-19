@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
 import Header from '../../../components/Header';
+import ProductSlideSheet, { ProductSlideSheetItem } from '../../../components/ProductSlideSheet';
+import PurchaseModal from '../../../components/PurchaseModal';
 import { useCart } from '../../../context/CartContext';
 import { getShopRatings } from '../../../lib/api/reviews';
 import { openProductDetail } from '../../../lib/navigation';
@@ -50,24 +52,24 @@ const MOCK_ADS: Ad[] = [
 ];
 
 const QUICK_ICONS = [
-  { icon: 'tags',        label: 'ดีลเด็ด',  route: null },
-  { icon: 'truck',       label: 'ส่งฟรี',    route: null },
-  { icon: 'leaf',        label: 'สินค้าสด',  route: null },
+  { icon: 'tags',        label: 'ดีลเด็ด',  route: '/(tabs)/promotions' },
+  { icon: 'truck',       label: 'ส่งฟรี',    route: '/(tabs)/search' },
+  { icon: 'leaf',        label: 'สินค้าสด',  route: '/(tabs)/search' },
   { icon: 'play-circle', label: 'วิดีโอ',    route: '/(tabs)/video' },
-  { icon: 'th-large',   label: 'หมวดหมู่',  route: null },
+  { icon: 'th-large',   label: 'หมวดหมู่',  route: '/(tabs)/search' },
 ];
 
 const CATEGORIES = [
-  { icon: 'leaf',             label: 'ผัก' },
-  { icon: 'lemon-o',          label: 'ผลไม้' },
-  { icon: 'shopping-basket',  label: 'ธัญพืช' },
-  { icon: 'flask',            label: 'สมุนไพร' },
-  { icon: 'tint',             label: 'ไข่/นม' },
-  { icon: 'pagelines',        label: 'ต้นกล้า' },
-  { icon: 'recycle',          label: 'ปุ๋ย' },
-  { icon: 'wrench',           label: 'เครื่องมือ' },
-  { icon: 'archive',          label: 'แปรรูป' },
-  { icon: 'th-large',         label: 'อื่นๆ' },
+  { icon: 'leaf',            label: 'ผัก' },
+  { icon: 'lemon-o',         label: 'ผลไม้' },
+  { icon: 'shopping-basket', label: 'ธัญพืช' },
+  { icon: 'flask',           label: 'สมุนไพร' },
+  { icon: 'tint',            label: 'ไข่/นม' },
+  { icon: 'pagelines',       label: 'ต้นกล้า' },
+  { icon: 'recycle',         label: 'ปุ๋ย' },
+  { icon: 'wrench',          label: 'เครื่องมือ' },
+  { icon: 'archive',         label: 'แปรรูป' },
+  { icon: 'th-large',        label: 'อื่นๆ' },
 ] as const;
 
 // Placeholder shop cards (no shop_id). They carry no rating: ratings shown in the app are real only
@@ -218,9 +220,52 @@ export default function HomeScreen() {
     return () => { if (autoScrollRef.current) clearInterval(autoScrollRef.current); };
   }, [ads]);
 
+  const [selectedSlideProduct, setSelectedSlideProduct] = useState<Product | null>(null);
+  const [isSlideSheetVisible, setIsSlideSheetVisible] = useState(false);
+  const [purchaseModalProduct, setPurchaseModalProduct] = useState<any>(null);
+  const [purchaseModalQty, setPurchaseModalQty] = useState(1);
+  const [isPurchaseModalVisible, setIsPurchaseModalVisible] = useState(false);
+
+  const handleOpenSlideSheet = (item: Product) => {
+    setSelectedSlideProduct(item);
+    setIsSlideSheetVisible(true);
+  };
+
+  const handleSlideAddToCart = (item: ProductSlideSheetItem, qty: number, variant: any) => {
+    const finalPrice = Math.round(item.price * (variant?.priceMultiplier ?? 1));
+    const variantName = variant?.name ? `${item.name} (${variant.name})` : item.name;
+    addItem({
+      product_id: item.id,
+      name: variantName,
+      price: finalPrice,
+      image_url: item.image_url,
+    });
+    Alert.alert('เพิ่มลงตะกร้าแล้ว', `${variantName} จำนวน ${qty} ชิ้น รวม ฿${(finalPrice * qty).toLocaleString()}`);
+  };
+
+  const handleSlideBuyNow = (item: ProductSlideSheetItem, qty: number, variant: any) => {
+    setIsSlideSheetVisible(false);
+    const finalPrice = Math.round(item.price * (variant?.priceMultiplier ?? 1));
+    const variantName = variant?.name ? `${item.name} (${variant.name})` : item.name;
+    setPurchaseModalProduct({
+      id: item.id,
+      name: variantName,
+      price: finalPrice,
+      image_url: item.image_url,
+      shop_name: item.shop_name,
+      stock: item.stock ?? 99,
+    });
+    setPurchaseModalQty(qty);
+    setIsPurchaseModalVisible(true);
+  };
+
+  const handleSlideViewDetail = (item: ProductSlideSheetItem) => {
+    setIsSlideSheetVisible(false);
+    openProductDetail(router, item as Product);
+  };
+
   const handleAddToCart = (item: Product) => {
-    addItem({ product_id: item.id, name: item.name, price: item.price, image_url: item.image_url });
-    Alert.alert('เพิ่มลงตะกร้าแล้ว', item.name);
+    handleOpenSlideSheet(item);
   };
 
   return (
@@ -378,19 +423,33 @@ export default function HomeScreen() {
         <View className="h-2" />
 
         {/* ── Categories ── */}
-        <View className="bg-white px-4 pt-3 pb-2">
-          <SectionHeader title="หมวดหมู่สินค้า" />
-          <View className="flex-row flex-wrap">
+        <View className="bg-white pb-2.5">
+          <SectionHeader
+            title="หมวดหมู่สินค้า"
+            onPress={() => router.push('/(tabs)/search' as any)}
+          />
+          <View className="flex-row flex-wrap justify-between px-4 mt-1">
             {CATEGORIES.map((cat) => (
               <TouchableOpacity
                 key={cat.label}
+                activeOpacity={0.7}
+                onPress={() => router.push({ pathname: '/search/results', params: { q: cat.label } })}
                 className="items-center mb-3"
                 style={{ width: (SCREEN_WIDTH - 32) / 5 }}
               >
-                <View className="w-12 h-12 rounded-xl bg-[#f5f5f5] items-center justify-center mb-1">
+                <View
+                  style={{ width: 46, height: 46 }}
+                  className="rounded-2xl bg-[#f2f7ef] border border-[#d8e8ce] items-center justify-center mb-1.5"
+                >
                   <FontAwesome name={cat.icon as any} size={20} color="#5b8c4d" />
                 </View>
-                <Text className="font-ibm text-slate-500" style={{ fontSize: 10 }}>{cat.label}</Text>
+                <Text
+                  className="font-ibm-bold text-slate-700 text-center"
+                  style={{ fontSize: 11 }}
+                  numberOfLines={1}
+                >
+                  {cat.label}
+                </Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -470,7 +529,7 @@ export default function HomeScreen() {
                   key={item.id}
                   style={{ width: CARD_WIDTH, marginBottom: 12 }}
                   activeOpacity={0.85}
-                  onPress={() => openProductDetail(router, item)}
+                  onPress={() => handleOpenSlideSheet(item)}
                 >
                   {item.image_url ? (
                     <Image
@@ -511,8 +570,8 @@ export default function HomeScreen() {
                         ฿{Number(item.price).toLocaleString()}
                       </Text>
                       <TouchableOpacity
-                        onPress={() => handleAddToCart(item)}
-                        className="bg-[#f5f5f5] rounded-full w-6 h-6 items-center justify-center"
+                        onPress={() => handleOpenSlideSheet(item)}
+                        className="bg-[#eaf4e2] rounded-full w-6 h-6 items-center justify-center"
                       >
                         <FontAwesome name="plus" size={10} color="#5b8c4d" />
                       </TouchableOpacity>
@@ -524,6 +583,28 @@ export default function HomeScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* ── Slide Sheet Menu for Popular Products ── */}
+      <ProductSlideSheet
+        visible={isSlideSheetVisible}
+        product={selectedSlideProduct}
+        onClose={() => setIsSlideSheetVisible(false)}
+        onAddToCart={handleSlideAddToCart}
+        onBuyNow={handleSlideBuyNow}
+        onViewDetail={handleSlideViewDetail}
+      />
+
+      {/* ── Direct Purchase Modal with Thai QR Payment ── */}
+      <PurchaseModal
+        visible={isPurchaseModalVisible}
+        product={purchaseModalProduct}
+        initialQty={purchaseModalQty}
+        onClose={() => setIsPurchaseModalVisible(false)}
+        onSuccess={() => {
+          setIsPurchaseModalVisible(false);
+          Alert.alert('ชำระเงินสำเร็จ', 'คำสั่งซื้อของคุณได้รับการยืนยันแล้ว ร้านค้าจะเริ่มจัดส่งให้คุณโดยเร็วที่สุด');
+        }}
+      />
 
       <BottomNavigation />
     </View>

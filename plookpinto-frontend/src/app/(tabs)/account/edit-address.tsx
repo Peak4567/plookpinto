@@ -70,7 +70,7 @@ export default function EditAddressScreen() {
       return;
     }
     if (!houseNumber.trim() || !subDistrict.trim() || !district.trim() || !province.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกที่อยู่ให้ครบทุกช่องด้วยครับ พีค');
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกข้อมูลที่อยู่ให้ครบถ้วน');
       return;
     }
 
@@ -82,6 +82,17 @@ export default function EditAddressScreen() {
 
     setIsSaving(true);
     try {
+      const fullAddressString = [
+        `บ้านเลขที่ ${houseNumber.trim()}`,
+        village.trim() ? `หมู่บ้าน/อาคาร ${village.trim()}` : null,
+        soi.trim() ? `ซอย ${soi.trim()}` : null,
+        road.trim() ? `ถนน ${road.trim()}` : null,
+        `ต./แขวง ${subDistrict.trim()}`,
+        `อ./เขต ${district.trim()}`,
+        `จ. ${province.trim()}`,
+        trimmedPostal || null,
+      ].filter(Boolean).join(' ');
+
       const { data: updated, error } = await supabase
         .from('users')
         .update({
@@ -93,6 +104,7 @@ export default function EditAddressScreen() {
           district: district.trim(),
           province: province.trim(),
           postal_code: trimmedPostal || null,
+          address: fullAddressString,
         })
         .eq('id', profile.id)
         .select('id')
@@ -101,13 +113,12 @@ export default function EditAddressScreen() {
       if (error) {
         throw new Error(error.message);
       }
-      // RLS or a missing row makes the update affect 0 rows without an error
       if (!updated) {
         throw new Error('ไม่พบบัญชีผู้ใช้ ไม่สามารถบันทึกที่อยู่ได้');
       }
 
       await refreshProfile();
-      Alert.alert('สำเร็จ', 'บันทึกที่อยู่จัดส่งเรียบร้อยแล้ว!', [
+      Alert.alert('สำเร็จ ✨', 'บันทึกที่อยู่จัดส่งเรียบร้อยแล้ว!', [
         { text: 'ตกลง', onPress: () => router.back() },
       ]);
     } catch (error) {

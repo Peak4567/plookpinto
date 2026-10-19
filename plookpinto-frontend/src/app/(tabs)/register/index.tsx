@@ -3,8 +3,8 @@ import { Link, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
-import { registerUser } from '../../../lib/auth';
 import { getCurrentLegalDocuments } from '../../../lib/api/legal';
+import { registerUser } from '../../../lib/auth';
 import { isValidEmail } from '../../../lib/validate';
 import type { Profile } from '../../../types/api';
 
@@ -289,9 +289,8 @@ export default function RegisterScreen() {
           </View>
 
           <TouchableOpacity
-            className={`rounded-xl py-3 items-center justify-center ${
-              loading || !consentTicked || legalLoading || legalError ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
-            }`}
+            className={`rounded-xl py-3 items-center justify-center ${loading || !consentTicked || legalLoading || legalError ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+              }`}
             onPress={handleRegister}
             disabled={loading || !consentTicked || legalLoading || !!legalError}
             accessibilityRole="button"

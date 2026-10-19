@@ -1,35 +1,66 @@
+import { FontAwesome } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Image, Linking, Modal, Text, TouchableOpacity, View } from 'react-native';
-import { compareVersions, fetchVersionPolicy, getInstalledVersion, VersionPolicy } from '../lib/version';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  AppState,
+  BackHandler,
+  Image,
+  Modal,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {
+  AppUpdateInfo,
+  checkAppUpdate,
+  downloadAndApplyOtaUpdate,
+  getCurrentAppVersion,
+  isOtaSupported,
+  openStoreOrDownload,
+} from '../lib/appUpdate';
 
 const DISMISSED_VERSION_KEY = 'plookpinto_dismissed_update';
 const FOREGROUND_CHECK_THROTTLE_MS = 10 * 60 * 1000;
-const DEFAULT_STORE_URL = 'https://play.google.com/store/apps/details?id=com.peak.plookpinto';
-const MARKET_URL = 'market://details?id=com.peak.plookpinto';
 
-async function openStore(storeUrl: string | null) {
-  const httpsUrl = storeUrl && storeUrl.startsWith('https://') ? storeUrl : DEFAULT_STORE_URL;
-  const marketUrl = storeUrl && storeUrl.startsWith('market://') ? storeUrl : MARKET_URL;
-
-  // `Linking.canOpenURL('market://…')` can report false on Android 11+ without a matching
-  // <queries> manifest entry even though the Play Store app can actually handle it, so we try
-  // opening it directly and only fall back to the https URL if that throws.
-  try {
-    await Linking.openURL(marketUrl);
-    return;
-  } catch {
-    // fall through to https
-  }
-
-  try {
-    await Linking.openURL(httpsUrl);
-  } catch {
-    // nothing more we can do
-  }
+interface AppUpdateContextValue {
+  checking: boolean;
+  updateInfo: AppUpdateInfo | null;
+  isOtaAvailable: boolean;
+  checkUpdate: (isManual?: boolean) => Promise<AppUpdateInfo>;
+  applyOta: () => Promise<void>;
+  showUpdateModal: () => void;
+  hideUpdateModal: () => void;
 }
 
-function ForceUpdateScreen({ policy, onOpenStore }: { policy: VersionPolicy; onOpenStore: () => void }) {
+const AppUpdateContext = createContext<AppUpdateContextValue>({
+  checking: false,
+  updateInfo: null,
+  isOtaAvailable: false,
+  checkUpdate: async () => ({
+    hasUpdate: false,
+    type: 'none',
+    isOta: false,
+    currentVersion: '1.0.0',
+    latestVersion: '1.0.0',
+    message: null,
+    storeUrl: null,
+  }),
+  applyOta: async () => {},
+  showUpdateModal: () => {},
+  hideUpdateModal: () => {},
+});
+
+export const useAppUpdate = () => useContext(AppUpdateContext);
+
+function ForceUpdateScreen({
+  updateInfo,
+  onOpenStore,
+}: {
+  updateInfo: AppUpdateInfo;
+  onOpenStore: () => void;
+}) {
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => subscription.remove();
@@ -37,50 +68,120 @@ function ForceUpdateScreen({ policy, onOpenStore }: { policy: VersionPolicy; onO
 
   return (
     <View className="flex-1 bg-white items-center justify-center px-8">
-      <Image
-        source={require('../assets/images/logo.png')}
-        style={{ width: 96, height: 96, marginBottom: 24 }}
-        resizeMode="contain"
-        accessibilityLabel="PlookPinto"
-      />
-      <Text className="font-ibm-bold text-lg text-slate-800 text-center mb-2">กรุณาอัปเดตแอป</Text>
-      <Text className="font-ibm text-sm text-slate-500 text-center mb-8">
-        {policy.message ?? 'เวอร์ชันนี้ของแอปไม่สามารถใช้งานได้แล้ว กรุณาอัปเดตเป็นเวอร์ชันล่าสุดเพื่อใช้งานต่อ'}
+      <View className="w-20 h-20 rounded-3xl bg-[#eaf4e2] items-center justify-center mb-6">
+        <FontAwesome name="shield" size={42} color="#5b8c4d" />
+      </View>
+      <Text className="font-ibm-bold text-xl text-slate-800 text-center mb-2">กรุณาอัปเดตแอปพลิเคชัน</Text>
+      <View className="flex-row items-center bg-amber-50 px-3 py-1.5 rounded-full border border-amber-200 mb-4">
+        <FontAwesome name="exclamation-circle" size={12} color="#d97706" />
+        <Text className="font-ibm-bold text-xs text-amber-800 ml-1.5">
+          จำเป็นต้องอัปเดตเป็นเวอร์ชัน {updateInfo.latestVersion}
+        </Text>
+      </View>
+      <Text className="font-ibm text-sm text-slate-500 text-center mb-8 leading-6">
+        {updateInfo.message ?? 'เวอร์ชันนี้ของแอปหมดอายุหรือไม่สามารถใช้งานได้แล้ว กรุณาอัปเดตเป็นเวอร์ชันล่าสุดเพื่อความปลอดภัยและประสิทธิภาพการทำงาน'}
       </Text>
-      <TouchableOpacity onPress={onOpenStore} className="bg-[#5b8c4d] px-8 py-4 rounded-xl w-full items-center">
+      <TouchableOpacity
+        onPress={onOpenStore}
+        activeOpacity={0.85}
+        className="bg-[#5b8c4d] px-8 py-4 rounded-2xl w-full items-center shadow-sm"
+      >
         <Text className="font-ibm-bold text-base text-white">อัปเดตตอนนี้</Text>
       </TouchableOpacity>
     </View>
   );
 }
 
-function SoftUpdateModal({
+function InAppUpdateModal({
   visible,
-  policy,
-  onUpdate,
+  updateInfo,
+  isApplyingOta,
+  onApplyOta,
+  onOpenStore,
   onDismiss,
 }: {
   visible: boolean;
-  policy: VersionPolicy;
-  onUpdate: () => void;
+  updateInfo: AppUpdateInfo | null;
+  isApplyingOta: boolean;
+  onApplyOta: () => void;
+  onOpenStore: () => void;
   onDismiss: () => void;
 }) {
+  if (!updateInfo) return null;
+
+  const isOta = updateInfo.isOta;
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
-      <View className="flex-1 items-center justify-center px-8" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
-        <View className="bg-white rounded-2xl p-6 w-full">
-          <Text className="font-ibm-bold text-base text-slate-800 mb-2">มีอัปเดตใหม่</Text>
-          <Text className="font-ibm text-sm text-slate-500 mb-6">
-            {policy.message ?? 'มีเวอร์ชันใหม่ของแอป PlookPinto พร้อมให้อัปเดตแล้ว'}
-          </Text>
-          <View className="flex-row" style={{ gap: 12 }}>
-            <TouchableOpacity onPress={onDismiss} className="flex-1 bg-slate-100 py-3 rounded-xl items-center">
-              <Text className="font-ibm-bold text-sm text-slate-600">ไว้ทีหลัง</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={onUpdate} className="flex-1 bg-[#5b8c4d] py-3 rounded-xl items-center">
-              <Text className="font-ibm-bold text-sm text-white">อัปเดต</Text>
-            </TouchableOpacity>
+      <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
+        <View className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-xl border border-slate-100">
+          {/* Header Icon */}
+          <View className="items-center mb-4">
+            <View
+              className={`w-16 h-16 rounded-2xl items-center justify-center ${
+                isOta ? 'bg-[#eaf4e2]' : 'bg-emerald-50'
+              }`}
+            >
+              <FontAwesome
+                name={isOta ? 'cloud-download' : 'arrow-circle-up'}
+                size={32}
+                color={isOta ? '#5b8c4d' : '#059669'}
+              />
+            </View>
           </View>
+
+          {/* Title & Badge */}
+          <View className="items-center mb-3">
+            <Text className="font-ibm-bold text-lg text-slate-800 text-center">
+              {isOta ? 'มีการอัปเดตพร้อมใช้งาน (OTA)' : 'มีเวอร์ชันใหม่พร้อมใช้งาน'}
+            </Text>
+            <View className="flex-row items-center mt-1.5 px-3 py-1 bg-slate-100 rounded-full">
+              <Text className="font-ibm text-xs text-slate-500">
+                เวอร์ชันปัจจุบัน: <Text className="font-ibm-bold text-slate-700">{updateInfo.currentVersion}</Text>
+              </Text>
+              <FontAwesome name="arrow-right" size={10} color="#94a3b8" style={{ marginHorizontal: 6 }} />
+              <Text className="font-ibm-bold text-xs text-[#5b8c4d]">{updateInfo.latestVersion}</Text>
+            </View>
+          </View>
+
+          {/* Message / Changelog */}
+          <View className="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 mb-6">
+            <Text className="font-ibm text-xs text-slate-600 leading-5 text-center">
+              {updateInfo.message ||
+                (isOta
+                  ? 'ระบบดาวน์โหลดชุดคำสั่งอัปเดตเวอร์ชันใหม่ล่าสุดเรียบร้อยแล้ว กดปุ่มด้านล่างเพื่อเริ่มใช้งานทันที'
+                  : 'มีเวอร์ชันใหม่ของ PlookPinto พร้อมให้คุณอัปเดตเพื่อรับฟีเจอร์ใหม่และประสบการณ์ที่ดียิ่งขึ้น')}
+            </Text>
+          </View>
+
+          {/* Action Buttons */}
+          {isApplyingOta ? (
+            <View className="py-3 items-center">
+              <ActivityIndicator size="small" color="#5b8c4d" />
+              <Text className="font-ibm-bold text-xs text-[#5b8c4d] mt-2">กำลังรีสตาร์ทเพื่อใช้งานเวอร์ชันใหม่...</Text>
+            </View>
+          ) : (
+            <View style={{ gap: 10 }}>
+              <TouchableOpacity
+                onPress={isOta ? onApplyOta : onOpenStore}
+                activeOpacity={0.85}
+                className="bg-[#5b8c4d] py-3.5 rounded-2xl items-center flex-row justify-center active:bg-[#4a733e]"
+              >
+                <FontAwesome name={isOta ? 'refresh' : 'download'} size={14} color="white" style={{ marginRight: 8 }} />
+                <Text className="font-ibm-bold text-sm text-white">
+                  {isOta ? 'อัปเดตและเริ่มใหม่ทันที' : 'ดาวน์โหลดและอัปเดต'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={onDismiss}
+                activeOpacity={0.7}
+                className="bg-slate-100 py-3 rounded-2xl items-center active:bg-slate-200"
+              >
+                <Text className="font-ibm-bold text-xs text-slate-600">ไว้ทีหลัง</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       </View>
     </Modal>
@@ -88,88 +189,132 @@ function SoftUpdateModal({
 }
 
 export function AppUpdateGate({ children }: { children: React.ReactNode }) {
-  const [policy, setPolicy] = useState<VersionPolicy | null>(null);
-  const [checked, setChecked] = useState(false);
-  const [softModalVisible, setSoftModalVisible] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [isApplyingOta, setIsApplyingOta] = useState(false);
   const lastCheckRef = useRef<number>(0);
-  const [installedVersion] = useState(() => getInstalledVersion());
+
+  const runCheck = useCallback(async (isManual: boolean = false): Promise<AppUpdateInfo> => {
+    const now = Date.now();
+    if (!isManual && now - lastCheckRef.current < FOREGROUND_CHECK_THROTTLE_MS) {
+      return (
+        updateInfo ?? {
+          hasUpdate: false,
+          type: 'none',
+          isOta: false,
+          currentVersion: getCurrentAppVersion(),
+          latestVersion: getCurrentAppVersion(),
+          message: null,
+          storeUrl: null,
+        }
+      );
+    }
+    lastCheckRef.current = now;
+
+    setChecking(true);
+    try {
+      const result = await checkAppUpdate({ isManual });
+      setUpdateInfo(result);
+
+      if (result.hasUpdate) {
+        if (result.type === 'remote_forced') {
+          // Forced update blocks screen unconditionally
+          setModalVisible(false);
+        } else if (result.type === 'ota') {
+          // OTA update ready
+          setModalVisible(true);
+        } else if (result.type === 'remote_flexible') {
+          // Check if previously dismissed
+          try {
+            const dismissed = await AsyncStorage.getItem(DISMISSED_VERSION_KEY);
+            if (isManual || dismissed !== result.latestVersion) {
+              setModalVisible(true);
+            }
+          } catch {
+            setModalVisible(true);
+          }
+        }
+      } else if (isManual) {
+        Alert.alert('เวอร์ชันล่าสุดแล้ว', `คุณกำลังใช้งานแอปพลิเคชัน PlookPinto เวอร์ชันล่าสุด (v${result.currentVersion}) อยู่แล้ว`);
+      }
+      return result;
+    } finally {
+      setChecking(false);
+    }
+  }, [updateInfo]);
 
   useEffect(() => {
-    const runCheck = async (force: boolean) => {
-      const now = Date.now();
-      if (!force && now - lastCheckRef.current < FOREGROUND_CHECK_THROTTLE_MS) return;
-      lastCheckRef.current = now;
+    // Check update on launch
+    runCheck(false);
 
-      const { ok, policy: fetched } = await fetchVersionPolicy();
-      setChecked(true);
-
-      // A failed fetch (network/Supabase error) must not clear whatever policy we already had —
-      // otherwise a user who is offline right after a force-block was set could slip past it.
-      if (!ok) return;
-
-      setPolicy(fetched);
-      if (!fetched) return;
-
-      if (fetched.latest && compareVersions(installedVersion, fetched.latest) < 0) {
-        try {
-          const dismissed = await AsyncStorage.getItem(DISMISSED_VERSION_KEY);
-          if (dismissed !== fetched.latest) {
-            setSoftModalVisible(true);
-          }
-        } catch {
-          setSoftModalVisible(true);
-        }
-      }
-    };
-
-    runCheck(true);
-
+    // Check update when app returns to foreground
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         runCheck(false);
       }
     });
     return () => subscription.remove();
-  }, [installedVersion]);
+  }, [runCheck]);
 
-  const isBlocked =
-    !!policy?.minSupported && compareVersions(installedVersion, policy.minSupported) < 0;
+  const handleApplyOta = useCallback(async () => {
+    setIsApplyingOta(true);
+    try {
+      await downloadAndApplyOtaUpdate();
+    } catch (err) {
+      setIsApplyingOta(false);
+      Alert.alert('เกิดข้อผิดพลาด', 'ไม่สามารถดาวน์โหลดหรือติดตั้ง OTA Update ได้ กรุณาลองใหม่อีกครั้ง');
+    }
+  }, []);
 
   const handleOpenStore = useCallback(() => {
-    openStore(policy?.storeUrl ?? null);
-  }, [policy]);
+    setModalVisible(false);
+    openStoreOrDownload(updateInfo?.storeUrl ?? null);
+  }, [updateInfo]);
 
-  const handleSoftUpdate = useCallback(() => {
-    setSoftModalVisible(false);
-    openStore(policy?.storeUrl ?? null);
-  }, [policy]);
-
-  const handleSoftDismiss = useCallback(async () => {
-    setSoftModalVisible(false);
-    if (policy?.latest) {
+  const handleDismiss = useCallback(async () => {
+    setModalVisible(false);
+    if (updateInfo?.latestVersion && updateInfo.type === 'remote_flexible') {
       try {
-        await AsyncStorage.setItem(DISMISSED_VERSION_KEY, policy.latest);
+        await AsyncStorage.setItem(DISMISSED_VERSION_KEY, updateInfo.latestVersion);
       } catch {
-        // ignore storage failures — the modal will simply reappear next check
+        // ignore storage errors
       }
     }
-  }, [policy]);
+  }, [updateInfo]);
 
-  if (checked && isBlocked && policy) {
-    return <ForceUpdateScreen policy={policy} onOpenStore={handleOpenStore} />;
+  const contextValue: AppUpdateContextValue = {
+    checking,
+    updateInfo,
+    isOtaAvailable: isOtaSupported(),
+    checkUpdate: runCheck,
+    applyOta: handleApplyOta,
+    showUpdateModal: () => setModalVisible(true),
+    hideUpdateModal: () => setModalVisible(false),
+  };
+
+  // Block screen if update is strictly forced
+  if (updateInfo?.hasUpdate && updateInfo.type === 'remote_forced') {
+    return (
+      <AppUpdateContext.Provider value={contextValue}>
+        <ForceUpdateScreen updateInfo={updateInfo} onOpenStore={handleOpenStore} />
+      </AppUpdateContext.Provider>
+    );
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      {children}
-      {policy && (
-        <SoftUpdateModal
-          visible={softModalVisible}
-          policy={policy}
-          onUpdate={handleSoftUpdate}
-          onDismiss={handleSoftDismiss}
+    <AppUpdateContext.Provider value={contextValue}>
+      <View style={{ flex: 1 }}>
+        {children}
+        <InAppUpdateModal
+          visible={modalVisible}
+          updateInfo={updateInfo}
+          isApplyingOta={isApplyingOta}
+          onApplyOta={handleApplyOta}
+          onOpenStore={handleOpenStore}
+          onDismiss={handleDismiss}
         />
-      )}
-    </View>
+      </View>
+    </AppUpdateContext.Provider>
   );
 }

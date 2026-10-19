@@ -101,65 +101,92 @@ export default function BankAccountScreen() {
           <ActivityIndicator size="small" color="#5b8c4d" />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-          <View className="bg-[#f1f5f2] rounded-xl p-3.5 flex-row items-start">
-            <FontAwesome name="info-circle" size={14} color="#5b8c4d" style={{ marginTop: 2 }} />
-            <Text className="font-ibm text-[11px] text-slate-600 ml-2 flex-1 leading-5">
-              ผู้ขาย: เงินขายสินค้าจะโอนเข้าบัญชีนี้{'\n'}ผู้ซื้อ: หากคำสั่งซื้อถูกยกเลิกหรือได้รับอนุมัติคืนเงิน เงินจะโอนคืนเข้าบัญชีนี้
+        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 50 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {/* Direct Payment Highlight Banner */}
+          <View className="bg-emerald-50 border border-emerald-200/90 rounded-2xl p-4 mb-4 flex-row items-start shadow-sm">
+            <View className="w-8 h-8 rounded-xl bg-emerald-500/15 items-center justify-center mr-3 mt-0.5">
+              <FontAwesome name="bolt" size={14} color="#059669" />
+            </View>
+            <View className="flex-1">
+              <Text className="font-ibm-bold text-xs text-emerald-900">
+                ระบบชำระเงินใหม่: สแกน QR CODE จ่ายตรงได้ทันที
+              </Text>
+              <Text className="font-ibm text-[11px] text-emerald-800 mt-1 leading-5">
+                เวลาซื้อสินค้า สามารถสแกน PromptPay QR หรือโมบายแบงก์กิ้งจ่ายเงินตรงได้ทันทีโดยไม่ต้องเติมเงินเข้ากระเป๋าอีกต่อไป{'\n'}
+                บัญชีธนาคารที่คุณระบุด้านล่างนี้ จะใช้สำหรับรับเงินค่าขายสินค้า (สำหรับผู้ขาย) หรือรับเงินคืนกรณีขอยกเลิกคำสั่งซื้อ
+              </Text>
+            </View>
+          </View>
+
+          {/* Form Card */}
+          <View className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-sm">
+            <Text className="font-ibm-bold text-xs text-slate-700 mb-2.5">เลือกธนาคารรับเงิน</Text>
+            <View className="flex-row flex-wrap mb-4">
+              {BANKS.map((bank) => {
+                const selected = bank.code === bankCode;
+                return (
+                  <TouchableOpacity
+                    key={bank.code}
+                    onPress={() => setBankCode(bank.code)}
+                    className={`rounded-2xl border px-4 py-2.5 mr-2 mb-2 flex-row items-center ${
+                      selected ? 'border-[#5b8c4d] bg-[#eef4ea]' : 'border-slate-200 bg-white'
+                    }`}
+                  >
+                    <View
+                      className={`w-3 h-3 rounded-full mr-2 ${
+                        selected ? 'bg-[#5b8c4d]' : 'bg-slate-300'
+                      }`}
+                    />
+                    <Text className={`text-xs ${selected ? 'font-ibm-bold text-[#365c2c]' : 'font-ibm text-slate-700'}`}>
+                      {bank.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View className="mb-4">
+              <Text className="font-ibm-bold text-xs text-slate-700 mb-1.5">หมายเลขบัญชีธนาคาร</Text>
+              <TextInput
+                value={accountNo}
+                onChangeText={(text) => setAccountNo(text.replace(/\D/g, '').slice(0, 15))}
+                placeholder="กรอกตัวเลข 10–15 หลัก (ไม่มีขีด)"
+                placeholderTextColor="#a0aec0"
+                keyboardType="number-pad"
+                maxLength={15}
+                className="bg-[#f8faf8] border border-slate-200 rounded-2xl px-4 py-3 font-ibm-bold text-sm text-slate-800"
+              />
+            </View>
+
+            <View className="mb-2">
+              <Text className="font-ibm-bold text-xs text-slate-700 mb-1.5">ชื่อบัญชีธนาคาร</Text>
+              <TextInput
+                value={accountName}
+                onChangeText={setAccountName}
+                placeholder="ชื่อ-นามสกุล ภาษาไทยหรืออังกฤษตรงกับสมุดบัญชี"
+                placeholderTextColor="#a0aec0"
+                className="bg-[#f8faf8] border border-slate-200 rounded-2xl px-4 py-3 font-ibm-bold text-sm text-slate-800"
+              />
+            </View>
+
+            <Text className="font-ibm text-[11px] text-slate-400 mt-2 leading-4">
+              🛡️ การเปลี่ยนแปลงบัญชีธนาคารรับเงินจะมีการยืนยันความปลอดภัยเพื่อปกป้องยอดเงินของคุณ
             </Text>
+
+            <TouchableOpacity
+              onPress={handleSave}
+              disabled={isSaving}
+              className={`mt-6 py-4 rounded-2xl items-center shadow-md ${
+                isSaving ? 'bg-slate-300' : 'bg-[#5b8c4d] active:bg-[#4a733e] shadow-emerald-700/20'
+              }`}
+            >
+              {isSaving ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text className="font-ibm-bold text-white text-base">บันทึกข้อมูลบัญชีธนาคาร</Text>
+              )}
+            </TouchableOpacity>
           </View>
-
-          <Text className="font-ibm-bold text-sm text-slate-800 mt-5 mb-2">ธนาคาร</Text>
-          <View className="flex-row flex-wrap">
-            {BANKS.map((bank) => {
-              const selected = bank.code === bankCode;
-              return (
-                <TouchableOpacity
-                  key={bank.code}
-                  onPress={() => setBankCode(bank.code)}
-                  className={`rounded-full border px-3.5 py-2 mr-2 mb-2 ${selected ? 'border-[#5b8c4d] bg-[#eef4ea]' : 'border-slate-200 bg-white'}`}
-                >
-                  <Text className={`text-xs ${selected ? 'font-ibm-bold text-[#365c2c]' : 'font-ibm text-slate-600'}`}>
-                    {bank.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <Text className="font-ibm-bold text-sm text-slate-800 mt-4 mb-2">เลขบัญชี</Text>
-          <TextInput
-            value={accountNo}
-            onChangeText={(text) => setAccountNo(text.replace(/\D/g, '').slice(0, 15))}
-            placeholder="ตัวเลข 10–15 หลัก"
-            placeholderTextColor="#a0aec0"
-            keyboardType="number-pad"
-            maxLength={15}
-            className="bg-white border border-slate-200 rounded-xl px-3.5 py-3 font-ibm-bold text-sm text-slate-800"
-          />
-
-          <Text className="font-ibm-bold text-sm text-slate-800 mt-4 mb-2">ชื่อบัญชี</Text>
-          <TextInput
-            value={accountName}
-            onChangeText={setAccountName}
-            placeholder="ชื่อ-นามสกุล ตรงกับสมุดบัญชี"
-            placeholderTextColor="#a0aec0"
-            className="bg-white border border-slate-200 rounded-xl px-3.5 py-3 font-ibm-bold text-sm text-slate-800"
-          />
-
-          <Text className="font-ibm text-[11px] text-slate-400 mt-3 leading-4">
-            การเปลี่ยนบัญชีธนาคารต้องยืนยันตัวตนด้วยรหัส OTP ทางอีเมล
-          </Text>
-
-          <TouchableOpacity
-            onPress={handleSave}
-            disabled={isSaving}
-            className={`mt-6 py-3.5 rounded-xl items-center ${isSaving ? 'bg-slate-300' : 'bg-[#5b8c4d]'}`}
-          >
-            {isSaving ? <ActivityIndicator size="small" color="#fff" /> : (
-              <Text className="font-ibm-bold text-white text-sm">บันทึกบัญชี</Text>
-            )}
-          </TouchableOpacity>
         </ScrollView>
       )}
       {stepUp.modal}
