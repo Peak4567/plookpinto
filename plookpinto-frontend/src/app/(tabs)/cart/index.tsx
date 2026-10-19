@@ -458,46 +458,46 @@ export default function CartScreen() {
           <Text className="font-ibm text-slate-800 text-base">รถเข็นสินค้า ({items.length})</Text>
         </View>
         <TouchableOpacity onPress={() => router.push('/(tabs)/home')}>
-          <Text className="font-ibm text-xs text-[#ee4d2d]">เลือกสินค้าเพิ่ม</Text>
+          <Text className="font-ibm text-xs text-[#2E7D32]">เลือกผลผลิตเพิ่ม</Text>
         </TouchableOpacity>
       </View>
 
       {items.length === 0 ? (
         <View className="flex-1 items-center justify-center px-8 bg-white">
-          <View className="w-24 h-24 rounded-full bg-slate-50 items-center justify-center mb-4 border border-slate-100">
-            <FontAwesome name="shopping-basket" size={40} color="#cbd5e1" />
+          <View className="w-24 h-24 rounded-full bg-[#E8F5E9] items-center justify-center mb-4 border border-[#C8E6C9]">
+            <FontAwesome name="shopping-basket" size={40} color="#2E7D32" />
           </View>
           <Text className="font-ibm text-slate-700 text-base mb-1">
-            รถเข็นของคุณยังว่างอยู่
+            รถเข็นผลผลิตของคุณยังว่างอยู่
           </Text>
           <Text className="font-ibm text-slate-400 text-xs text-center leading-5 mb-6">
             เลือกช้อปสินค้าผัก ผลไม้สดจากร้านปลูกปิ่นโต หรือร้านเกษตรวัยเยาได้เลย
           </Text>
           <TouchableOpacity
             onPress={() => router.push('/(tabs)/home')}
-            className="bg-[#ee4d2d] px-8 py-2.5 rounded-full shadow-xs active:opacity-90"
+            className="bg-[#2E7D32] px-8 py-2.5 rounded-full shadow-xs active:opacity-90"
           >
-            <Text className="font-ibm text-white text-xs">ไปช้อปปิ้งเลย</Text>
+            <Text className="font-ibm text-white text-xs">ไปชมแปลงผลผลิตเลย</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <>
           <ScrollView className="flex-1" contentContainerStyle={{ padding: 12, paddingBottom: 24 }}>
-            {/* Shopee Free Shipping / Voucher Banner */}
-            <View className="bg-[#fffbf8] border border-[#fbd3b6] rounded-xl px-3 py-2.5 mb-2.5 flex-row items-center">
-              <FontAwesome name="truck" size={13} color="#ee4d2d" />
-              <Text className="font-ibm text-[11px] text-[#ee4d2d] ml-2 flex-1">
+            {/* Organic Free Shipping / Voucher Banner */}
+            <View className="bg-[#E8F5E9] border border-[#C8E6C9] rounded-xl px-3 py-2.5 mb-2.5 flex-row items-center">
+              <FontAwesome name="truck" size={13} color="#2E7D32" />
+              <Text className="font-ibm text-[11px] text-[#2E7D32] ml-2 flex-1">
                 ส่งฟรีเมื่อรับที่โรงเรียน หรือรับโค้ดส่วนลดพิเศษจากร้านปลูกปิ่นโต
               </Text>
             </View>
 
             {/* Shop Section Header */}
             <View className="bg-white rounded-t-xl border border-b-0 border-slate-200 px-3 py-2.5 flex-row items-center">
-              <View className="bg-[#ee4d2d] px-1.5 py-0.5 rounded mr-1.5">
-                <Text className="text-[9px] font-ibm text-white">Mall</Text>
+              <View className="bg-[#1B5E20] px-1.5 py-0.5 rounded mr-1.5">
+                <Text className="text-[9px] font-ibm text-white">ทางการ</Text>
               </View>
-              <Text className="font-ibm text-xs text-slate-800 flex-1">ร้านปลูกปิ่นโต (Official Store)</Text>
-              <Text className="font-ibm text-[11px] text-[#5b8c4d]">คุ้มครองผู้ซื้อ</Text>
+              <Text className="font-ibm text-xs text-slate-800 flex-1">ร้านปลูกปิ่นโต (แปลงเกษตรหลัก)</Text>
+              <Text className="font-ibm text-[11px] text-[#2E7D32]">คุ้มครองผู้ซื้อ</Text>
             </View>
 
             {/* Cart Items List */}
@@ -516,7 +516,7 @@ export default function CartScreen() {
                   <View className="flex-1 pr-1">
                     <Text className="font-ibm text-slate-800 text-xs leading-4" numberOfLines={2}>{item.name}</Text>
                     <View className="flex-row items-baseline mt-1">
-                      <Text className="font-ibm text-[#ee4d2d] text-sm">฿{item.price.toLocaleString()}</Text>
+                      <Text className="font-ibm text-[#2E7D32] text-sm">฿{item.price.toLocaleString()}</Text>
                       <Text className="font-ibm text-slate-400 text-[10px] ml-1.5 line-through">฿{(item.price * 1.2).toFixed(0)}</Text>
                     </View>
                     <View className="flex-row items-center justify-between mt-2">
@@ -547,15 +547,15 @@ export default function CartScreen() {
               ))}
             </View>
 
-            {/* Shopee Voucher Card */}
+            {/* Voucher Card */}
             <View className="bg-white rounded-xl border border-slate-200 p-3 mb-3 shadow-2xs">
               <View className="flex-row items-center justify-between mb-2">
                 <View className="flex-row items-center">
-                  <FontAwesome name="ticket" size={14} color="#ee4d2d" />
+                  <FontAwesome name="ticket" size={14} color="#2E7D32" />
                   <Text className="font-ibm text-xs text-slate-800 ml-2">โค้ดส่วนลดของ PlookPinto</Text>
                 </View>
                 <TouchableOpacity onPress={() => router.push('/coupons' as any)}>
-                  <Text className="font-ibm text-[11px] text-[#ee4d2d]">เลือกคูปอง</Text>
+                  <Text className="font-ibm text-[11px] text-[#2E7D32]">เลือกคูปอง</Text>
                 </TouchableOpacity>
               </View>
               <View className="flex-row items-center bg-slate-50 rounded-lg p-1 border border-slate-200">
@@ -570,7 +570,7 @@ export default function CartScreen() {
                 <TouchableOpacity
                   onPress={handleApplyPromo}
                   disabled={isApplyingPromo}
-                  className="bg-[#ee4d2d] rounded-md px-3 py-1.5 active:opacity-90"
+                  className="bg-[#2E7D32] rounded-md px-3 py-1.5 active:opacity-90"
                 >
                   {isApplyingPromo ? (
                     <ActivityIndicator size="small" color="#fff" />
@@ -620,15 +620,15 @@ export default function CartScreen() {
                 <View className="bg-slate-50 rounded-lg p-2.5 mt-2.5 border border-slate-200">
                   <View className="flex-row items-center justify-between mb-1.5">
                     <View className="flex-row items-center">
-                      <FontAwesome name="map-marker" size={13} color="#ee4d2d" />
+                      <FontAwesome name="map-marker" size={13} color="#2E7D32" />
                       <Text className="font-ibm text-xs text-slate-800 ml-1.5">ที่อยู่จัดส่ง</Text>
                     </View>
                     <TouchableOpacity onPress={() => router.push('/account/edit-address')}>
-                      <Text className="font-ibm text-[11px] text-[#ee4d2d]">แก้ไขที่อยู่</Text>
+                      <Text className="font-ibm text-[11px] text-[#2E7D32]">แก้ไขที่อยู่</Text>
                     </TouchableOpacity>
                   </View>
                   {isAddressLoading ? (
-                    <ActivityIndicator size="small" color="#ee4d2d" />
+                    <ActivityIndicator size="small" color="#2E7D32" />
                   ) : shippingAddress ? (
                     <Text className="font-ibm text-[11px] text-slate-600 leading-4">{shippingAddress}</Text>
                   ) : (
@@ -639,16 +639,16 @@ export default function CartScreen() {
             </View>
           </ScrollView>
 
-          {/* Shopee Bottom Checkout Bar */}
+          {/* Organic Bottom Checkout Bar */}
           <View className="bg-white border-t border-slate-200 px-4 pt-2.5 pb-8 shadow-lg">
             <View className="flex-row items-center justify-between">
               <View className="flex-1 pr-2">
                 <View className="flex-row items-baseline">
                   <Text className="font-ibm text-[11px] text-slate-500">ยอดรวมทั้งสิ้น: </Text>
-                  <Text className="font-ibm text-[#ee4d2d] text-base">฿{total.toLocaleString()}</Text>
+                  <Text className="font-ibm text-[#2E7D32] text-base">฿{total.toLocaleString()}</Text>
                 </View>
                 {(discount > 0 || couponDiscount > 0) && (
-                  <Text className="font-ibm text-[10px] text-red-500">
+                  <Text className="font-ibm text-[10px] text-emerald-600">
                     ประหยัดได้ ฿{(discount + couponDiscount).toLocaleString()}
                   </Text>
                 )}
@@ -662,12 +662,12 @@ export default function CartScreen() {
               <TouchableOpacity
                 onPress={handleCheckout}
                 disabled={isCheckingOut}
-                className="bg-[#ee4d2d] px-6 py-3 rounded-xl items-center flex-row justify-center active:opacity-90"
+                className="bg-[#2E7D32] px-6 py-3 rounded-xl items-center flex-row justify-center active:opacity-90"
               >
                 {isCheckingOut ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text className="font-ibm text-white text-sm">สั่งสินค้า ({items.reduce((acc, curr) => acc + curr.qty, 0)})</Text>
+                  <Text className="font-ibm text-white text-sm">สั่งผลผลิต ({items.reduce((acc, curr) => acc + curr.qty, 0)})</Text>
                 )}
               </TouchableOpacity>
             </View>

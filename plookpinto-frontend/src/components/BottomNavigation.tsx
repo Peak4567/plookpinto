@@ -33,13 +33,13 @@ export default function BottomNavigation() {
     <View style={{
       backgroundColor: '#ffffff',
       borderTopWidth: 1,
-      borderTopColor: '#f0f0f0',
+      borderTopColor: '#E8F5E9',
       flexDirection: 'row',
       paddingBottom: 16,
       paddingTop: 8,
-      shadowColor: '#000',
+      shadowColor: '#2E7D32',
       shadowOffset: { width: 0, height: -2 },
-      shadowOpacity: 0.03,
+      shadowOpacity: 0.05,
       shadowRadius: 4,
       elevation: 4,
     }}>
@@ -58,7 +58,7 @@ export default function BottomNavigation() {
               <FontAwesome
                 name={tab.icon}
                 size={21}
-                color={active ? '#EE4D2D' : '#888888'}
+                color={active ? '#2E7D32' : '#7A9A7E'}
               />
               {badgeNumber > 0 && (
                 <View style={{
@@ -68,7 +68,7 @@ export default function BottomNavigation() {
                   minWidth: 15,
                   height: 15,
                   borderRadius: 7.5,
-                  backgroundColor: '#EE4D2D',
+                  backgroundColor: '#2E7D32',
                   alignItems: 'center',
                   justifyContent: 'center',
                   paddingHorizontal: 3,
@@ -85,7 +85,7 @@ export default function BottomNavigation() {
                 fontSize: 10,
                 marginTop: 3,
                 fontWeight: active ? '500' : '300',
-                color: active ? '#EE4D2D' : '#777777',
+                color: active ? '#2E7D32' : '#6A8B6E',
               }}
               numberOfLines={1}
             >

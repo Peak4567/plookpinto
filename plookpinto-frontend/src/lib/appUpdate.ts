@@ -16,8 +16,7 @@ export interface AppUpdateInfo {
   createdAt?: Date | null;
 }
 
-const DEFAULT_STORE_URL = 'https://play.google.com/store/apps/details?id=com.peak.plookpinto';
-const MARKET_URL = 'market://details?id=com.peak.plookpinto';
+const DEFAULT_STORE_URL = 'https://drive.google.com/file/d/12E3waSHmBfLAIY5CHv94ZSlsFfqlyV6V/view?usp=sharing';
 
 /** ตรวจสอบว่าระบบรองรับ OTA Update ของ Expo หรือไม่ (จะทำงานใน Standalone / Production Build) */
 export function isOtaSupported(): boolean {
@@ -162,21 +161,23 @@ export async function downloadAndApplyOtaUpdate(): Promise<boolean> {
   }
 }
 
-/** เปิด Store หรือลิงก์ดาวน์โหลดแอปพลิเคชัน */
+/** ดาวน์โหลดอัปเดต หรือเปิดลิงก์ดาวน์โหลด APK โดยตรง (ไม่เด้งไป Play Store) */
 export async function openStoreOrDownload(storeUrl: string | null): Promise<void> {
-  const httpsUrl = storeUrl && storeUrl.startsWith('https://') ? storeUrl : DEFAULT_STORE_URL;
-  const marketUrl = storeUrl && storeUrl.startsWith('market://') ? storeUrl : MARKET_URL;
-
-  try {
-    await Linking.openURL(marketUrl);
-    return;
-  } catch {
-    // Fallback to https
+  // หากระบบรองรับ OTA ให้อัปเดตภายในแอปทันที
+  if (isOtaSupported()) {
+    try {
+      const applied = await downloadAndApplyOtaUpdate();
+      if (applied) return;
+    } catch (e) {
+      console.log('[AppUpdate] In-app OTA failed, falling back to direct download link:', e);
+    }
   }
 
+  // เปิดลิงก์ดาวน์โหลดโดยตรง (เช่น Google Drive APK) ห้ามเปิด market:// Play Store
+  const targetUrl = storeUrl && storeUrl.startsWith('https://') ? storeUrl : DEFAULT_STORE_URL;
   try {
-    await Linking.openURL(httpsUrl);
+    await Linking.openURL(targetUrl);
   } catch (err) {
-    console.error('[AppUpdate] Cannot open store link:', err);
+    console.error('[AppUpdate] Cannot open direct download link:', err);
   }
 }

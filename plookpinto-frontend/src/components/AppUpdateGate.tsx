@@ -71,22 +71,22 @@ function ForceUpdateScreen({
       <View className="w-20 h-20 rounded-3xl bg-[#eaf4e2] items-center justify-center mb-6">
         <FontAwesome name="shield" size={42} color="#5b8c4d" />
       </View>
-      <Text className="font-ibm-bold text-xl text-slate-800 text-center mb-2">กรุณาอัปเดตแอปพลิเคชัน</Text>
+      <Text className="font-ibm text-lg text-slate-800 text-center mb-2">กรุณาอัปเดตแอปพลิเคชัน</Text>
       <View className="flex-row items-center bg-amber-50 px-3 py-1.5 rounded-full border border-amber-200 mb-4">
         <FontAwesome name="exclamation-circle" size={12} color="#d97706" />
-        <Text className="font-ibm-bold text-xs text-amber-800 ml-1.5">
+        <Text className="font-ibm text-xs text-amber-800 ml-1.5">
           จำเป็นต้องอัปเดตเป็นเวอร์ชัน {updateInfo.latestVersion}
         </Text>
       </View>
-      <Text className="font-ibm text-sm text-slate-500 text-center mb-8 leading-6">
+      <Text className="font-ibm text-xs text-slate-500 text-center mb-8 leading-5">
         {updateInfo.message ?? 'เวอร์ชันนี้ของแอปหมดอายุหรือไม่สามารถใช้งานได้แล้ว กรุณาอัปเดตเป็นเวอร์ชันล่าสุดเพื่อความปลอดภัยและประสิทธิภาพการทำงาน'}
       </Text>
       <TouchableOpacity
         onPress={onOpenStore}
         activeOpacity={0.85}
-        className="bg-[#5b8c4d] px-8 py-4 rounded-2xl w-full items-center shadow-sm"
+        className="bg-[#2E7D32] px-8 py-3.5 rounded-2xl w-full items-center shadow-xs"
       >
-        <Text className="font-ibm-bold text-base text-white">อัปเดตตอนนี้</Text>
+        <Text className="font-ibm text-sm text-white">อัปเดตตอนนี้</Text>
       </TouchableOpacity>
     </View>
   );
@@ -125,22 +125,22 @@ function InAppUpdateModal({
               <FontAwesome
                 name={isOta ? 'cloud-download' : 'arrow-circle-up'}
                 size={32}
-                color={isOta ? '#5b8c4d' : '#059669'}
+                color={isOta ? '#2E7D32' : '#2E7D32'}
               />
             </View>
           </View>
 
           {/* Title & Badge */}
           <View className="items-center mb-3">
-            <Text className="font-ibm-bold text-lg text-slate-800 text-center">
+            <Text className="font-ibm text-base text-slate-800 text-center">
               {isOta ? 'มีการอัปเดตพร้อมใช้งาน (OTA)' : 'มีเวอร์ชันใหม่พร้อมใช้งาน'}
             </Text>
             <View className="flex-row items-center mt-1.5 px-3 py-1 bg-slate-100 rounded-full">
               <Text className="font-ibm text-xs text-slate-500">
-                เวอร์ชันปัจจุบัน: <Text className="font-ibm-bold text-slate-700">{updateInfo.currentVersion}</Text>
+                เวอร์ชันปัจจุบัน: <Text className="font-ibm text-slate-700">{updateInfo.currentVersion}</Text>
               </Text>
               <FontAwesome name="arrow-right" size={10} color="#94a3b8" style={{ marginHorizontal: 6 }} />
-              <Text className="font-ibm-bold text-xs text-[#5b8c4d]">{updateInfo.latestVersion}</Text>
+              <Text className="font-ibm text-xs text-[#2E7D32]">{updateInfo.latestVersion}</Text>
             </View>
           </View>
 
@@ -157,18 +157,18 @@ function InAppUpdateModal({
           {/* Action Buttons */}
           {isApplyingOta ? (
             <View className="py-3 items-center">
-              <ActivityIndicator size="small" color="#5b8c4d" />
-              <Text className="font-ibm-bold text-xs text-[#5b8c4d] mt-2">กำลังรีสตาร์ทเพื่อใช้งานเวอร์ชันใหม่...</Text>
+              <ActivityIndicator size="small" color="#2E7D32" />
+              <Text className="font-ibm text-xs text-[#2E7D32] mt-2">กำลังรีสตาร์ทเพื่อใช้งานเวอร์ชันใหม่...</Text>
             </View>
           ) : (
             <View style={{ gap: 10 }}>
               <TouchableOpacity
                 onPress={isOta ? onApplyOta : onOpenStore}
                 activeOpacity={0.85}
-                className="bg-[#5b8c4d] py-3.5 rounded-2xl items-center flex-row justify-center active:bg-[#4a733e]"
+                className="bg-[#2E7D32] py-3.5 rounded-2xl items-center flex-row justify-center active:opacity-90 shadow-xs"
               >
                 <FontAwesome name={isOta ? 'refresh' : 'download'} size={14} color="white" style={{ marginRight: 8 }} />
-                <Text className="font-ibm-bold text-sm text-white">
+                <Text className="font-ibm text-xs text-white">
                   {isOta ? 'อัปเดตและเริ่มใหม่ทันที' : 'ดาวน์โหลดและอัปเดต'}
                 </Text>
               </TouchableOpacity>
@@ -178,7 +178,7 @@ function InAppUpdateModal({
                 activeOpacity={0.7}
                 className="bg-slate-100 py-3 rounded-2xl items-center active:bg-slate-200"
               >
-                <Text className="font-ibm-bold text-xs text-slate-600">ไว้ทีหลัง</Text>
+                <Text className="font-ibm text-xs text-slate-600">ไว้ทีหลัง</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -267,9 +267,20 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const handleOpenStore = useCallback(() => {
+  const handleOpenStore = useCallback(async () => {
     setModalVisible(false);
-    openStoreOrDownload(updateInfo?.storeUrl ?? null);
+    if (isOtaSupported()) {
+      setIsApplyingOta(true);
+      try {
+        const ok = await downloadAndApplyOtaUpdate();
+        if (ok) return;
+      } catch (err) {
+        console.log('[AppUpdate] OTA in-app update failed, falling back:', err);
+      } finally {
+        setIsApplyingOta(false);
+      }
+    }
+    await openStoreOrDownload(updateInfo?.storeUrl ?? null);
   }, [updateInfo]);
 
   const handleDismiss = useCallback(async () => {

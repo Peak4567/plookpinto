@@ -178,21 +178,24 @@ export default function AdminWalletManagementScreen() {
     <View style={{ flex: 1, backgroundColor: '#F5F5F5' }}>
       {/* Header */}
       <View style={{
-        backgroundColor: '#ffffff',
-        paddingTop: 48,
-        paddingBottom: 12,
+        backgroundColor: '#2E7D32',
+        paddingTop: 52,
+        paddingBottom: 14,
         paddingHorizontal: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f0f0f0',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 3,
+        elevation: 3,
       }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 12 }}>
-            <FontAwesome name="arrow-left" size={16} color="#333" />
+          <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 12, padding: 4 }}>
+            <FontAwesome name="arrow-left" size={16} color="#ffffff" />
           </TouchableOpacity>
-          <Text style={{ fontSize: 16, color: '#222', fontWeight: '500' }}>
+          <Text style={{ fontSize: 16, color: '#ffffff', fontWeight: '500' }}>
             หลังบ้านแอดมิน: จัดการกระเป๋าเงิน & เติมเงิน
           </Text>
         </View>
@@ -312,9 +315,9 @@ export default function AdminWalletManagementScreen() {
                 onPress={() => handleSimulatePurchase(u)}
                 style={{
                   flex: 1,
-                  backgroundColor: '#FFF0ED',
+                  backgroundColor: '#E8F5E9',
                   borderWidth: 1,
-                  borderColor: '#EE4D2D',
+                  borderColor: '#2E7D32',
                   paddingVertical: 8,
                   borderRadius: 6,
                   alignItems: 'center',
@@ -323,8 +326,8 @@ export default function AdminWalletManagementScreen() {
                   gap: 6,
                 }}
               >
-                <FontAwesome name="bolt" size={13} color="#EE4D2D" />
-                <Text style={{ color: '#EE4D2D', fontSize: 12, fontWeight: '400' }}>จำลองกดซื้อทันที</Text>
+                <FontAwesome name="bolt" size={13} color="#2E7D32" />
+                <Text style={{ color: '#2E7D32', fontSize: 12, fontWeight: '400' }}>จำลองกดซื้อผลผลิตทันที</Text>
               </TouchableOpacity>
             </View>
           </View>

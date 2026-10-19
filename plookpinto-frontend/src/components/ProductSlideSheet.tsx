@@ -121,16 +121,10 @@ export default function ProductSlideSheet({
             borderBottomColor: '#f0f0f0',
           }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {product.shop_badge === 'mall' ? (
-                <View style={{ backgroundColor: '#EE4D2D', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, marginRight: 6 }}>
-                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '500' }}>Mall</Text>
-                </View>
-              ) : (
-                <View style={{ backgroundColor: '#2E7D32', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, marginRight: 6 }}>
-                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '400' }}>แนะนำ</Text>
-                </View>
-              )}
-              <Text style={{ fontSize: 13, color: '#666', fontWeight: '400' }}>{product.shop_name}</Text>
+              <View style={{ backgroundColor: '#2E7D32', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, marginRight: 6 }}>
+                <Text style={{ color: '#fff', fontSize: 10, fontWeight: '400' }}>เกษตรอินทรีย์</Text>
+              </View>
+              <Text style={{ fontSize: 13, color: '#2E7D32', fontWeight: '400' }}>{product.shop_name}</Text>
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <FontAwesome name="times" size={18} color="#999" />
@@ -160,13 +154,13 @@ export default function ProductSlideSheet({
                 ))}
               </ScrollView>
 
-              {/* Image Counter Badge แบบ Shopee (เช่น 1/4) */}
+              {/* Image Counter Badge (เช่น 1/4) */}
               {imageList.length > 1 && (
                 <View style={{
                   position: 'absolute',
                   bottom: 10,
                   right: 14,
-                  backgroundColor: 'rgba(0,0,0,0.6)',
+                  backgroundColor: 'rgba(46,125,50,0.8)',
                   paddingHorizontal: 8,
                   paddingVertical: 3,
                   borderRadius: 12,
@@ -178,10 +172,10 @@ export default function ProductSlideSheet({
               )}
             </View>
 
-            {/* Price & Name Info (Shopee Style Clean Typography) */}
-            <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#f5f5f5' }}>
+            {/* Price & Name Info (Agriculture Clean Typography) */}
+            <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#E8F5E9' }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                <Text style={{ fontSize: 24, color: '#EE4D2D', fontWeight: '500' }}>
+                <Text style={{ fontSize: 24, color: '#2E7D32', fontWeight: '500' }}>
                   ฿{currentUnitPrice.toLocaleString()}
                 </Text>
                 {product.original_price && product.original_price > currentUnitPrice ? (
@@ -190,31 +184,31 @@ export default function ProductSlideSheet({
                   </Text>
                 ) : null}
                 {product.discount_percent ? (
-                  <View style={{ backgroundColor: '#FFF0ED', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                    <Text style={{ fontSize: 11, color: '#EE4D2D', fontWeight: '400' }}>-{product.discount_percent}%</Text>
+                  <View style={{ backgroundColor: '#E8F5E9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                    <Text style={{ fontSize: 11, color: '#2E7D32', fontWeight: '400' }}>-{product.discount_percent}%</Text>
                   </View>
                 ) : null}
               </View>
 
-              <Text style={{ fontSize: 15, color: '#222', marginTop: 4, lineHeight: 22, fontWeight: '400' }}>
+              <Text style={{ fontSize: 15, color: '#1B381E', marginTop: 4, lineHeight: 22, fontWeight: '400' }}>
                 {product.name}
               </Text>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 14 }}>
-                <Text style={{ fontSize: 12, color: '#777', fontWeight: '300' }}>
-                  สต็อกคงเหลือ: <Text style={{ color: maxStock > 0 ? '#2E7D32' : '#EE4D2D', fontWeight: '400' }}>{maxStock} ชิ้น</Text>
+                <Text style={{ fontSize: 12, color: '#4A6B4E', fontWeight: '300' }}>
+                  สต็อกคงเหลือ: <Text style={{ color: maxStock > 0 ? '#2E7D32' : '#C62828', fontWeight: '400' }}>{maxStock} ชิ้น</Text>
                 </Text>
                 {product.sold_count ? (
-                  <Text style={{ fontSize: 12, color: '#777', fontWeight: '300' }}>
+                  <Text style={{ fontSize: 12, color: '#4A6B4E', fontWeight: '300' }}>
                     ขายแล้ว {product.sold_count} ชิ้น
                   </Text>
                 ) : null}
               </View>
             </View>
 
-            {/* Variants Selection (Shopee Style Tag Chips) */}
+            {/* Variants Selection */}
             <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 }}>
-              <Text style={{ fontSize: 13, color: '#555', marginBottom: 10, fontWeight: '400' }}>
+              <Text style={{ fontSize: 13, color: '#2E7D32', marginBottom: 10, fontWeight: '400' }}>
                 ตัวเลือกสินค้า / ขนาด
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -228,14 +222,14 @@ export default function ProductSlideSheet({
                         paddingHorizontal: 14,
                         paddingVertical: 8,
                         borderRadius: 8,
-                        backgroundColor: isSelected ? '#FFF5F1' : '#F7F7F7',
+                        backgroundColor: isSelected ? '#E8F5E9' : '#F1F8F2',
                         borderWidth: 1,
-                        borderColor: isSelected ? '#EE4D2D' : '#E8E8E8',
+                        borderColor: isSelected ? '#2E7D32' : '#C8E6C9',
                       }}
                     >
                       <Text style={{
                         fontSize: 13,
-                        color: isSelected ? '#EE4D2D' : '#333',
+                        color: isSelected ? '#2E7D32' : '#2E7D32',
                         fontWeight: isSelected ? '500' : '400',
                       }}>
                         {v.name}
@@ -255,39 +249,39 @@ export default function ProductSlideSheet({
               paddingTop: 10,
               paddingBottom: 16,
             }}>
-              <Text style={{ fontSize: 13, color: '#555', fontWeight: '400' }}>จำนวน</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 6, overflow: 'hidden' }}>
+              <Text style={{ fontSize: 13, color: '#2E7D32', fontWeight: '400' }}>จำนวน</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#C8E6C9', borderRadius: 6, overflow: 'hidden' }}>
                 <TouchableOpacity
                   onPress={() => setQty((prev) => Math.max(1, prev - 1))}
                   disabled={qty <= 1}
-                  style={{ width: 34, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fafafa' }}
+                  style={{ width: 34, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F8F2' }}
                 >
-                  <FontAwesome name="minus" size={12} color={qty <= 1 ? '#ccc' : '#555'} />
+                  <FontAwesome name="minus" size={12} color={qty <= 1 ? '#ccc' : '#2E7D32'} />
                 </TouchableOpacity>
 
-                <View style={{ width: 44, height: 32, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#e0e0e0' }}>
-                  <Text style={{ fontSize: 14, color: '#222', fontWeight: '400' }}>{qty}</Text>
+                <View style={{ width: 44, height: 32, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#C8E6C9', backgroundColor: '#fff' }}>
+                  <Text style={{ fontSize: 14, color: '#1B381E', fontWeight: '400' }}>{qty}</Text>
                 </View>
 
                 <TouchableOpacity
                   onPress={() => setQty((prev) => Math.min(maxStock, prev + 1))}
                   disabled={qty >= maxStock}
-                  style={{ width: 34, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fafafa' }}
+                  style={{ width: 34, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F8F2' }}
                 >
-                  <FontAwesome name="plus" size={12} color={qty >= maxStock ? '#ccc' : '#555'} />
+                  <FontAwesome name="plus" size={12} color={qty >= maxStock ? '#ccc' : '#2E7D32'} />
                 </TouchableOpacity>
               </View>
             </View>
           </ScrollView>
 
-          {/* Action Footer: Add to Cart + Buy Now (Shopee Standard Bottom Action Bar) */}
+          {/* Action Footer: Add to Cart + Buy Now */}
           <View style={{
             flexDirection: 'row',
             alignItems: 'center',
             paddingHorizontal: 14,
             paddingVertical: 12,
             borderTopWidth: 1,
-            borderTopColor: '#f0f0f0',
+            borderTopColor: '#E8F5E9',
             backgroundColor: '#ffffff',
             gap: 10,
           }}>
@@ -300,12 +294,13 @@ export default function ProductSlideSheet({
                   paddingVertical: 12,
                   borderRadius: 8,
                   borderWidth: 1,
-                  borderColor: '#ddd',
+                  borderColor: '#C8E6C9',
+                  backgroundColor: '#F1F8F2',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <FontAwesome name="eye" size={16} color="#666" />
+                <FontAwesome name="eye" size={16} color="#2E7D32" />
               </TouchableOpacity>
             )}
 
@@ -315,9 +310,9 @@ export default function ProductSlideSheet({
               disabled={maxStock <= 0}
               style={{
                 flex: 1,
-                backgroundColor: '#FFF0ED',
+                backgroundColor: '#E8F5E9',
                 borderWidth: 1,
-                borderColor: '#EE4D2D',
+                borderColor: '#2E7D32',
                 paddingVertical: 12,
                 borderRadius: 8,
                 alignItems: 'center',
@@ -327,9 +322,9 @@ export default function ProductSlideSheet({
                 opacity: maxStock <= 0 ? 0.5 : 1,
               }}
             >
-              <FontAwesome name="cart-plus" size={16} color="#EE4D2D" />
-              <Text style={{ color: '#EE4D2D', fontSize: 13, fontWeight: '400' }}>
-                เพิ่มไปยังรถเข็น
+              <FontAwesome name="cart-plus" size={16} color="#2E7D32" />
+              <Text style={{ color: '#2E7D32', fontSize: 13, fontWeight: '400' }}>
+                เพิ่มลงตะกร้า
               </Text>
             </TouchableOpacity>
 
@@ -339,7 +334,7 @@ export default function ProductSlideSheet({
               disabled={maxStock <= 0}
               style={{
                 flex: 1,
-                backgroundColor: maxStock > 0 ? '#EE4D2D' : '#ccc',
+                backgroundColor: maxStock > 0 ? '#2E7D32' : '#ccc',
                 paddingVertical: 12,
                 borderRadius: 8,
                 alignItems: 'center',

@@ -61,16 +61,16 @@ export default function AdminDashboardScreen() {
   }, []);
 
   const stats = [
-    { id: 1, title: 'ผู้ใช้งานทั้งหมด', value: fmtCount(counts.users), icon: 'users', color: '#3b82f6' },
-    { id: 2, title: 'ร้านค้าที่รออนุมัติ', value: fmtCount(counts.pendingShops), icon: 'building', color: '#f59e0b' },
+    { id: 1, title: 'ผู้ใช้งานทั้งหมด', value: fmtCount(counts.users), icon: 'users', color: '#2E7D32' },
+    { id: 2, title: 'ร้านค้าที่รออนุมัติ', value: fmtCount(counts.pendingShops), icon: 'building', color: '#388E3C' },
     {
       id: 3,
       title: 'ยอดขายรวม (เดือนนี้)',
       value: counts.monthSales === null ? '-' : `฿${Math.round(counts.monthSales).toLocaleString()}`,
       icon: 'line-chart',
-      color: '#10b981',
+      color: '#1B5E20',
     },
-    { id: 4, title: 'Ticket ที่ยังไม่ได้ตอบ', value: fmtCount(counts.openTickets), icon: 'bell', color: '#ef4444' },
+    { id: 4, title: 'Ticket รอการตอบ', value: fmtCount(counts.openTickets), icon: 'bell', color: '#43A047' },
   ];
 
   const adminMenus = [
@@ -97,17 +97,17 @@ export default function AdminDashboardScreen() {
   ];
 
   return (
-    <View className="flex-1 bg-[#f1f5f9]">
+    <View className="flex-1 bg-[#F4F8F4]">
       {/* Header */}
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="font-ibm-bold text-sm text-slate-700 ml-1">กลับ</Text>
+      <View className="bg-[#2E7D32] px-4 pt-14 pb-4 flex-row items-center justify-between shadow-sm">
+        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center py-1 px-2 rounded-lg bg-white/10 active:bg-white/20">
+          <FontAwesome name="chevron-left" size={15} color="#ffffff" />
+          <Text className="font-ibm text-xs text-white ml-1.5">กลับ</Text>
         </TouchableOpacity>
 
         <View className="flex-row items-center">
-          <FontAwesome name="shield" size={18} color="#5b8c4d" />
-          <Text className="font-ibm-bold text-lg text-slate-800 ml-2 tracking-wider">ระบบสั่งการแอดมิน</Text>
+          <FontAwesome name="shield" size={18} color="#ffffff" />
+          <Text className="font-ibm text-base text-white ml-2 tracking-wide">ระบบสั่งการแอดมิน</Text>
         </View>
         <View className="w-14" />
       </View>
@@ -118,49 +118,52 @@ export default function AdminDashboardScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* ส่วนสถิติ */}
-        <View className="px-4 mt-6 mb-2">
-          <Text className="font-ibm-bold text-sm text-slate-800">ภาพรวมระบบ (Overview)</Text>
+        <View className="px-4 mt-5 mb-2">
+          <Text className="font-ibm text-xs text-slate-700">ภาพรวมระบบ (Overview)</Text>
         </View>
 
-        <View className="flex-row flex-wrap justify-between px-4 mt-2">
+        <View className="flex-row flex-wrap justify-between px-4 mt-1">
           {stats.map((stat) => (
-            <View key={stat.id} className="bg-white w-[48%] p-4 rounded-xl mb-4 border border-slate-200">
+            <View key={stat.id} className="bg-white w-[48%] p-3.5 rounded-xl mb-3 border border-emerald-100 shadow-sm">
               <View className="flex-row justify-between items-start mb-2">
-                <FontAwesome name={stat.icon as any} size={16} color={stat.color} />
+                <View className="w-7 h-7 rounded-lg bg-[#E8F5E9] items-center justify-center">
+                  <FontAwesome name={stat.icon as any} size={14} color={stat.color} />
+                </View>
               </View>
-              <Text className="font-ibm-bold text-[10px] text-slate-500 mb-0.5">{stat.title}</Text>
-              <Text className="font-ibm-bold text-xl text-slate-800">{stat.value}</Text>
+              <Text className="font-ibm text-[11px] text-slate-500 mb-0.5">{stat.title}</Text>
+              <Text className="font-ibm text-lg text-slate-800">{stat.value}</Text>
             </View>
           ))}
         </View>
 
         {/* เมนูจัดการ */}
         <View className="px-4 mt-2 mb-2">
-          <Text className="font-ibm-bold text-sm text-slate-800">โมดูลการจัดการ (Management)</Text>
+          <Text className="font-ibm text-xs text-slate-700">โมดูลการจัดการ (Management)</Text>
         </View>
 
         <View className="px-4">
           {adminMenus.map((menu) => (
             <TouchableOpacity 
               key={menu.id}
-              // 💡 สั่งให้กดแล้ว router.push ไปที่หน้าตาม route ทันที
               onPress={() => {
                 if (menu.route) {
                   router.push(menu.route as any);
                 }
               }}
-              className="bg-white rounded-xl p-4 mb-3 flex-row items-center justify-between border border-slate-200 active:bg-slate-50"
+              className="bg-white rounded-xl p-3.5 mb-2.5 flex-row items-center justify-between border border-emerald-100 active:bg-emerald-50/50 shadow-sm"
             >
-              <View className="flex-row items-center flex-1 pr-4">
-                <FontAwesome name={menu.icon as any} size={18} color="#475569" />
-                <View className="ml-3 flex-1">
-                  <Text className="font-ibm-bold text-sm text-slate-800">{menu.title}</Text>
+              <View className="flex-row items-center flex-1 pr-3">
+                <View className="w-8 h-8 rounded-lg bg-[#E8F5E9] items-center justify-center mr-3">
+                  <FontAwesome name={menu.icon as any} size={15} color="#2E7D32" />
+                </View>
+                <View className="flex-1">
+                  <Text className="font-ibm text-xs text-slate-800">{menu.title}</Text>
                   <Text className="font-ibm text-[10px] text-slate-400 mt-0.5" numberOfLines={1}>
                     {menu.description}
                   </Text>
                 </View>
               </View>
-              <FontAwesome name="chevron-right" size={14} color="#cbd5e1" />
+              <FontAwesome name="chevron-right" size={12} color="#A5D6A7" />
             </TouchableOpacity>
           ))}
         </View>

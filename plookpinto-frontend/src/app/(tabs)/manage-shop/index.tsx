@@ -200,7 +200,7 @@ export default function PlookPintoShopScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={{ fontSize: 16, color: '#fff', fontWeight: '500' }}>{currentShop.name}</Text>
                 <View style={{
-                  backgroundColor: currentShop.badge === 'mall' ? '#EE4D2D' : '#FFB300',
+                  backgroundColor: currentShop.badge === 'mall' ? '#1B5E20' : '#2E7D32',
                   paddingHorizontal: 6,
                   paddingVertical: 1,
                   borderRadius: 3,
@@ -239,9 +239,9 @@ export default function PlookPintoShopScreen() {
         </View>
 
         {/* Shop Switcher Tabs (ร้านปลูกปิ่นโต / ร้านเกษตรวัยเยา / สวนคุณตา) */}
-        <View style={{ backgroundColor: '#ffffff', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' }}>
-          <Text style={{ fontSize: 11, color: '#888', paddingHorizontal: 16, marginBottom: 8, fontWeight: '300' }}>
-            เลือกชมร้านค้าในระบบ:
+        <View style={{ backgroundColor: '#ffffff', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#E8F2E8' }}>
+          <Text style={{ fontSize: 11, color: '#68886A', paddingHorizontal: 16, marginBottom: 8, fontWeight: '300' }}>
+            เลือกชมร้านค้าการเกษตรในระบบ:
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, gap: 8 }}>
             {SHOPS.map((s) => {
@@ -254,14 +254,14 @@ export default function PlookPintoShopScreen() {
                     paddingHorizontal: 14,
                     paddingVertical: 6,
                     borderRadius: 16,
-                    backgroundColor: isSelected ? '#FFF0ED' : '#F5F5F5',
+                    backgroundColor: isSelected ? '#E8F5E9' : '#F7FAF7',
                     borderWidth: 1,
-                    borderColor: isSelected ? '#EE4D2D' : '#E0E0E0',
+                    borderColor: isSelected ? '#2E7D32' : '#DCE8DD',
                   }}
                 >
                   <Text style={{
                     fontSize: 12,
-                    color: isSelected ? '#EE4D2D' : '#444',
+                    color: isSelected ? '#2E7D32' : '#4E6852',
                     fontWeight: isSelected ? '500' : '300',
                   }}>
                     {s.name}
@@ -274,9 +274,9 @@ export default function PlookPintoShopScreen() {
 
         {/* Store Manager Action Bar (สำหรับเจ้าของร้าน / แอดมินจัดการสินค้าและสต็อก) */}
         <View style={{
-          backgroundColor: '#FFFBF0',
+          backgroundColor: '#E8F5E9',
           borderWidth: 1,
-          borderColor: '#FFE082',
+          borderColor: '#C8E6C9',
           marginHorizontal: 14,
           marginTop: 10,
           borderRadius: 12,
@@ -284,9 +284,9 @@ export default function PlookPintoShopScreen() {
         }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <FontAwesome name="sliders" size={15} color="#D84315" />
-              <Text style={{ fontSize: 13, color: '#D84315', marginLeft: 8, fontWeight: '500' }}>
-                แผงจัดการสินค้าใน {currentShop.name}
+              <FontAwesome name="sliders" size={15} color="#1B5E20" />
+              <Text style={{ fontSize: 13, color: '#1B5E20', marginLeft: 8, fontWeight: '500' }}>
+                แผงจัดการผลผลิตใน {currentShop.name}
               </Text>
             </View>
             <TouchableOpacity
@@ -302,10 +302,10 @@ export default function PlookPintoShopScreen() {
               }}
             >
               <FontAwesome name="plus" size={11} color="#fff" />
-              <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '400' }}>+ เพิ่มสินค้าใหม่</Text>
+              <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '400' }}>+ เพิ่มผลผลิตใหม่</Text>
             </TouchableOpacity>
           </View>
-          <Text style={{ fontSize: 11, color: '#8D6E63', marginTop: 4, fontWeight: '300' }}>
+          <Text style={{ fontSize: 11, color: '#4E6852', marginTop: 4, fontWeight: '300' }}>
             แตะที่ไอคอนรูปเฟือง ⚙️ หรือปุ่มแก้ไขบนการ์ดสินค้าเพื่อปรับสต็อกหรือลบสินค้าได้ทันที
           </Text>
         </View>
@@ -313,8 +313,8 @@ export default function PlookPintoShopScreen() {
         {/* Products in this Shop */}
         <View style={{ paddingHorizontal: 16, marginTop: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <Text style={{ fontSize: 14, color: '#222', fontWeight: '500' }}>
-              รายการสินค้าทั้งหมด ({shopProducts.length})
+            <Text style={{ fontSize: 14, color: '#1B5E20', fontWeight: '500' }}>
+              รายการผลผลิตทั้งหมด ({shopProducts.length})
             </Text>
           </View>
 
@@ -329,7 +329,7 @@ export default function PlookPintoShopScreen() {
                   overflow: 'hidden',
                   marginBottom: 10,
                   borderWidth: 1,
-                  borderColor: '#EDEDED',
+                  borderColor: '#E8F2E8',
                 }}
               >
                 {/* Product Image */}
@@ -351,7 +351,7 @@ export default function PlookPintoShopScreen() {
                     position: 'absolute',
                     bottom: 6,
                     left: 6,
-                    backgroundColor: item.stock > 5 ? 'rgba(0,0,0,0.6)' : '#D32F2F',
+                    backgroundColor: item.stock > 5 ? 'rgba(27,94,32,0.85)' : '#D32F2F',
                     paddingHorizontal: 6,
                     paddingVertical: 2,
                     borderRadius: 4,
@@ -384,25 +384,25 @@ export default function PlookPintoShopScreen() {
                 {/* Details */}
                 <View style={{ padding: 10 }}>
                   <Text
-                    style={{ fontSize: 13, color: '#222', lineHeight: 18, height: 36, fontWeight: '400' }}
+                    style={{ fontSize: 13, color: '#1B5E20', lineHeight: 18, height: 36, fontWeight: '400' }}
                     numberOfLines={2}
                   >
                     {item.name}
                   </Text>
 
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6, gap: 6 }}>
-                    <Text style={{ fontSize: 16, color: '#EE4D2D', fontWeight: '500' }}>
+                    <Text style={{ fontSize: 16, color: '#2E7D32', fontWeight: '500' }}>
                       ฿{item.price.toLocaleString()}
                     </Text>
                     {item.original_price ? (
-                      <Text style={{ fontSize: 11, color: '#aaa', textDecorationLine: 'line-through', fontWeight: '300' }}>
+                      <Text style={{ fontSize: 11, color: '#9EBA9F', textDecorationLine: 'line-through', fontWeight: '300' }}>
                         ฿{item.original_price.toLocaleString()}
                       </Text>
                     ) : null}
                   </View>
 
                   {/* Stock Adjust and Add Button */}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#f5f5f5' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#E8F2E8' }}>
                     <TouchableOpacity
                       onPress={() => handleQuickAdjustStock(item.id, item.stock)}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
@@ -414,15 +414,15 @@ export default function PlookPintoShopScreen() {
                     <TouchableOpacity
                       onPress={() => handleOpenSheet(item)}
                       style={{
-                        backgroundColor: '#FFF0ED',
+                        backgroundColor: '#E8F5E9',
                         paddingHorizontal: 8,
                         paddingVertical: 4,
                         borderRadius: 6,
                         borderWidth: 1,
-                        borderColor: '#EE4D2D',
+                        borderColor: '#2E7D32',
                       }}
                     >
-                      <Text style={{ fontSize: 11, color: '#EE4D2D', fontWeight: '400' }}>ซื้อ/ตะกร้า</Text>
+                      <Text style={{ fontSize: 11, color: '#2E7D32', fontWeight: '400' }}>ซื้อ/ตะกร้า</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -490,9 +490,9 @@ export default function PlookPintoShopScreen() {
 
               <TouchableOpacity
                 onPress={handleAddNewProduct}
-                style={{ backgroundColor: '#EE4D2D', paddingVertical: 12, borderRadius: 8, alignItems: 'center' }}
+                style={{ backgroundColor: '#2E7D32', paddingVertical: 12, borderRadius: 8, alignItems: 'center' }}
               >
-                <Text style={{ color: '#fff', fontSize: 14, fontWeight: '400' }}>บันทึกและวางขายสินค้า</Text>
+                <Text style={{ color: '#fff', fontSize: 14, fontWeight: '400' }}>บันทึกและวางขายผลผลิต</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>

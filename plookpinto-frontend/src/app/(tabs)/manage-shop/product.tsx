@@ -114,7 +114,7 @@ export default function ProductDetailScreen() {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <TouchableOpacity onPress={() => setLiked(!liked)}>
-            <FontAwesome name={liked ? 'heart' : 'heart-o'} size={20} color={liked ? '#EE4D2D' : '#555'} />
+            <FontAwesome name={liked ? 'heart' : 'heart-o'} size={20} color={liked ? '#2E7D32' : '#555'} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => router.push('/(tabs)/cart')}>
             <FontAwesome name="shopping-basket" size={20} color="#555" />
@@ -157,10 +157,10 @@ export default function ProductDetailScreen() {
           </View>
         </View>
 
-        {/* Price & Name Box (Shopee Clean Style) */}
+        {/* Price & Name Box (Organic Green Agriculture Style) */}
         <View style={{ backgroundColor: '#fff', padding: 16, marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-            <Text style={{ fontSize: 26, color: '#EE4D2D', fontWeight: '500' }}>
+            <Text style={{ fontSize: 26, color: '#2E7D32', fontWeight: '500' }}>
               ฿{product.price.toLocaleString()}
             </Text>
             {product.original_price ? (
@@ -169,20 +169,20 @@ export default function ProductDetailScreen() {
               </Text>
             ) : null}
             {product.discount_percent ? (
-              <View style={{ backgroundColor: '#FFF0ED', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}>
-                <Text style={{ color: '#EE4D2D', fontSize: 11, fontWeight: '400' }}>-{product.discount_percent}%</Text>
+              <View style={{ backgroundColor: '#E8F5E9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}>
+                <Text style={{ color: '#2E7D32', fontSize: 11, fontWeight: '400' }}>-{product.discount_percent}%</Text>
               </View>
             ) : null}
           </View>
 
-          <Text style={{ fontSize: 16, color: '#222', marginTop: 8, lineHeight: 23, fontWeight: '400' }}>
+          <Text style={{ fontSize: 16, color: '#1B5E20', marginTop: 8, lineHeight: 23, fontWeight: '400' }}>
             {product.name}
           </Text>
 
           {/* Rating, Sold & Stock */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#f5f5f5' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <FontAwesome name="star" size={13} color="#FFB300" />
+              <FontAwesome name="star" size={13} color="#2E7D32" />
               <Text style={{ fontSize: 12, color: '#222', fontWeight: '400' }}>{product.rating}</Text>
               <Text style={{ fontSize: 12, color: '#999', fontWeight: '300' }}>({product.review_count} รีวิว)</Text>
             </View>
@@ -191,7 +191,7 @@ export default function ProductDetailScreen() {
               ขายแล้ว {product.sold_count} ชิ้น
             </Text>
 
-            <Text style={{ fontSize: 12, color: product.stock > 0 ? '#2E7D32' : '#EE4D2D', fontWeight: '400' }}>
+            <Text style={{ fontSize: 12, color: product.stock > 0 ? '#2E7D32' : '#D32F2F', fontWeight: '400' }}>
               คลัง: {product.stock} ชิ้น
             </Text>
           </View>
@@ -205,10 +205,10 @@ export default function ProductDetailScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontSize: 14, color: '#222', fontWeight: '500' }}>{product.shop_name}</Text>
+                <Text style={{ fontSize: 14, color: '#1B5E20', fontWeight: '500' }}>{product.shop_name}</Text>
                 {product.shop_badge === 'mall' ? (
-                  <View style={{ backgroundColor: '#EE4D2D', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3 }}>
-                    <Text style={{ color: '#fff', fontSize: 9, fontWeight: '400' }}>Mall</Text>
+                  <View style={{ backgroundColor: '#1B5E20', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3 }}>
+                    <Text style={{ color: '#fff', fontSize: 9, fontWeight: '400' }}>ทางการ</Text>
                   </View>
                 ) : (
                   <View style={{ backgroundColor: '#2E7D32', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3 }}>
@@ -216,21 +216,21 @@ export default function ProductDetailScreen() {
                   </View>
                 )}
               </View>
-              <Text style={{ fontSize: 11, color: '#888', marginTop: 2, fontWeight: '300' }}>📍 {product.origin}</Text>
+              <Text style={{ fontSize: 11, color: '#68886A', marginTop: 2, fontWeight: '300' }}>📍 {product.origin}</Text>
             </View>
           </View>
 
           <TouchableOpacity
             onPress={() => router.push(`/(tabs)/manage-shop?shop_id=${product.shop_id || 1}` as any)}
-            style={{ borderWidth: 1, borderColor: '#EE4D2D', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 }}
+            style={{ borderWidth: 1, borderColor: '#2E7D32', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, backgroundColor: '#E8F5E9' }}
           >
-            <Text style={{ fontSize: 12, color: '#EE4D2D', fontWeight: '400' }}>ไปที่ร้านค้า</Text>
+            <Text style={{ fontSize: 12, color: '#2E7D32', fontWeight: '400' }}>ไปที่ร้านค้า</Text>
           </TouchableOpacity>
         </View>
 
         {/* Product Details & Description */}
         <View style={{ backgroundColor: '#fff', padding: 16, marginBottom: 8 }}>
-          <Text style={{ fontSize: 14, color: '#222', fontWeight: '500', marginBottom: 10 }}>รายละเอียดสินค้า</Text>
+          <Text style={{ fontSize: 14, color: '#1B5E20', fontWeight: '500', marginBottom: 10 }}>รายละเอียดผลผลิต</Text>
           <Text style={{ fontSize: 13, color: '#555', lineHeight: 22, fontWeight: '300' }}>
             {product.description}
           </Text>
@@ -252,7 +252,7 @@ export default function ProductDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* Shopee Bottom Bar: Chat + Add to Cart + Buy Now */}
+      {/* Organic Bottom Bar: Chat + Add to Cart + Buy Now */}
       <View style={{
         position: 'absolute',
         bottom: 0,
@@ -261,7 +261,7 @@ export default function ProductDetailScreen() {
         height: 60,
         backgroundColor: '#fff',
         borderTopWidth: 1,
-        borderTopColor: '#eee',
+        borderTopColor: '#E8F2E8',
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 12,
@@ -272,8 +272,8 @@ export default function ProductDetailScreen() {
           onPress={() => router.push(`/(tabs)/chat?shop_name=${encodeURIComponent(product.shop_name)}` as any)}
           style={{ width: 50, alignItems: 'center', justifyContent: 'center' }}
         >
-          <FontAwesome name="comments-o" size={20} color="#EE4D2D" />
-          <Text style={{ fontSize: 9.5, color: '#666', marginTop: 2, fontWeight: '300' }}>แชทเลย</Text>
+          <FontAwesome name="comments-o" size={20} color="#2E7D32" />
+          <Text style={{ fontSize: 9.5, color: '#2E7D32', marginTop: 2, fontWeight: '300' }}>แชทเลย</Text>
         </TouchableOpacity>
 
         {/* Add to Cart */}
@@ -282,9 +282,9 @@ export default function ProductDetailScreen() {
           disabled={product.stock <= 0}
           style={{
             flex: 1,
-            backgroundColor: '#FFF0ED',
+            backgroundColor: '#E8F5E9',
             borderWidth: 1,
-            borderColor: '#EE4D2D',
+            borderColor: '#2E7D32',
             height: 42,
             borderRadius: 6,
             alignItems: 'center',
@@ -294,8 +294,8 @@ export default function ProductDetailScreen() {
             opacity: product.stock <= 0 ? 0.5 : 1,
           }}
         >
-          <FontAwesome name="cart-plus" size={15} color="#EE4D2D" />
-          <Text style={{ fontSize: 13, color: '#EE4D2D', fontWeight: '400' }}>เพิ่มลงรถเข็น</Text>
+          <FontAwesome name="cart-plus" size={15} color="#2E7D32" />
+          <Text style={{ fontSize: 13, color: '#2E7D32', fontWeight: '400' }}>เพิ่มลงรถเข็น</Text>
         </TouchableOpacity>
 
         {/* Buy Now (เด้งไปหน้าชำระเงินทันที) */}
@@ -304,7 +304,7 @@ export default function ProductDetailScreen() {
           disabled={product.stock <= 0}
           style={{
             flex: 1,
-            backgroundColor: product.stock > 0 ? '#EE4D2D' : '#ccc',
+            backgroundColor: product.stock > 0 ? '#2E7D32' : '#ccc',
             height: 42,
             borderRadius: 6,
             alignItems: 'center',
@@ -312,7 +312,7 @@ export default function ProductDetailScreen() {
           }}
         >
           <Text style={{ fontSize: 13, color: '#fff', fontWeight: '400' }}>
-            {product.stock > 0 ? 'ซื้อสินค้าเลย' : 'สินค้าหมด'}
+            {product.stock > 0 ? 'สั่งซื้อผลผลิตทันที' : 'ผลผลิตหมด'}
           </Text>
         </TouchableOpacity>
       </View>

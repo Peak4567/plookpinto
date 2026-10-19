@@ -29,11 +29,11 @@ const BANNERS = [
 ];
 
 const QUICK_ACTIONS = [
-  { icon: 'shopping-bag', label: 'ร้านปลูกปิ่นโต', color: '#EE4D2D', bg: '#FFF0ED', route: '/(tabs)/manage-shop' },
+  { icon: 'shopping-bag', label: 'ร้านปลูกปิ่นโต', color: '#1B5E20', bg: '#E8F5E9', route: '/(tabs)/manage-shop' },
   { icon: 'star',         label: 'เกษตรวัยเยา',    color: '#2E7D32', bg: '#E8F5E9', route: '/(tabs)/search?shop=young' },
-  { icon: 'truck',        label: 'โค้ดส่งฟรี',      color: '#0288D1', bg: '#E1F5FE', route: '/(tabs)/coupons' },
-  { icon: 'tags',         label: 'ลดล้างสต็อก',    color: '#F57C00', bg: '#FFF3E0', route: '/(tabs)/promotions' },
-  { icon: 'comments-o',   label: 'แชท AI ถามตอบ',   color: '#7B1FA2', bg: '#F3E5F5', route: '/(tabs)/chat' },
+  { icon: 'truck',        label: 'โค้ดส่งฟรี',      color: '#388E3C', bg: '#E8F5E9', route: '/(tabs)/coupons' },
+  { icon: 'tags',         label: 'ลดล้างสต็อก',    color: '#43A047', bg: '#E8F5E9', route: '/(tabs)/promotions' },
+  { icon: 'comments-o',   label: 'แชท AI ถามตอบ',   color: '#2E7D32', bg: '#E8F5E9', route: '/(tabs)/chat' },
 ];
 
 const CATEGORIES = [
@@ -120,7 +120,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F5F5F5' }}>
+    <View style={{ flex: 1, backgroundColor: '#F1F8F2' }}>
       <Header />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 30 }}>
@@ -163,7 +163,7 @@ export default function HomeScreen() {
                   width: activeBanner === i ? 16 : 6,
                   height: 4,
                   borderRadius: 2,
-                  backgroundColor: activeBanner === i ? '#EE4D2D' : 'rgba(255,255,255,0.6)',
+                  backgroundColor: activeBanner === i ? '#2E7D32' : 'rgba(255,255,255,0.6)',
                 }}
               />
             ))}
@@ -197,7 +197,7 @@ export default function HomeScreen() {
               }}>
                 <FontAwesome name={action.icon as any} size={19} color={action.color} />
               </View>
-              <Text style={{ fontSize: 10.5, color: '#444', textAlign: 'center', fontWeight: '400' }} numberOfLines={1}>
+              <Text style={{ fontSize: 10.5, color: '#2E7D32', textAlign: 'center', fontWeight: '400' }} numberOfLines={1}>
                 {action.label}
               </Text>
             </TouchableOpacity>
@@ -208,13 +208,13 @@ export default function HomeScreen() {
         <View style={{ backgroundColor: '#ffffff', paddingVertical: 14, marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ width: 4, height: 16, backgroundColor: '#EE4D2D', borderRadius: 2, marginRight: 8 }} />
-              <Text style={{ fontSize: 15, color: '#222', fontWeight: '500' }}>
-                ร้านค้าแนะนำ & แบรนด์ทางการ
+              <View style={{ width: 4, height: 16, backgroundColor: '#2E7D32', borderRadius: 2, marginRight: 8 }} />
+              <Text style={{ fontSize: 15, color: '#1B5E20', fontWeight: '500' }}>
+                ร้านค้าเกษตรอินทรีย์แนะนำ
               </Text>
             </View>
             <TouchableOpacity onPress={() => router.push('/(tabs)/manage-shop')}>
-              <Text style={{ fontSize: 12, color: '#EE4D2D', fontWeight: '400' }}>ดูร้านทั้งหมด &gt;</Text>
+              <Text style={{ fontSize: 12, color: '#2E7D32', fontWeight: '400' }}>ดูร้านทั้งหมด &gt;</Text>
             </TouchableOpacity>
           </View>
 
@@ -226,35 +226,35 @@ export default function HomeScreen() {
                 onPress={() => router.push(`/(tabs)/manage-shop?shop_id=${shop.id}` as any)}
                 style={{
                   width: 220,
-                  backgroundColor: '#FAFAFA',
+                  backgroundColor: '#FAFCFA',
                   borderRadius: 12,
                   padding: 12,
                   borderWidth: 1,
-                  borderColor: '#EAEAEA',
+                  borderColor: '#E8F5E9',
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                   <Image source={{ uri: shop.avatar }} style={{ width: 38, height: 38, borderRadius: 19, marginRight: 10 }} />
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <Text style={{ fontSize: 12.5, color: '#222', fontWeight: '500' }} numberOfLines={1}>
+                      <Text style={{ fontSize: 12.5, color: '#1B5E20', fontWeight: '500' }} numberOfLines={1}>
                         {shop.name}
                       </Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2, gap: 6 }}>
                       <View style={{
-                        backgroundColor: shop.badge === 'mall' ? '#EE4D2D' : '#2E7D32',
+                        backgroundColor: shop.badge === 'mall' ? '#1B5E20' : '#2E7D32',
                         paddingHorizontal: 5,
                         paddingVertical: 1,
                         borderRadius: 3,
                       }}>
                         <Text style={{ color: '#fff', fontSize: 9, fontWeight: '400' }}>{shop.badge_label}</Text>
                       </View>
-                      <Text style={{ fontSize: 11, color: '#888', fontWeight: '300' }}>★ {shop.rating}</Text>
+                      <Text style={{ fontSize: 11, color: '#2E7D32', fontWeight: '300' }}>★ {shop.rating}</Text>
                     </View>
                   </View>
                 </View>
-                <Text style={{ fontSize: 11, color: '#666', lineHeight: 16, fontWeight: '300' }} numberOfLines={2}>
+                <Text style={{ fontSize: 11, color: '#555', lineHeight: 16, fontWeight: '300' }} numberOfLines={2}>
                   {shop.description}
                 </Text>
               </TouchableOpacity>
@@ -277,16 +277,16 @@ export default function HomeScreen() {
                     paddingHorizontal: 12,
                     paddingVertical: 7,
                     borderRadius: 18,
-                    backgroundColor: isSelected ? '#FFF0ED' : '#F5F5F5',
+                    backgroundColor: isSelected ? '#E8F5E9' : '#F7FAF7',
                     borderWidth: 1,
-                    borderColor: isSelected ? '#EE4D2D' : '#E8E8E8',
+                    borderColor: isSelected ? '#2E7D32' : '#E0EAE1',
                     gap: 6,
                   }}
                 >
-                  <FontAwesome name={cat.icon as any} size={12} color={isSelected ? '#EE4D2D' : '#666'} />
+                  <FontAwesome name={cat.icon as any} size={12} color={isSelected ? '#2E7D32' : '#5A755E'} />
                   <Text style={{
                     fontSize: 12,
-                    color: isSelected ? '#EE4D2D' : '#555',
+                    color: isSelected ? '#2E7D32' : '#4E6852',
                     fontWeight: isSelected ? '500' : '300',
                   }}>
                     {cat.label}
@@ -297,13 +297,13 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
-        {/* Shopee Style Product Grid */}
+        {/* Organic Produce Product Grid */}
         <View style={{ paddingHorizontal: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ width: 4, height: 16, backgroundColor: '#2E7D32', borderRadius: 2, marginRight: 8 }} />
-              <Text style={{ fontSize: 15, color: '#222', fontWeight: '500' }}>
-                สินค้าสดใหม่ประจำวัน ({filteredProducts.length})
+              <Text style={{ fontSize: 15, color: '#1B5E20', fontWeight: '500' }}>
+                ผลผลิตสดใหม่ประจำวัน ({filteredProducts.length})
               </Text>
             </View>
           </View>
@@ -319,7 +319,7 @@ export default function HomeScreen() {
                   overflow: 'hidden',
                   marginBottom: 10,
                   borderWidth: 1,
-                  borderColor: '#EDEDED',
+                  borderColor: '#E8F2E8',
                 }}
               >
                 {/* Product Image + Tag Badges */}
@@ -339,8 +339,8 @@ export default function HomeScreen() {
                   {/* Shop Badge (Mall / Star) */}
                   <View style={{ position: 'absolute', top: 6, left: 6 }}>
                     {item.shop_badge === 'mall' ? (
-                      <View style={{ backgroundColor: '#EE4D2D', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}>
-                        <Text style={{ color: '#fff', fontSize: 9.5, fontWeight: '400' }}>Mall</Text>
+                      <View style={{ backgroundColor: '#1B5E20', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}>
+                        <Text style={{ color: '#fff', fontSize: 9.5, fontWeight: '400' }}>ทางการ</Text>
                       </View>
                     ) : (
                       <View style={{ backgroundColor: '#2E7D32', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 }}>
@@ -355,12 +355,12 @@ export default function HomeScreen() {
                       position: 'absolute',
                       top: 6,
                       right: 6,
-                      backgroundColor: '#FFD700',
+                      backgroundColor: '#2E7D32',
                       paddingHorizontal: 5,
                       paddingVertical: 1.5,
                       borderRadius: 3,
                     }}>
-                      <Text style={{ color: '#873600', fontSize: 9.5, fontWeight: '500' }}>
+                      <Text style={{ color: '#ffffff', fontSize: 9.5, fontWeight: '500' }}>
                         -{item.discount_percent}%
                       </Text>
                     </View>
@@ -372,7 +372,7 @@ export default function HomeScreen() {
                       position: 'absolute',
                       bottom: 6,
                       right: 6,
-                      backgroundColor: 'rgba(0,0,0,0.55)',
+                      backgroundColor: 'rgba(27,94,32,0.75)',
                       paddingHorizontal: 5,
                       paddingVertical: 2,
                       borderRadius: 4,
@@ -387,31 +387,31 @@ export default function HomeScreen() {
                 {/* Product Detail Content */}
                 <View style={{ padding: 10 }}>
                   <Text
-                    style={{ fontSize: 13, color: '#222', lineHeight: 18, height: 36, fontWeight: '400' }}
+                    style={{ fontSize: 13, color: '#1B5E20', lineHeight: 18, height: 36, fontWeight: '400' }}
                     numberOfLines={2}
                   >
                     {item.name}
                   </Text>
 
                   {/* Shop Name */}
-                  <Text style={{ fontSize: 10.5, color: '#888', marginTop: 4, fontWeight: '300' }} numberOfLines={1}>
+                  <Text style={{ fontSize: 10.5, color: '#68886A', marginTop: 4, fontWeight: '300' }} numberOfLines={1}>
                     {item.shop_name}
                   </Text>
 
                   {/* Price & Sold Count */}
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6, gap: 6 }}>
-                    <Text style={{ fontSize: 16, color: '#EE4D2D', fontWeight: '500' }}>
+                    <Text style={{ fontSize: 16, color: '#2E7D32', fontWeight: '500' }}>
                       ฿{item.price.toLocaleString()}
                     </Text>
                     {item.original_price ? (
-                      <Text style={{ fontSize: 11, color: '#aaa', textDecorationLine: 'line-through', fontWeight: '300' }}>
+                      <Text style={{ fontSize: 11, color: '#9EBA9F', textDecorationLine: 'line-through', fontWeight: '300' }}>
                         ฿{item.original_price.toLocaleString()}
                       </Text>
                     ) : null}
                   </View>
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-                    <Text style={{ fontSize: 10.5, color: '#777', fontWeight: '300' }}>
+                    <Text style={{ fontSize: 10.5, color: '#5C7A5E', fontWeight: '300' }}>
                       ขายแล้ว {item.sold_count} ชิ้น
                     </Text>
 
@@ -419,21 +419,20 @@ export default function HomeScreen() {
                     <TouchableOpacity
                       onPress={() => handleOpenSheet(item)}
                       style={{
-                        backgroundColor: '#FFF0ED',
+                        backgroundColor: '#E8F5E9',
                         width: 28,
                         height: 28,
                         borderRadius: 14,
                         alignItems: 'center',
                         justifyContent: 'center',
                         borderWidth: 1,
-                        borderColor: '#EE4D2D',
+                        borderColor: '#2E7D32',
                       }}
                     >
-                      <FontAwesome name="cart-plus" size={13} color="#EE4D2D" />
+                      <FontAwesome name="cart-plus" size={13} color="#2E7D32" />
                     </TouchableOpacity>
                   </View>
                 </View>
-              </View>
             ))}
           </View>
         </View>

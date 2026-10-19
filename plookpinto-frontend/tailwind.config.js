@@ -7,30 +7,47 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        shopee: {
-          orange: '#EE4D2D',
-          orangeLight: '#FFF5F1',
-          green: '#26AA99',
-          greenLight: '#E8F5E9',
-          bg: '#F5F5F5',
-          border: '#E8E8E8',
-          text: '#222222',
-          subtext: '#757575',
-          muted: '#9E9E9E',
-        },
         plook: {
+          primary: '#2E7D32',      // เขียวเกษตรอินทรีย์หลัก
+          secondary: '#388E3C',    // เขียวใบไม้สด
+          leaf: '#5B8C4D',         // เขียวธรรมชาติต้นกล้า
+          dark: '#1B5E20',         // เขียวเข้มพืชผล
+          light: '#E8F5E9',        // เขียวอ่อนพื้นหลัง
+          soft: '#F1F8F2',         // เขียวพาสเทลสบายตา
+          mint: '#C8E6C9',         // เขียวมินต์นวล
+          border: '#D0E7D2',       // ขอบสีเขียวอ่อน
+        },
+        // ปรับพาเลทสีทั้งหมดให้เป็นโทนเขียวเกษตรธรรมชาติ 100%
+        greenTheme: {
+          50: '#F1F8F2',
+          100: '#E8F5E9',
+          200: '#C8E6C9',
+          300: '#A5D6A7',
+          400: '#81C784',
+          500: '#4CAF50',
+          600: '#388E3C',
+          700: '#2E7D32',
+          800: '#1B5E20',
+          900: '#0F3813',
+        },
+        // Alias สำหรับโค้ดเดิม ให้เปลี่ยนเป็นเขียวทั้งหมด
+        shopee: {
+          orange: '#2E7D32',
+          orangeLight: '#E8F5E9',
           green: '#2E7D32',
-          lightGreen: '#E8F5E9',
-          darkGreen: '#1B5E20',
-          orange: '#EE4D2D',
-          gold: '#FFB300',
+          greenLight: '#E8F5E9',
+          bg: '#F4F9F4',
+          border: '#D0E7D2',
+          text: '#1B381E',
+          subtext: '#4A6B4E',
+          muted: '#7A9A7E',
         }
       },
       fontFamily: {
         'kanit-light': ['Kanit-Light'],
         'kanit': ['Kanit-Regular'],
         'kanit-medium': ['Kanit-Medium'],
-        // Backward compatibility without heavy boldness
+        // บาง คลีน สบายตา ไม่มีตัวหนาเทอะทะ
         'ibm': ['Kanit-Regular'],
         'ibm-bold': ['Kanit-Regular'],
       }

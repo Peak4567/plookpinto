@@ -183,21 +183,21 @@ export default function SmartChatScreen() {
       }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <TouchableOpacity onPress={() => router.back()} style={{ marginRight: 12 }}>
-            <FontAwesome name="arrow-left" size={16} color="#333" />
+            <FontAwesome name="arrow-left" size={16} color="#1B5E20" />
           </TouchableOpacity>
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontSize: 16, color: '#222', fontWeight: '500' }}>
-                {mode === 'ai' ? '🤖 น้องปิ่นโต AI Assistant' : '👨‍💼 แอดมิน PlookPinto (คนจริง)'}
+              <Text style={{ fontSize: 16, color: '#1B5E20', fontWeight: '500' }}>
+                {mode === 'ai' ? '🌱 น้องปิ่นโต AI ผู้ช่วยการเกษตร' : '👨‍🌾 แอดมิน PlookPinto (คนจริง)'}
               </Text>
               <View style={{
-                backgroundColor: mode === 'ai' ? '#E8F5E9' : '#FFF0ED',
+                backgroundColor: '#E8F5E9',
                 paddingHorizontal: 6,
                 paddingVertical: 1,
                 borderRadius: 4,
               }}>
                 <Text style={{
-                  color: mode === 'ai' ? '#2E7D32' : '#EE4D2D',
+                  color: mode === 'ai' ? '#2E7D32' : '#1B5E20',
                   fontSize: 10,
                   fontWeight: '400',
                 }}>
@@ -205,7 +205,7 @@ export default function SmartChatScreen() {
                 </Text>
               </View>
             </View>
-            <Text style={{ fontSize: 11, color: '#888', fontWeight: '300' }}>
+            <Text style={{ fontSize: 11, color: '#68886A', fontWeight: '300' }}>
               {mode === 'ai' ? 'ตอบทันทีตลอด 24 ชม.' : 'เจ้าหน้าที่กำลังดูแลคุณ'}
             </Text>
           </View>
@@ -223,9 +223,9 @@ export default function SmartChatScreen() {
             }
           }}
           style={{
-            backgroundColor: mode === 'ai' ? '#FFF0ED' : '#E8F5E9',
+            backgroundColor: '#E8F5E9',
             borderWidth: 1,
-            borderColor: mode === 'ai' ? '#EE4D2D' : '#2E7D32',
+            borderColor: '#2E7D32',
             paddingHorizontal: 10,
             paddingVertical: 5,
             borderRadius: 6,
@@ -233,7 +233,7 @@ export default function SmartChatScreen() {
         >
           <Text style={{
             fontSize: 11,
-            color: mode === 'ai' ? '#EE4D2D' : '#2E7D32',
+            color: '#2E7D32',
             fontWeight: '400',
           }}>
             {mode === 'ai' ? '💬 แอดมินคนจริง' : '🤖 ใช้ AI ตอบ'}
@@ -242,16 +242,16 @@ export default function SmartChatScreen() {
       </View>
 
       {/* Quick FAQ Chips */}
-      <View style={{ backgroundColor: '#ffffff', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f5f5f5' }}>
+      <View style={{ backgroundColor: '#ffffff', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#E8F2E8' }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}>
           {QUICK_QUESTIONS.map((q, idx) => (
             <TouchableOpacity
               key={idx}
               onPress={() => handleSend(q)}
               style={{
-                backgroundColor: q.includes('แอดมิน') ? '#FFF0ED' : '#F5F5F5',
+                backgroundColor: q.includes('แอดมิน') ? '#E8F5E9' : '#F7FAF7',
                 borderWidth: 1,
-                borderColor: q.includes('แอดมิน') ? '#EE4D2D' : '#E5E5E5',
+                borderColor: q.includes('แอดมิน') ? '#2E7D32' : '#DCE8DD',
                 paddingHorizontal: 12,
                 paddingVertical: 6,
                 borderRadius: 14,
@@ -259,7 +259,7 @@ export default function SmartChatScreen() {
             >
               <Text style={{
                 fontSize: 11.5,
-                color: q.includes('แอดมิน') ? '#EE4D2D' : '#555',
+                color: q.includes('แอดมิน') ? '#1B5E20' : '#4E6852',
                 fontWeight: q.includes('แอดมิน') ? '500' : '300',
               }}>
                 {q}
@@ -294,19 +294,19 @@ export default function SmartChatScreen() {
                   width: 32,
                   height: 32,
                   borderRadius: 16,
-                  backgroundColor: isAdmin ? '#EE4D2D' : '#2E7D32',
+                  backgroundColor: isAdmin ? '#1B5E20' : '#2E7D32',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
-                  <FontAwesome name={isAdmin ? 'user-secret' : 'android'} size={16} color="#fff" />
+                  <FontAwesome name={isAdmin ? 'shield' : 'leaf'} size={15} color="#fff" />
                 </View>
               )}
 
               <View style={{ maxWidth: '78%' }}>
                 <View style={{
-                  backgroundColor: isUser ? '#EE4D2D' : isAdmin ? '#FFF8E1' : '#ffffff',
+                  backgroundColor: isUser ? '#2E7D32' : isAdmin ? '#E8F5E9' : '#ffffff',
                   borderWidth: isUser ? 0 : 1,
-                  borderColor: isAdmin ? '#FFE082' : '#EAEAEA',
+                  borderColor: isAdmin ? '#A5D6A7' : '#E0EAE1',
                   paddingHorizontal: 14,
                   paddingVertical: 10,
                   borderRadius: 14,
@@ -315,7 +315,7 @@ export default function SmartChatScreen() {
                 }}>
                   <Text style={{
                     fontSize: 13.5,
-                    color: isUser ? '#ffffff' : '#222222',
+                    color: isUser ? '#ffffff' : '#1B5E20',
                     lineHeight: 20,
                     fontWeight: '300',
                   }}>
@@ -324,7 +324,7 @@ export default function SmartChatScreen() {
                 </View>
                 <Text style={{
                   fontSize: 10,
-                  color: '#999',
+                  color: '#8BA68D',
                   marginTop: 3,
                   alignSelf: isUser ? 'flex-end' : 'flex-start',
                   fontWeight: '300',
@@ -339,7 +339,7 @@ export default function SmartChatScreen() {
         {isTyping && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}>
             <ActivityIndicator size="small" color="#2E7D32" />
-            <Text style={{ fontSize: 12, color: '#888', fontWeight: '300' }}>
+            <Text style={{ fontSize: 12, color: '#68886A', fontWeight: '300' }}>
               {mode === 'ai' ? 'น้องปิ่นโตกำลังคิดคำตอบ...' : 'แอดมินกำลังพิมพ์ข้อความ...'}
             </Text>
           </View>
@@ -353,7 +353,7 @@ export default function SmartChatScreen() {
         paddingTop: 8,
         paddingBottom: Platform.OS === 'ios' ? 24 : 12,
         borderTopWidth: 1,
-        borderTopColor: '#f0f0f0',
+        borderTopColor: '#E8F2E8',
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
@@ -361,16 +361,16 @@ export default function SmartChatScreen() {
         <TextInput
           value={inputText}
           onChangeText={setInputText}
-          placeholder={mode === 'ai' ? 'ถามน้องปิ่นโต AI ได้ทุกเรื่อง...' : 'พิมพ์ข้อความถึงเจ้าหน้าที่แอดมิน...'}
-          placeholderTextColor="#999"
+          placeholder={mode === 'ai' ? 'ถามน้องปิ่นโต AI ได้ทุกเรื่องการเกษตร...' : 'พิมพ์ข้อความถึงเจ้าหน้าที่แอดมิน...'}
+          placeholderTextColor="#8BA68D"
           style={{
             flex: 1,
-            backgroundColor: '#F5F5F5',
+            backgroundColor: '#F1F8F2',
             borderRadius: 20,
             paddingHorizontal: 14,
             paddingVertical: 8,
             fontSize: 13,
-            color: '#222',
+            color: '#1B5E20',
             fontWeight: '300',
           }}
           onSubmitEditing={() => handleSend()}
@@ -383,12 +383,10 @@ export default function SmartChatScreen() {
             width: 38,
             height: 38,
             borderRadius: 19,
-            backgroundColor: inputText.trim() ? '#EE4D2D' : '#ddd',
+            backgroundColor: inputText.trim() ? '#2E7D32' : '#C8E6C9',
             alignItems: 'center',
             justifyContent: 'center',
           }}
-        >
-          <FontAwesome name="send" size={14} color="#fff" />
         </TouchableOpacity>
       </View>
 
