@@ -1,16 +1,21 @@
 {
   "name": "plook-pinto-app-monorepo",
   "version": "1.0.0",
+  "description": "PlookPinto Mobile & Backend Platform",
+  "private": true,
   "scripts": {
-    "dev": "concurrently \"cd plookpinto-frontend && npx expo start\" \"npm run dev --prefix plookpinto-backend\""
+    "setup": "npm install && npm run install:all",
+    "install:all": "npm --prefix plookpinto-backend install && npm --prefix plookpinto-frontend install",
+    "dev": "concurrently -k -n \"BACKEND,FRONTEND\" -c \"blue,green\" \"npm run dev --prefix plookpinto-backend\" \"npm run start --prefix plookpinto-frontend\"",
+    "dev:backend": "npm run dev --prefix plookpinto-backend",
+    "dev:frontend": "npm run start --prefix plookpinto-frontend",
+    "dev:web": "concurrently -k -n \"BACKEND,FRONTEND\" -c \"blue,green\" \"npm run dev --prefix plookpinto-backend\" \"npm run web --prefix plookpinto-frontend\"",
+    "db:test": "npm run db:test --prefix plookpinto-backend",
+    "db:init": "npm run db:init --prefix plookpinto-backend",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
   },
   "devDependencies": {
-    "@types/multer": "^2.1.0",
     "concurrently": "^10.0.3"
-  },
-  "dependencies": {
-    "axios": "^1.18.1",
-    "expo": "^57.0.26",
-    "multer": "^2.2.0"
   }
 }

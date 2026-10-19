@@ -14,8 +14,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { API_BASE_URL } from '../lib/api';
 
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface SocialAuthModalProps {

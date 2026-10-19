@@ -3,7 +3,7 @@ import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import SocialAuthModal from '../../../components/SocialAuthModal';
-import { supabase } from '../../../lib/supabase';
+import { registerUser } from '../../../lib/auth';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -15,7 +15,7 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     if (!username.trim() || !password.trim() || !confirmPassword.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกข้อมูลให้ครบทุกช่องครับ พีค');
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกข้อมูลให้ครบทุกช่องครับ');
       return;
     }
 
@@ -32,14 +32,7 @@ export default function RegisterScreen() {
     try {
       setLoading(true);
 
-      const { error } = await supabase.rpc('register_user', {
-        p_username: username.trim(),
-        p_password: password,
-      });
-
-      if (error) {
-        throw new Error(error.message);
-      }
+      await registerUser(username.trim(), password);
 
       Alert.alert('สำเร็จ', 'สมัครสมาชิกสำเร็จ!', [
         { text: 'ตกลง', onPress: () => router.push('/account') }

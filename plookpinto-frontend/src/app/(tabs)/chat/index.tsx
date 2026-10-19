@@ -13,14 +13,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { API_BASE_URL } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 
 const POLL_INTERVAL_MS = 3500;
 
-const getApiBaseUrl = () => {
-  if (Platform.OS === 'android') return 'http://10.0.2.2:8001/api';
-  return 'http://localhost:8001/api';
-};
+const getApiBaseUrl = () => API_BASE_URL;
 
 interface Message {
   id: number;

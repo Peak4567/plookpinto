@@ -5,7 +5,9 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "npx tsx watch src/server.tsx"
+    "dev": "npx tsx watch src/server.tsx",
+    "db:test": "node scripts/test-db.js",
+    "db:init": "node scripts/init-db.js"
   },
   "keywords": [],
   "author": "",
@@ -15,7 +17,6 @@
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
-    "expo": "^57.0.26",
     "express": "^5.2.1",
     "multer": "^2.2.0",
     "pg": "^8.21.0"

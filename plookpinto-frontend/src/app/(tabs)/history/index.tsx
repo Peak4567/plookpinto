@@ -3,10 +3,9 @@ import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rout
 import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { API_BASE_URL } from '../../../lib/api';
 import { formatDateTime } from '../../../lib/format';
 import { supabase } from '../../../lib/supabase';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
 
 const TABS = [
   { id: 'all', title: 'ทั้งหมด' },

@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import SocialAuthModal from '../../../components/SocialAuthModal';
-import { supabase } from '../../../lib/supabase';
+import { loginUser } from '../../../lib/auth';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -23,14 +23,7 @@ export default function LoginScreen() {
     try {
       setLoading(true);
 
-      const { data: user, error } = await supabase.rpc('login_user', {
-        p_username: account.trim(),
-        p_password: password,
-      });
-
-      if (error) {
-        throw new Error(error.message);
-      }
+      const { user } = await loginUser(account.trim(), password);
 
       // Store login session tokens in device SecureStore
       await SecureStore.setItemAsync('userToken', 'isLoggedIn_True');

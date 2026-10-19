@@ -3,8 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import { decode } from 'base64-arraybuffer';
 import * as FileSystem from 'expo-file-system/legacy';
 
-const SUPABASE_URL = 'https://ppuuyzsyroexgoluabon.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_obzqJqUM6Olggj17QHuzjQ_Jmoq4r8Q';
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://ppuuyzsyroexgoluabon.supabase.co';
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_obzqJqUM6Olggj17QHuzjQ_Jmoq4r8Q';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {

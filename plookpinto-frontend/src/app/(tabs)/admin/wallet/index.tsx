@@ -11,9 +11,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { API_BASE_URL } from '../../../../lib/api';
 import { supabase } from '../../../../lib/supabase';
-
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
 
 interface UserWalletItem {
   id: number;

@@ -2,7 +2,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { supabase } from '../../../lib/supabase';
+import { resetPasswordUser } from '../../../lib/auth';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -11,20 +11,14 @@ export default function ForgotPasswordScreen() {
 
   const handleResetPassword = async () => {
     if (!username.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อบัญชีผู้ใช้ที่ต้องการกู้คืนด้วยครับ พีค');
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อบัญชีผู้ใช้ที่ต้องการกู้คืนด้วยครับ');
       return;
     }
 
     try {
       setLoading(true);
 
-      const { data, error } = await supabase.rpc('forgot_password_reset', {
-        p_username: username.trim(),
-      });
-
-      if (error) {
-        throw new Error(error.message);
-      }
+      const data = await resetPasswordUser(username.trim());
 
       // In production an email recovery link would be sent; mock Alert shows temp password for testing
       Alert.alert('กู้คืนสำเร็จ', `ระบบได้ตั้งรหัสผ่านชั่วคราวให้คุณแล้ว:\n🔑 รหัสผ่านใหม่: ${data.temporaryPassword}`, [

@@ -294,7 +294,7 @@ export const addShopVideo = async (req: Request, res: Response): Promise<void> =
     res.status(400).json({ success: false, error: 'กรุณาแนบไฟล์วิดีโอ' });
     return;
   }
-  const videoUrl = `http://10.0.2.2:8001/uploads/${req.file.filename}`;
+  const videoUrl = fileUrl(req.file.filename);
   try {
     const result = await pool.query(
       `INSERT INTO shop_videos (shop_id, video_url, caption) VALUES ($1, $2, $3) RETURNING *`,

@@ -15,9 +15,9 @@ import {
   View,
 } from 'react-native';
 import { useCart } from '../../../context/CartContext';
+import { API_BASE_URL } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 
-const API_BASE_URL = 'http://10.0.2.2:8001/api';
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 type PaymentMethodKey = 'promptpay' | 'kbank' | 'scb' | 'ktb' | 'bbl' | 'truemoney' | 'wallet';
