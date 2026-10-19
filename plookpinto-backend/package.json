@@ -23,7 +23,8 @@
     "express-rate-limit": "^8.7.1",
     "jose": "^6.2.12",
     "multer": "^2.2.0",
-    "pg": "^8.21.0"
+    "pg": "^8.21.0",
+    "plook-pinto-app-monorepo": "file:.."
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

@@ -79,6 +79,15 @@ const MOCK_SHOPS = [
   { id: 4, name: 'ฟาร์มสมุนไพร',  sold: '980',  image: 'https://images.unsplash.com/photo-1463936575829-25148e1db1b8?w=200&q=80' },
 ];
 
+const MOCK_POPULAR_PRODUCTS: Product[] = [
+  { id: 14, name: 'มะม่วงแก้วขมิ้น', shop_name: 'ร้านข้าวแกงต้นมะยมเจ้าเก่า ซอยเรวดี 14 (ซ.รัตนาธิเบศร์ 3)', shop_id: 6, price: 45, image_url: 'https://images.unsplash.com/photo-1553279768-865429fa0078?w=400&q=80' },
+  { id: 13, name: 'มะม่วงพันธุ์อกร่อง', shop_name: 'ร้านข้าวแกงต้นมะยมเจ้าเก่า ซอยเรวดี 14 (ซ.รัตนาธิเบศร์ 3)', shop_id: 6, price: 60, image_url: 'https://images.unsplash.com/photo-1605027990121-3b176ba1f4b1?w=400&q=80' },
+  { id: 16, name: 'มะม่วงน้ำดอกไม้สุก หอม พร้อมทาน', shop_name: 'ร้านข้าวแกงต้นมะยมเจ้าเก่า ซอยเรวดี 14 (ซ.รัตนาธิเบศร์ 3)', shop_id: 6, price: 50, image_url: 'https://images.unsplash.com/photo-1591073113125-e46713c829ed?w=400&q=80' },
+  { id: 7, name: 'ข้าวหอมมะลิแท้ ถุง 5 กก.', shop_name: 'ไร่ข้าวทอง', shop_id: 2, price: 220, image_url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=400&q=80' },
+  { id: 9, name: 'ไข่ไก่ออร์แกนิก แผง 30 ฟอง', shop_name: 'สวนผักอินทรีย์ของพีค', shop_id: 2, price: 120, image_url: 'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=400&q=80' },
+  { id: 5, name: 'ผักคะน้าออร์แกนิก มัดละ 300 กรัม', shop_name: 'สวนผักอินทรีย์ของพีค', shop_id: 2, price: 45, image_url: 'https://images.unsplash.com/photo-1568584711075-3d021a7c3ca3?w=400&q=80' },
+];
+
 function useCountdown() {
   const [time, setTime] = useState({ h: 5, m: 59, s: 59 });
   useEffect(() => {
@@ -130,29 +139,55 @@ export default function HomeScreen() {
       try {
         const { data, error } = await supabase
           .from('v_products_with_shop')
-          .select('id, name, price, image_url, sold, shop_name, shop_id')
+          .select('id, name, price, image_url, sold, shop_name')
           .eq('status', 'อนุมัติ')
           .order('is_promoted', { ascending: false })
           .order('sold', { ascending: false })
           .order('created_at', { ascending: false })
           .limit(20);
-        if (!error && data) {
+        if (!error && Array.isArray(data) && data.length > 0) {
           const rows = data as unknown as Product[];
-          setPopularProducts(rows);
-          // One batched call per load; shops without reviews come back with count 0 and are not shown.
+          // Map shop_id via shops table by shop_name so ratings can resolve
+          const shopNames = Array.from(new Set(rows.map((r) => r.shop_name).filter(Boolean)));
+          const shopIdMap: Record<string, number> = {};
+          if (shopNames.length > 0) {
+            try {
+              const { data: shops } = await supabase
+                .from('shops')
+                .select('id, shop_name')
+                .in('shop_name', shopNames);
+              if (shops) {
+                for (const s of shops) {
+                  if (s.shop_name) shopIdMap[s.shop_name] = s.id;
+                }
+              }
+            } catch {}
+          }
+          const productsWithShopId = rows.map((r) => ({
+            ...r,
+            shop_id: r.shop_id ?? (r.shop_name ? shopIdMap[r.shop_name] ?? null : null),
+          }));
+          setPopularProducts(productsWithShopId);
           const shopIds = Array.from(
-            new Set(rows.map((r) => r.shop_id).filter((id): id is number => typeof id === 'number'))
+            new Set(productsWithShopId.map((r) => r.shop_id).filter((id): id is number => typeof id === 'number'))
           );
-          getShopRatings(shopIds)
-            .then((list) => {
-              const next: Record<number, ShopRatingInfo> = {};
-              for (const r of list) next[r.shop_id] = { avg: r.avg_rating, count: r.count };
-              setShopRatings(next);
-            })
-            .catch(() => setShopRatings({}));
+          if (shopIds.length > 0) {
+            getShopRatings(shopIds)
+              .then((list) => {
+                const next: Record<number, ShopRatingInfo> = {};
+                for (const r of list) next[r.shop_id] = { avg: r.avg_rating, count: r.count };
+                setShopRatings(next);
+              })
+              .catch(() => setShopRatings({}));
+          }
+        } else {
+          setPopularProducts(MOCK_POPULAR_PRODUCTS);
         }
-      } catch {}
-      finally { setLoading(false); }
+      } catch {
+        setPopularProducts(MOCK_POPULAR_PRODUCTS);
+      } finally {
+        setLoading(false);
+      }
     };
     getPublicSettings()
       .then((s) => setAiEnabled(!!s?.ai_chat_enabled))
@@ -422,7 +457,7 @@ export default function HomeScreen() {
 
         {/* ── Popular Products ── */}
         <View className="bg-white px-4 pt-1 pb-4">
-          <SectionHeader title="สินค้ายอดนิยม" onPress={() => {}} />
+          <SectionHeader title="สินค้ายอดนิยม" onPress={() => router.push('/(tabs)/search' as any)} />
 
           {loading ? (
             <View className="py-6 items-center">

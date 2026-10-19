@@ -57,15 +57,12 @@ export default function LoginScreen() {
       setSessionFromFlow(profile);
       setPassword('');
 
+      router.replace('/home');
       Alert.alert('สำเร็จ', 'เข้าสู่ระบบเรียบร้อยแล้วครับ!', [
         {
           text: 'ตกลง',
           onPress: () => {
-            if (profile.level === 'admin') {
-              router.replace('/admin');
-            } else {
-              router.replace('/account');
-            }
+            router.replace('/home');
           },
         },
       ]);

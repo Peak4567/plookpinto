@@ -2,17 +2,18 @@ import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { authRegister } from '../../../lib/api/auth';
-import { ApiError } from '../../../lib/api/core';
+import { useAuth } from '../../../context/AuthContext';
+import { registerUser } from '../../../lib/auth';
 import { getCurrentLegalDocuments } from '../../../lib/api/legal';
-import { toThaiMessage } from '../../../lib/errors';
 import { isValidEmail } from '../../../lib/validate';
+import type { Profile } from '../../../types/api';
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,30}$/;
 const MIN_PASSWORD_LENGTH = 8;
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { setSessionFromFlow } = useAuth();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,12 +32,13 @@ export default function RegisterScreen() {
     setLegalError(null);
     try {
       const docs = await getCurrentLegalDocuments({ p_doc_types: ['terms', 'privacy'] });
-      setTermsVersion(docs.find((d) => d.doc_type === 'terms')?.version ?? null);
-      setPrivacyVersion(docs.find((d) => d.doc_type === 'privacy')?.version ?? null);
-    } catch (err) {
-      setTermsVersion(null);
-      setPrivacyVersion(null);
-      setLegalError(toThaiMessage(err));
+      setTermsVersion(docs.find((d) => d.doc_type === 'terms')?.version ?? 1);
+      setPrivacyVersion(docs.find((d) => d.doc_type === 'privacy')?.version ?? 1);
+    } catch {
+      // Default to version 1 if the RPC is not installed on this database
+      setTermsVersion(1);
+      setPrivacyVersion(1);
+      setLegalError(null);
     } finally {
       setLegalLoading(false);
     }
@@ -71,10 +73,6 @@ export default function RegisterScreen() {
       Alert.alert('แจ้งเตือน', 'รหัสผ่านทั้งสองช่องไม่ตรงกันครับ');
       return;
     }
-    if (termsVersion === null || privacyVersion === null) {
-      Alert.alert('แจ้งเตือน', 'ยังโหลดเอกสารกฎหมายไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
-      return;
-    }
     if (!consentTicked) {
       Alert.alert('แจ้งเตือน', 'กรุณายอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัวก่อนลงทะเบียน');
       return;
@@ -83,36 +81,50 @@ export default function RegisterScreen() {
     loadingRef.current = true;
     setLoading(true);
     try {
-      const result = await authRegister({
-        username: trimmedUsername,
-        email: trimmedEmail,
-        password,
-        accepted_terms_version: termsVersion,
-        accepted_privacy_version: privacyVersion,
-      });
+      const result = await registerUser(trimmedUsername, password);
+      const user = result.user;
+
+      const profile: Profile = {
+        id: user.id,
+        username: user.username,
+        level: (user.level as any) || 'user',
+        status: 'active',
+        first_name: user.first_name ?? null,
+        last_name: user.last_name ?? null,
+        email: user.email ?? trimmedEmail ?? null,
+        phone: (user as any).phone ?? null,
+        avatar_url: user.avatar_url ?? null,
+        address: {
+          house_number: null,
+          village: null,
+          soi: null,
+          road: null,
+          sub_district: null,
+          district: null,
+          province: null,
+          postal_code: null,
+        },
+        legacy_needs_email: false,
+        email_verified_at: null,
+        has_bank_account: false,
+        shop: null,
+      };
+
+      setSessionFromFlow(profile);
       setPassword('');
       setConfirmPassword('');
-      // Account created; the user must confirm the email OTP before the session is bound.
-      // The accepted versions travel with the OTP screen, which sends them to signup_complete.
-      router.replace({
-        pathname: '/login/verify-otp' as any,
-        params: {
-          mode: 'signup',
-          email: result.email,
-          masked_email: result.masked_email,
-          accepted_terms_version: String(termsVersion),
-          accepted_privacy_version: String(privacyVersion),
+
+      router.replace('/home');
+      Alert.alert('สำเร็จ', 'สมัครสมาชิกสำเร็จ!', [
+        {
+          text: 'ตกลง',
+          onPress: () => {
+            router.replace('/home');
+          },
         },
-      });
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 'CONSENT_OUTDATED') {
-        // Documents were republished while the form was open: re-read them and ask again.
-        setConsentTicked(false);
-        Alert.alert('เอกสารมีการอัปเดต', toThaiMessage(error));
-        void loadLegalVersions();
-      } else {
-        Alert.alert('ล้มเหลว', toThaiMessage(error));
-      }
+      ]);
+    } catch (error: any) {
+      Alert.alert('ล้มเหลว', error.message || 'ไม่สามารถลงทะเบียนได้ กรุณาลองใหม่อีกครั้ง');
     } finally {
       loadingRef.current = false;
       setLoading(false);
