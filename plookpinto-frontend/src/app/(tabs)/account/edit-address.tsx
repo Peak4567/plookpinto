@@ -1,9 +1,11 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useAuth } from '../../../context/AuthContext';
+import { useRequireAuth } from '../../../hooks/useRequireAuth';
 import { supabase } from '../../../lib/supabase';
+import { toThaiMessage } from '../../../lib/errors';
 
 function AddressField({
   label,
@@ -34,7 +36,8 @@ function AddressField({
 
 export default function EditAddressScreen() {
   const router = useRouter();
-  const [userId, setUserId] = useState<string | null>(null);
+  const { ready, profile } = useRequireAuth();
+  const { refreshProfile } = useAuth();
 
   const [houseNumber, setHouseNumber] = useState('');
   const [village, setVillage] = useState('');
@@ -45,50 +48,24 @@ export default function EditAddressScreen() {
   const [province, setProvince] = useState('');
   const [postalCode, setPostalCode] = useState('');
 
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      const fetchAddress = async () => {
-        try {
-          const storedName = await SecureStore.getItemAsync('username');
-          if (!storedName) {
-            setIsLoading(false);
-            return;
-          }
-
-          const { data: user, error } = await supabase
-            .from('users')
-            .select('id, house_number, village, soi, road, sub_district, district, province, postal_code')
-            .eq('username', storedName)
-            .maybeSingle();
-
-          if (user && !error) {
-            setUserId(String(user.id));
-            setHouseNumber(user.house_number || '');
-            setVillage(user.village || '');
-            setSoi(user.soi || '');
-            setRoad(user.road || '');
-            setSubDistrict(user.sub_district || '');
-            setDistrict(user.district || '');
-            setProvince(user.province || '');
-            setPostalCode(user.postal_code || '');
-          }
-        } catch (error) {
-          console.error('ดึงข้อมูลที่อยู่ล้มเหลว:', error);
-        } finally {
-          setIsLoading(false);
-        }
-      };
-
-      setIsLoading(true);
-      fetchAddress();
-    }, [])
-  );
+  // Prefill from the server-verified profile (no SecureStore identity).
+  useEffect(() => {
+    if (!profile) return;
+    const a = profile.address;
+    setHouseNumber(a?.house_number || '');
+    setVillage(a?.village || '');
+    setSoi(a?.soi || '');
+    setRoad(a?.road || '');
+    setSubDistrict(a?.sub_district || '');
+    setDistrict(a?.district || '');
+    setProvince(a?.province || '');
+    setPostalCode(a?.postal_code || '');
+  }, [profile]);
 
   const handleSaveAddress = async () => {
-    if (!userId) {
+    if (!profile) {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
       return;
     }
@@ -97,9 +74,15 @@ export default function EditAddressScreen() {
       return;
     }
 
+    const trimmedPostal = postalCode.trim();
+    if (trimmedPostal && !/^\d{5}$/.test(trimmedPostal)) {
+      Alert.alert('แจ้งเตือน', 'รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก');
+      return;
+    }
+
     setIsSaving(true);
     try {
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from('users')
         .update({
           house_number: houseNumber.trim(),
@@ -109,14 +92,21 @@ export default function EditAddressScreen() {
           sub_district: subDistrict.trim(),
           district: district.trim(),
           province: province.trim(),
-          postal_code: postalCode.trim() || null,
+          postal_code: trimmedPostal || null,
         })
-        .eq('id', userId);
+        .eq('id', profile.id)
+        .select('id')
+        .maybeSingle();
 
       if (error) {
         throw new Error(error.message);
       }
+      // RLS or a missing row makes the update affect 0 rows without an error
+      if (!updated) {
+        throw new Error('ไม่พบบัญชีผู้ใช้ ไม่สามารถบันทึกที่อยู่ได้');
+      }
 
+      await refreshProfile();
       Alert.alert('สำเร็จ', 'บันทึกที่อยู่จัดส่งเรียบร้อยแล้ว!', [
         { text: 'ตกลง', onPress: () => router.back() },
       ]);
@@ -140,7 +130,7 @@ export default function EditAddressScreen() {
         <View className="w-10" />
       </View>
 
-      {isLoading ? (
+      {!ready ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color="#5b8c4d" />
         </View>

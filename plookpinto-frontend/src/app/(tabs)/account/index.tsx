@@ -1,101 +1,20 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { Link, useFocusEffect } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import { Link } from 'expo-router';
+import React from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
-import { supabase } from '../../../lib/supabase';
+import { useAuth } from '../../../context/AuthContext';
 
 export default function AccountScreen() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [currentUsername, setCurrentUsername] = useState('-');
-  const [displayName, setDisplayName] = useState('-');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [userLevel, setUserLevel] = useState('user');
-  const [hasUnreadChat, setHasUnreadChat] = useState(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      const fetchUserDataFromDB = async () => {
-        try {
-          const token = await SecureStore.getItemAsync('userToken');
-          const storedName = await SecureStore.getItemAsync('username'); // Use username or ID reference
-
-          if (token === 'isLoggedIn_True' && storedName) {
-
-            const { data: user, error } = await supabase
-              .from('users')
-              .select('id, username, level, first_name, last_name, email, phone, address, avatar_url, house_number, village, soi, road, sub_district, district, province, postal_code')
-              .eq('username', storedName)
-              .maybeSingle();
-
-            if (user && !error) {
-              setIsLoggedIn(true);
-              setCurrentUsername(user.username);
-              setUserLevel(user.level);
-              const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ');
-              setDisplayName(fullName || user.username);
-              setAvatarUrl(user.avatar_url || '');
-
-              await SecureStore.setItemAsync('userLevel', user.level);
-
-              // Check unread chats
-              if (user.level === 'admin') {
-                const { count } = await supabase
-                  .from('messages')
-                  .select('id', { count: 'exact', head: true })
-                  .eq('sender_type', 'user')
-                  .eq('is_read', false);
-                setHasUnreadChat(Boolean(count && count > 0));
-              } else {
-                const { data: conv } = await supabase
-                  .from('conversations')
-                  .select('id')
-                  .eq('user_id', user.id)
-                  .maybeSingle();
-
-                if (conv) {
-                  const { count } = await supabase
-                    .from('messages')
-                    .select('id', { count: 'exact', head: true })
-                    .eq('conversation_id', conv.id)
-                    .in('sender_type', ['admin', 'ai'])
-                    .eq('is_read', false);
-                  setHasUnreadChat(Boolean(count && count > 0));
-                } else {
-                  setHasUnreadChat(false);
-                }
-              }
-            } else {
-              setIsLoggedIn(false);
-              setCurrentUsername('-');
-              setDisplayName('-');
-              setUserLevel('user');
-              setHasUnreadChat(false);
-            }
-
-          } else {
-            setIsLoggedIn(false);
-            setCurrentUsername('-');
-            setDisplayName('-');
-            setUserLevel('user');
-          }
-        } catch (error) {
-          console.error('Network Error หรือหลังบ้านยังไม่เปิด:', error);
-          const backupName = await SecureStore.getItemAsync('username');
-          const backupLevel = await SecureStore.getItemAsync('userLevel');
-          if (backupName) {
-             setIsLoggedIn(true);
-             setCurrentUsername(backupName);
-             setDisplayName(backupName);
-             setUserLevel(backupLevel || 'user');
-          }
-        }
-      };
-
-      fetchUserDataFromDB();
-    }, [])
-  );
+  // Identity comes from the server-verified profile (get_my_profile), never from SecureStore.
+  const { status, profile } = useAuth();
+  const isLoggedIn = status === 'signedIn' && profile !== null;
+  const currentUsername = profile?.username ?? '-';
+  const displayName = profile
+    ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username
+    : "-";
+  const avatarUrl = profile?.avatar_url ?? "";
+  const userLevel = profile?.level ?? "user";
 
   const menuItems: { id: number; title: string; icon: any; href: string }[] = [
     { id: 1, title: 'เปิดร้านค้า', icon: 'shopping-bag', href: '/account/open-shop' },
@@ -120,15 +39,8 @@ export default function AccountScreen() {
 
         <View className="flex-row items-center" style={{ gap: 18 }}>
           <Link href="/chat" asChild>
-            <TouchableOpacity style={{ position: 'relative' }}>
+            <TouchableOpacity>
               <FontAwesome name="comment-o" size={21} color="#475569" />
-              {hasUnreadChat && (
-                <View style={{
-                  position: 'absolute', top: -3, right: -4,
-                  width: 8, height: 8, borderRadius: 4,
-                  backgroundColor: '#ef4444',
-                }} />
-              )}
             </TouchableOpacity>
           </Link>
           <Link href="/cart" asChild>
@@ -185,16 +97,16 @@ export default function AccountScreen() {
           </Link>
         )}
 
-        {/* Financial Services */}
+        {/* บริการทางการเงิน */}
         <Text className="mx-4 mt-6 mb-2 text-sm font-ibm-bold text-slate-800">บริการทางการเงิน</Text>
         <View className="flex-row mx-4">
-          <Link href="/wallet" asChild>
+          <Link href="/account/bank-account" asChild>
             <TouchableOpacity className="flex-1 bg-white rounded-xl border border-slate-200 p-3.5 mr-1.5 active:bg-slate-50">
               <View className="mb-2.5">
-                <FontAwesome name="credit-card" size={15} color="#5b8c4d" />
+                <FontAwesome name="university" size={15} color="#5b8c4d" />
               </View>
-              <Text className="text-xs font-ibm-bold text-slate-800">MyWallet</Text>
-              <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">กระเป๋าเงินของฉัน</Text>
+              <Text className="text-xs font-ibm-bold text-slate-800">บัญชีธนาคาร</Text>
+              <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">รับเงิน/รับเงินคืน</Text>
             </TouchableOpacity>
           </Link>
 
@@ -209,7 +121,7 @@ export default function AccountScreen() {
           </Link>
         </View>
 
-        {/* My Purchases */}
+        {/* การซื้อของฉัน */}
         <View className="mx-4 mt-5 flex-row items-center justify-between">
           <Text className="text-sm font-ibm-bold text-slate-800">การซื้อของฉัน</Text>
           <Link href="/history" asChild>
@@ -240,7 +152,6 @@ export default function AccountScreen() {
         <Text className="mx-4 mt-6 mb-2 text-sm font-ibm-bold text-slate-800">อื่นๆ</Text>
         <View className="mx-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
           {menuItems.map((item, index) => {
-            const isChat = item.href === '/chat';
             const Content = (
               <TouchableOpacity
                 key={item.id}
@@ -256,15 +167,7 @@ export default function AccountScreen() {
                     {item.title}
                   </Text>
                 </View>
-
-                <View className="flex-row items-center">
-                  {isChat && hasUnreadChat && (
-                    <View className="bg-red-500 rounded-full px-2 py-0.5 mr-2">
-                      <Text className="text-[10px] font-ibm-bold text-white">ข้อความใหม่</Text>
-                    </View>
-                  )}
-                  <FontAwesome name="chevron-right" size={12} color="#b1c2a3" />
-                </View>
+                <FontAwesome name="chevron-right" size={12} color="#b1c2a3" />
               </TouchableOpacity>
             );
 
@@ -279,6 +182,16 @@ export default function AccountScreen() {
             );
           })}
         </View>
+
+        {isLoggedIn && (userLevel === 'staff' || userLevel === 'admin') && (
+          <View className="mx-4 mt-4">
+            <Link href="/staff" asChild>
+              <TouchableOpacity className="bg-white rounded-xl py-3.5 items-center justify-center border border-slate-200 active:bg-slate-50">
+                <Text className="text-xs font-ibm-bold text-slate-700 tracking-wide">งานทีมงาน</Text>
+              </TouchableOpacity>
+            </Link>
+          </View>
+        )}
 
         {isLoggedIn && userLevel === 'admin' && (
           <View className="mx-4 mt-4">

@@ -1,931 +1,641 @@
+/**
+ * Admin announcements (supabase/DESIGN-NOTIFICATIONS.md F). Compose an announcement for an
+ * audience (all / buyers / sellers / staff / admins / hand-picked users), optionally with an
+ * in-app link and a push, then review history and retract (soft-delete) an announcement.
+ */
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Modal,
-  RefreshControl,
   ScrollView,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { formatDateTime, formatRelativeTime } from '../../../../lib/format';
-import { supabase } from '../../../../lib/supabase';
+import {
+  adminDeleteAnnouncement,
+  adminListAnnouncements,
+  adminSearchUsersForAnnouncement,
+  adminSendAnnouncement,
+  type AdminAnnouncementItem,
+  type AdminUserSearchHit,
+  type AnnouncementAudience,
+} from '../../../../lib/api/inbox';
+import { toThaiMessage } from '../../../../lib/errors';
+import { formatDateTime } from '../../../../lib/format';
+import { ANNOUNCEMENT_ROUTE_PRESETS } from '../../../../lib/routes';
 
-interface NotificationItem {
-  id: string;
-  user_id: number | null;
-  is_broadcast: boolean;
-  recipient_name: string;
-  recipient_username: string | null;
-  recipient_email: string | null;
-  category: string;
-  title: string;
-  detail: string;
-  icon: string;
-  iconColor: string;
-  link_url?: string | null;
-  is_read: boolean;
-  created_at: string;
+const TITLE_MAX = 100;
+const BODY_MAX = 1000;
+const USERS_MAX = 500;
+const HISTORY_PAGE = 50;
+const SEARCH_MIN = 2;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const AUDIENCES: { key: AnnouncementAudience; label: string }[] = [
+  { key: 'all', label: 'ทุกคน' },
+  { key: 'buyers', label: 'ผู้ซื้อ' },
+  { key: 'sellers', label: 'ร้านค้า' },
+  { key: 'staff', label: 'ทีมงาน' },
+  { key: 'admins', label: 'แอดมิน' },
+  { key: 'users', label: 'เลือกผู้ใช้' },
+];
+
+const AUDIENCE_LABEL: Record<AnnouncementAudience, string> = {
+  all: 'ทุกคน',
+  buyers: 'ผู้ซื้อ',
+  sellers: 'ร้านค้า',
+  staff: 'ทีมงาน',
+  admins: 'แอดมิน',
+  users: 'เลือกผู้ใช้',
+};
+
+/** "ไม่มีลิงก์" (null) followed by every whitelisted preset. */
+const ROUTE_CHOICES: { label: string; route: string | null }[] = [
+  { label: 'ไม่มีลิงก์', route: null },
+  ...ANNOUNCEMENT_ROUTE_PRESETS,
+];
+
+const LEVEL_LABEL: Record<AdminUserSearchHit['level'], string> = {
+  user: 'ผู้ซื้อ',
+  staff: 'ทีมงาน',
+  admin: 'แอดมิน',
+};
+
+/** "YYYY-MM-DD" → ISO at end of that day (local time). Empty → no expiry. */
+function parseExpiry(input: string): { ok: true; iso: string | null } | { ok: false; reason: string } {
+  const s = input.trim();
+  if (s === '') return { ok: true, iso: null };
+  if (!DATE_RE.test(s)) return { ok: false, reason: 'รูปแบบวันหมดอายุต้องเป็น YYYY-MM-DD' };
+  const [y, m, d] = s.split('-').map(Number);
+  const date = new Date(y, m - 1, d, 23, 59, 59, 999);
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) {
+    return { ok: false, reason: 'วันหมดอายุไม่ถูกต้อง' };
+  }
+  if (date.getTime() <= Date.now()) return { ok: false, reason: 'วันหมดอายุต้องเป็นวันในอนาคต' };
+  return { ok: true, iso: date.toISOString() };
 }
 
-interface UserOption {
-  id: number;
-  username: string;
-  name: string;
-  email: string | null;
+function routeLabel(route: string | null): string {
+  if (!route) return 'ไม่มีลิงก์';
+  return ANNOUNCEMENT_ROUTE_PRESETS.find((p) => p.route === route)?.label ?? route;
 }
 
-const CATEGORY_PRESETS = [
-  { label: 'แจ้งเตือนรายบุคคล', icon: 'user', color: '#8b5cf6' },
-  { label: 'อัปเดตคำสั่งซื้อ', icon: 'shopping-bag', color: '#5b8c4d' },
-  { label: 'อัปเดตบริการเติมเงิน', icon: 'credit-card', color: '#3182ce' },
-  { label: 'โปรโมชั่น Live', icon: 'video-camera', color: '#e53e3e' },
-  { label: 'อัปเดตจากแอพ PlookPinto', icon: 'leaf', color: '#dd6b20' },
-  { label: 'ประกาศสำคัญ', icon: 'bullhorn', color: '#dc2626' },
-];
-
-const ICON_OPTIONS = [
-  'bell',
-  'shopping-bag',
-  'credit-card',
-  'video-camera',
-  'leaf',
-  'bullhorn',
-  'gift',
-  'shield',
-  'tag',
-  'info-circle',
-  'star',
-  'thumbs-up',
-];
-
-const COLOR_OPTIONS = [
-  '#5b8c4d', // PlookPinto Green
-  '#3182ce', // Blue
-  '#8b5cf6', // Purple
-  '#e53e3e', // Red
-  '#dd6b20', // Orange
-  '#f59e0b', // Amber
-  '#059669', // Emerald
-  '#475569', // Slate
-];
-
-type FilterTab = 'all' | 'individual' | 'broadcast';
+/** Appends `next` to `prev`, skipping ids already present. */
+function mergeById(prev: AdminAnnouncementItem[], next: AdminAnnouncementItem[]): AdminAnnouncementItem[] {
+  const seen = new Set(prev.map((i) => i.id));
+  return [...prev, ...next.filter((i) => !seen.has(i.id))];
+}
 
 export default function AdminNotificationsScreen() {
   const router = useRouter();
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [users, setUsers] = useState<UserOption[]>([]);
-  const [isFetching, setIsFetching] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [searchText, setSearchText] = useState('');
-  const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  // ─── Compose form ───
+  const [audience, setAudience] = useState<AnnouncementAudience>('all');
+  const [userQuery, setUserQuery] = useState('');
+  const [userHits, setUserHits] = useState<AdminUserSearchHit[]>([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
+  const [selectedUsers, setSelectedUsers] = useState<AdminUserSearchHit[]>([]);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [route, setRoute] = useState<string | null>(null);
+  const [sendPush, setSendPush] = useState(true);
+  const [expiryInput, setExpiryInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
 
-  // Modal State
-  const [modalVisible, setModalVisible] = useState(false);
-  const [editTarget, setEditTarget] = useState<NotificationItem | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+  // ─── History ───
+  const [history, setHistory] = useState<AdminAnnouncementItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const historyReqRef = useRef(0);
+  const [deleteBusyId, setDeleteBusyId] = useState<number | null>(null);
+  const deletingRef = useRef(false);
 
-  // Form Fields
-  const [formTargetType, setFormTargetType] = useState<'broadcast' | 'individual'>('individual');
-  const [formSelectedUserId, setFormSelectedUserId] = useState<number | null>(null);
-  const [userSearchText, setUserSearchText] = useState('');
-  const [showUserDropdown, setShowUserDropdown] = useState(false);
-  const [formCategory, setFormCategory] = useState('แจ้งเตือนรายบุคคล');
-  const [formTitle, setFormTitle] = useState('');
-  const [formDetail, setFormDetail] = useState('');
-  const [formIcon, setFormIcon] = useState('bell');
-  const [formIconColor, setFormIconColor] = useState('#8b5cf6');
-  const [formLinkUrl, setFormLinkUrl] = useState('');
-
-  // Fetch users & notifications
-  const fetchData = async () => {
-    try {
-      // 1. Fetch Users
-      const { data: usersData } = await supabase
-        .from('users')
-        .select('id, username, first_name, last_name, email')
-        .order('id', { ascending: true });
-
-      const mappedUsers: UserOption[] = (usersData || []).map((u: any) => ({
-        id: u.id,
-        username: u.username,
-        name: [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username,
-        email: u.email || null,
-      }));
-      setUsers(mappedUsers);
-
-      // 2. Fetch Notifications with users join
-      const { data: notifData, error } = await supabase
-        .from('notifications')
-        .select('id, user_id, category, title, detail, icon, icon_color, link_url, is_read, created_at, users(id, username, first_name, last_name, email)')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      if (notifData) {
-        const mappedNotifs: NotificationItem[] = notifData.map((row: any) => {
-          const u = row.users;
-          const isBroadcast = row.user_id === null;
-          const rName = isBroadcast
-            ? 'ทุกคน (Broadcast)'
-            : u
-            ? [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username
-            : `ผู้ใช้ #${row.user_id}`;
-
-          return {
-            id: String(row.id),
-            user_id: row.user_id,
-            is_broadcast: isBroadcast,
-            recipient_name: rName,
-            recipient_username: u?.username || null,
-            recipient_email: u?.email || null,
-            category: row.category || 'อัปเดตระบบ',
-            title: row.title,
-            detail: row.detail,
-            icon: row.icon || 'bell',
-            iconColor: row.icon_color || '#5b8c4d',
-            link_url: row.link_url,
-            is_read: Boolean(row.is_read),
-            created_at: row.created_at,
-          };
+  // Debounced, latest-only user search (only for the 'users' audience).
+  useEffect(() => {
+    const q = userQuery.trim();
+    if (audience !== 'users' || q.length < SEARCH_MIN) {
+      setUserHits([]);
+      setSearchingUsers(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchingUsers(true);
+    const timer = setTimeout(() => {
+      adminSearchUsersForAnnouncement(q, 20)
+        .then((hits) => {
+          if (!cancelled) setUserHits(hits);
+        })
+        .catch(() => {
+          if (!cancelled) setUserHits([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearchingUsers(false);
         });
-        setNotifications(mappedNotifs);
-      }
-    } catch (err: any) {
-      console.warn('Error fetching notifications:', err.message);
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [userQuery, audience]);
+
+  const loadHistory = async (offset: number) => {
+    const reqId = ++historyReqRef.current;
+    const isFirst = offset === 0;
+    if (isFirst) {
+      setHistoryLoading(true);
+      setHistoryError(null);
+    } else {
+      setHistoryLoadingMore(true);
+    }
+    try {
+      const res = await adminListAnnouncements({ p_limit: HISTORY_PAGE, p_offset: offset });
+      if (reqId !== historyReqRef.current) return;
+      setHistory((prev) => (isFirst ? res.items : mergeById(prev, res.items)));
+      setHistoryHasMore(res.items.length === HISTORY_PAGE);
+    } catch (err) {
+      if (reqId !== historyReqRef.current) return;
+      if (isFirst) setHistoryError(toThaiMessage(err));
     } finally {
-      setIsFetching(false);
-      setRefreshing(false);
+      if (reqId === historyReqRef.current) {
+        setHistoryLoading(false);
+        setHistoryLoadingMore(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchData();
+    void loadHistory(0);
+    return () => {
+      historyReqRef.current += 1;
+    };
   }, []);
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchData();
-  };
-
-  // Filtered Notifications
-  const filteredNotifications = useMemo(() => {
-    let result = notifications;
-
-    if (activeTab === 'individual') {
-      result = result.filter((n) => !n.is_broadcast);
-    } else if (activeTab === 'broadcast') {
-      result = result.filter((n) => n.is_broadcast);
-    }
-
-    if (searchText.trim()) {
-      const q = searchText.toLowerCase();
-      result = result.filter(
-        (n) =>
-          n.title.toLowerCase().includes(q) ||
-          n.detail.toLowerCase().includes(q) ||
-          n.category.toLowerCase().includes(q) ||
-          n.recipient_name.toLowerCase().includes(q) ||
-          (n.recipient_username && n.recipient_username.toLowerCase().includes(q))
-      );
-    }
-
-    return result;
-  }, [notifications, activeTab, searchText]);
-
-  // Statistics
-  const stats = useMemo(() => {
-    const total = notifications.length;
-    const individual = notifications.filter((n) => !n.is_broadcast).length;
-    const broadcast = notifications.filter((n) => n.is_broadcast).length;
-    return { total, individual, broadcast };
-  }, [notifications]);
-
-  // Filtered users for dropdown
-  const filteredUsers = useMemo(() => {
-    if (!userSearchText.trim()) return users;
-    const q = userSearchText.toLowerCase();
-    return users.filter(
-      (u) =>
-        u.username.toLowerCase().includes(q) ||
-        u.name.toLowerCase().includes(q) ||
-        (u.email && u.email.toLowerCase().includes(q))
-    );
-  }, [users, userSearchText]);
-
-  // Selected User Object
-  const selectedUserObj = useMemo(() => {
-    return users.find((u) => u.id === formSelectedUserId) || null;
-  }, [users, formSelectedUserId]);
-
-  // Open Create Modal
-  const openCreateModal = (preselectedUserId?: number) => {
-    setEditTarget(null);
-    if (preselectedUserId) {
-      setFormTargetType('individual');
-      setFormSelectedUserId(preselectedUserId);
-    } else {
-      setFormTargetType('individual');
-      setFormSelectedUserId(users[0]?.id || null);
-    }
-    setUserSearchText('');
-    setShowUserDropdown(false);
-    setFormCategory('แจ้งเตือนรายบุคคล');
-    setFormTitle('');
-    setFormDetail('');
-    setFormIcon('bell');
-    setFormIconColor('#8b5cf6');
-    setFormLinkUrl('');
-    setModalVisible(true);
-  };
-
-  // Open Edit Modal
-  const openEditModal = (item: NotificationItem) => {
-    setEditTarget(item);
-    if (item.is_broadcast) {
-      setFormTargetType('broadcast');
-      setFormSelectedUserId(null);
-    } else {
-      setFormTargetType('individual');
-      setFormSelectedUserId(item.user_id);
-    }
-    setUserSearchText('');
-    setShowUserDropdown(false);
-    setFormCategory(item.category);
-    setFormTitle(item.title);
-    setFormDetail(item.detail);
-    setFormIcon(item.icon);
-    setFormIconColor(item.iconColor);
-    setFormLinkUrl(item.link_url || '');
-    setModalVisible(true);
-  };
-
-  // Apply Category Preset
-  const handleSelectPreset = (preset: (typeof CATEGORY_PRESETS)[0]) => {
-    setFormCategory(preset.label);
-    setFormIcon(preset.icon);
-    setFormIconColor(preset.color);
-  };
-
-  // Save Notification (Create / Edit)
-  const handleSave = async () => {
-    if (!formTitle.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณาระบุหัวข้อการแจ้งเตือน');
-      return;
-    }
-    if (!formDetail.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณาระบุรายละเอียดข้อความแจ้งเตือน');
-      return;
-    }
-    if (formTargetType === 'individual' && !formSelectedUserId) {
-      Alert.alert('แจ้งเตือน', 'กรุณาเลือกผู้ใช้งานที่ต้องการส่งแจ้งเตือนรายบุคคล');
-      return;
-    }
-
-    setIsSaving(true);
-    try {
-      const targetUserId = formTargetType === 'individual' ? formSelectedUserId : null;
-      const payload = {
-        user_id: targetUserId,
-        category: formCategory.trim() || (targetUserId ? 'แจ้งเตือนรายบุคคล' : 'อัปเดตระบบ'),
-        title: formTitle.trim(),
-        detail: formDetail.trim(),
-        icon: formIcon,
-        icon_color: formIconColor,
-        link_url: formLinkUrl.trim() || null,
-        updated_at: new Date().toISOString(),
-      };
-
-      if (editTarget) {
-        // Edit existing notification
-        const { error } = await supabase.from('notifications').update(payload).eq('id', editTarget.id);
-        if (error) throw error;
-        Alert.alert('สำเร็จ', 'แก้ไขข้อมูลการแจ้งเตือนเรียบร้อยแล้ว');
-      } else {
-        // Create new notification
-        const { error } = await supabase.from('notifications').insert([{ ...payload, is_read: false }]);
-        if (error) throw error;
-        Alert.alert(
-          'สำเร็จ',
-          targetUserId
-            ? `ส่งการแจ้งเตือนรายบุคคลถึงคุณ "${selectedUserObj?.name || 'ผู้ใช้'}" เรียบร้อยแล้ว`
-            : 'ส่งการแจ้งเตือนถึงทุกคนในระบบเรียบร้อยแล้ว'
-        );
+  const addUser = (hit: AdminUserSearchHit) => {
+    setSelectedUsers((prev) => {
+      if (prev.some((u) => u.id === hit.id)) return prev;
+      if (prev.length >= USERS_MAX) {
+        Alert.alert('เลือกได้สูงสุด', `เลือกผู้รับได้ไม่เกิน ${USERS_MAX} คนต่อการส่งหนึ่งครั้ง`);
+        return prev;
       }
-
-      setModalVisible(false);
-      await fetchData();
-    } catch (err: any) {
-      console.error('Error saving notification:', err);
-      Alert.alert('เกิดข้อผิดพลาด', err.message || 'ไม่สามารถบันทึกการแจ้งเตือนได้');
-    } finally {
-      setIsSaving(false);
-    }
+      return [...prev, hit];
+    });
   };
 
-  // Delete Notification
-  const handleDelete = (item: NotificationItem) => {
+  const removeUser = (id: number) => {
+    setSelectedUsers((prev) => prev.filter((u) => u.id !== id));
+  };
+
+  const resetForm = () => {
+    setTitle('');
+    setBody('');
+    setRoute(null);
+    setExpiryInput('');
+    setSelectedUsers([]);
+    setUserQuery('');
+    setUserHits([]);
+  };
+
+  const validateAndConfirm = () => {
+    if (sendingRef.current) return;
+    const titleTrim = title.trim();
+    const bodyTrim = body.trim();
+    if (titleTrim.length < 1 || titleTrim.length > TITLE_MAX) {
+      Alert.alert('ข้อมูลไม่ครบ', `กรุณากรอกหัวข้อ (1–${TITLE_MAX} ตัวอักษร)`);
+      return;
+    }
+    if (bodyTrim.length < 1 || bodyTrim.length > BODY_MAX) {
+      Alert.alert('ข้อมูลไม่ครบ', `กรุณากรอกเนื้อหา (1–${BODY_MAX} ตัวอักษร)`);
+      return;
+    }
+    if (audience === 'users' && selectedUsers.length === 0) {
+      Alert.alert('ข้อมูลไม่ครบ', 'กรุณาเลือกผู้รับอย่างน้อย 1 คน');
+      return;
+    }
+    const expiry = parseExpiry(expiryInput);
+    if (!expiry.ok) {
+      Alert.alert('ข้อมูลไม่ถูกต้อง', expiry.reason);
+      return;
+    }
+
+    const recipients = audience === 'users' ? `${selectedUsers.length} คนที่เลือก` : 'ตามกลุ่มที่เลือก';
     Alert.alert(
-      'ยืนยันการลบ',
-      `คุณต้องการลบการแจ้งเตือน "${item.title}" ใช่หรือไม่? ผู้รับจะไม่สามารถเห็นการแจ้งเตือนนี้อีกต่อไป`,
+      'ยืนยันการส่งประกาศ',
+      `กลุ่มผู้รับ: ${AUDIENCE_LABEL[audience]}\nจำนวนผู้รับ: ${recipients}\nลิงก์: ${routeLabel(route)}\nส่ง push: ${
+        sendPush ? 'ใช่' : 'ไม่'
+      }\n\nประกาศที่ส่งแล้วจะเพิ่มในกล่องข้อความของผู้รับทันที`,
       [
         { text: 'ยกเลิก', style: 'cancel' },
-        {
-          text: 'ลบรายการ',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const { error } = await supabase.from('notifications').delete().eq('id', item.id);
-              if (error) throw error;
-              setNotifications((prev) => prev.filter((n) => n.id !== item.id));
-              Alert.alert('สำเร็จ', 'ลบการแจ้งเตือนเรียบร้อยแล้ว');
-            } catch (err: any) {
-              Alert.alert('เกิดข้อผิดพลาด', err.message || 'ไม่สามารถลบได้');
-            }
-          },
-        },
+        { text: 'ส่งประกาศ', onPress: () => void doSend(expiry.iso) },
       ]
     );
   };
 
-  return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      {/* ─── Header ─── */}
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
+  const doSend = async (expiresAt: string | null) => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    try {
+      const res = await adminSendAnnouncement({
+        p_audience: audience,
+        p_user_ids: audience === 'users' ? selectedUsers.map((u) => u.id) : null,
+        p_title: title.trim(),
+        p_body: body.trim(),
+        p_route: route,
+        p_send_push: sendPush,
+        p_expires_at: expiresAt,
+      });
+      const pushLine = sendPush ? `\nส่ง push แล้ว ${res.push_enqueued} รายการ` : '';
+      Alert.alert('ส่งประกาศแล้ว', `ผู้รับโดยประมาณ ${res.recipients_estimate} คน${pushLine}`);
+      resetForm();
+      void loadHistory(0);
+    } catch (err) {
+      Alert.alert('ส่งประกาศไม่สำเร็จ', toThaiMessage(err));
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  };
 
-        <View className="items-center">
-          <Text className="text-base font-ibm-bold text-slate-800">จัดการระบบแจ้งเตือน</Text>
-          <Text className="text-[11px] font-ibm text-slate-400">แก้ไขและส่งแจ้งเตือนรายบุคคล/ทุกคน</Text>
+  const confirmDelete = (item: AdminAnnouncementItem) => {
+    if (deletingRef.current) return;
+    Alert.alert(
+      'ลบประกาศ',
+      `ต้องการลบประกาศ "${item.title}" ใช่หรือไม่?\nผู้รับจะไม่เห็นประกาศนี้ในกล่องข้อความอีก`,
+      [
+        { text: 'ยกเลิก', style: 'cancel' },
+        { text: 'ลบประกาศ', style: 'destructive', onPress: () => void doDelete(item.id) },
+      ]
+    );
+  };
+
+  const doDelete = async (id: number) => {
+    if (deletingRef.current) return;
+    deletingRef.current = true;
+    setDeleteBusyId(id);
+    try {
+      await adminDeleteAnnouncement(id);
+      const deletedAt = new Date().toISOString();
+      setHistory((prev) => prev.map((i) => (i.id === id ? { ...i, deleted_at: deletedAt } : i)));
+    } catch (err) {
+      Alert.alert('ลบไม่สำเร็จ', toThaiMessage(err));
+    } finally {
+      deletingRef.current = false;
+      setDeleteBusyId(null);
+    }
+  };
+
+  const now = Date.now();
+  const titleTrim = title.trim();
+  const previewRoute = route ? ANNOUNCEMENT_ROUTE_PRESETS.find((p) => p.route === route) : undefined;
+  const pendingUserHits = userHits.filter((h) => !selectedUsers.some((u) => u.id === h.id));
+
+  const renderHistoryItem = (item: AdminAnnouncementItem) => {
+    const deleted = item.deleted_at !== null;
+    const expired = !deleted && item.expires_at !== null && Date.parse(item.expires_at) <= now;
+    const status = deleted
+      ? { label: 'ถูกลบแล้ว', bg: 'bg-slate-100', text: 'text-slate-500' }
+      : expired
+        ? { label: 'หมดอายุ', bg: 'bg-amber-50', text: 'text-amber-700' }
+        : { label: 'ใช้งานอยู่', bg: 'bg-emerald-50', text: 'text-emerald-700' };
+    const busy = deleteBusyId === item.id;
+    return (
+      <View key={item.id} className="bg-white rounded-xl p-4 mb-3 border border-slate-200">
+        <View className="flex-row items-center justify-between mb-1.5">
+          <View className={`rounded-full px-2.5 py-1 ${status.bg}`}>
+            <Text className={`font-ibm-bold text-[10px] ${status.text}`}>{status.label}</Text>
+          </View>
+          <Text className="font-ibm text-[10px] text-slate-400">{formatDateTime(item.created_at)}</Text>
         </View>
+        <Text className="font-ibm-bold text-sm text-slate-800" numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text className="font-ibm text-xs text-slate-500 mt-0.5" numberOfLines={2}>
+          {item.body}
+        </Text>
+        <Text className="font-ibm text-[10px] text-slate-400 mt-2">
+          กลุ่ม: {AUDIENCE_LABEL[item.audience] ?? item.audience} · ลิงก์: {routeLabel(item.route)}
+          {item.created_by_name ? ` · โดย ${item.created_by_name}` : ''}
+        </Text>
+        <Text className="font-ibm text-[10px] text-slate-500 mt-0.5">
+          อ่านแล้ว {item.read_count} / {item.recipients_estimate} ผู้รับ
+          {item.expires_at ? ` · หมดอายุ ${formatDateTime(item.expires_at)}` : ''}
+        </Text>
 
-        <TouchableOpacity
-          onPress={() => openCreateModal()}
-          className="bg-[#5b8c4d] px-3 py-1.5 rounded-lg flex-row items-center active:opacity-80"
-        >
-          <FontAwesome name="plus" size={12} color="#ffffff" />
-          <Text className="text-xs font-ibm-bold text-white ml-1.5">สร้าง</Text>
+        {!deleted ? (
+          <TouchableOpacity
+            onPress={() => confirmDelete(item)}
+            disabled={busy || deleteBusyId !== null}
+            accessibilityRole="button"
+            style={busy || deleteBusyId !== null ? { opacity: 0.5 } : undefined}
+            className="self-start flex-row items-center border border-red-300 rounded-lg px-3 py-1.5 mt-3"
+          >
+            {busy ? (
+              <ActivityIndicator size="small" color="#dc2626" />
+            ) : (
+              <>
+                <FontAwesome name="trash-o" size={11} color="#dc2626" />
+                <Text className="font-ibm-bold text-xs text-red-600 ml-1.5">ลบประกาศ</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    );
+  };
+
+  return (
+    <View className="flex-1 bg-[#f1f5f9]">
+      {/* Header */}
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
+        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center" accessibilityRole="button">
+          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+          <Text className="font-ibm-bold text-sm text-slate-700 ml-1">กลับ</Text>
         </TouchableOpacity>
+        <Text className="font-ibm-bold text-base text-slate-800">ส่งประกาศ</Text>
+        <View className="w-14" />
       </View>
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5b8c4d']} />}
       >
-        {/* ─── Overview Stats ─── */}
-        <View className="px-4 mt-4 flex-row justify-between">
-          <View className="bg-white rounded-xl p-3.5 w-[31%] border border-slate-200">
-            <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-[11px] font-ibm-bold text-slate-500">ทั้งหมด</Text>
-              <FontAwesome name="bell-o" size={13} color="#475569" />
-            </View>
-            <Text className="text-xl font-ibm-bold text-slate-800">{stats.total}</Text>
-          </View>
+        {/* ─── ฟอร์มส่งประกาศ ─── */}
+        <View className="bg-white rounded-2xl p-4 border border-slate-200">
+          <Text className="font-ibm-bold text-sm text-slate-800 mb-3">ประกาศใหม่</Text>
 
-          <View className="bg-white rounded-xl p-3.5 w-[31%] border border-purple-100 bg-purple-50/30">
-            <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-[11px] font-ibm-bold text-purple-600">รายบุคคล</Text>
-              <FontAwesome name="user" size={13} color="#8b5cf6" />
-            </View>
-            <Text className="text-xl font-ibm-bold text-purple-700">{stats.individual}</Text>
-          </View>
-
-          <View className="bg-white rounded-xl p-3.5 w-[31%] border border-blue-100 bg-blue-50/30">
-            <View className="flex-row items-center justify-between mb-1">
-              <Text className="text-[11px] font-ibm-bold text-blue-600">ทุกคน (All)</Text>
-              <FontAwesome name="users" size={13} color="#3182ce" />
-            </View>
-            <Text className="text-xl font-ibm-bold text-blue-700">{stats.broadcast}</Text>
-          </View>
-        </View>
-
-        {/* ─── Search Bar ─── */}
-        <View className="px-4 mt-4">
-          <View className="flex-row items-center bg-white border border-slate-200 rounded-xl px-3 py-2">
-            <FontAwesome name="search" size={14} color="#94a3b8" />
-            <TextInput
-              placeholder="ค้นหาข้อความ, หัวข้อ, หรือชื่อผู้รับ..."
-              placeholderTextColor="#94a3b8"
-              value={searchText}
-              onChangeText={setSearchText}
-              className="flex-1 ml-2 text-xs font-ibm text-slate-800 p-0"
-            />
-            {searchText ? (
-              <TouchableOpacity onPress={() => setSearchText('')} className="p-1">
-                <FontAwesome name="times-circle" size={14} color="#94a3b8" />
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </View>
-
-        {/* ─── Filter Tabs ─── */}
-        <View className="px-4 mt-3 flex-row">
-          <TouchableOpacity
-            onPress={() => setActiveTab('all')}
-            className={`px-3 py-1.5 rounded-full mr-2 ${
-              activeTab === 'all' ? 'bg-[#5b8c4d]' : 'bg-white border border-slate-200'
-            }`}
-          >
-            <Text className={`text-xs font-ibm-bold ${activeTab === 'all' ? 'text-white' : 'text-slate-600'}`}>
-              ทั้งหมด ({stats.total})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setActiveTab('individual')}
-            className={`px-3 py-1.5 rounded-full mr-2 ${
-              activeTab === 'individual' ? 'bg-[#8b5cf6]' : 'bg-white border border-slate-200'
-            }`}
-          >
-            <Text className={`text-xs font-ibm-bold ${activeTab === 'individual' ? 'text-white' : 'text-slate-600'}`}>
-              รายบุคคล ({stats.individual})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setActiveTab('broadcast')}
-            className={`px-3 py-1.5 rounded-full ${
-              activeTab === 'broadcast' ? 'bg-[#3182ce]' : 'bg-white border border-slate-200'
-            }`}
-          >
-            <Text className={`text-xs font-ibm-bold ${activeTab === 'broadcast' ? 'text-white' : 'text-slate-600'}`}>
-              ทุกคน ({stats.broadcast})
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* ─── Notifications List ─── */}
-        <View className="px-4 mt-4">
-          {isFetching ? (
-            <View className="py-12 items-center justify-center">
-              <ActivityIndicator size="small" color="#5b8c4d" />
-              <Text className="text-xs font-ibm text-slate-400 mt-2">กำลังโหลดรายการแจ้งเตือน...</Text>
-            </View>
-          ) : filteredNotifications.length === 0 ? (
-            <View className="bg-white rounded-2xl p-8 items-center justify-center border border-slate-200 mt-2">
-              <View className="w-16 h-16 rounded-full bg-slate-100 items-center justify-center mb-3">
-                <FontAwesome name="bell-slash-o" size={26} color="#94a3b8" />
-              </View>
-              <Text className="text-sm font-ibm-bold text-slate-700">ไม่พบรายการแจ้งเตือน</Text>
-              <Text className="text-xs font-ibm text-slate-400 text-center mt-1">
-                {searchText ? 'ไม่พบข้อความที่ตรงกับการค้นหา' : 'คุณยังไม่ได้สร้างการแจ้งเตือนในระบบ'}
-              </Text>
-              <TouchableOpacity
-                onPress={() => openCreateModal()}
-                className="mt-4 bg-[#5b8c4d] px-4 py-2 rounded-xl flex-row items-center"
-              >
-                <FontAwesome name="plus" size={12} color="#ffffff" />
-                <Text className="text-xs font-ibm-bold text-white ml-2">สร้างการแจ้งเตือนใหม่</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            filteredNotifications.map((noti) => (
-              <View
-                key={noti.id}
-                className="bg-white rounded-2xl p-4 mb-3 border border-slate-200 shadow-sm"
-              >
-                {/* Header Row: Target & Category & Actions */}
-                <View className="flex-row items-center justify-between pb-3 border-b border-slate-100 mb-3">
-                  {/* Recipient Badge */}
-                  <View className="flex-row items-center flex-1 pr-2">
-                    {noti.is_broadcast ? (
-                      <View className="flex-row items-center bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full">
-                        <FontAwesome name="users" size={11} color="#2563eb" />
-                        <Text className="text-[11px] font-ibm-bold text-blue-700 ml-1.5">
-                          ส่งถึงทุกคน (Broadcast)
-                        </Text>
-                      </View>
-                    ) : (
-                      <View className="flex-row items-center bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-full flex-shrink">
-                        <FontAwesome name="user" size={11} color="#7c3aed" />
-                        <Text className="text-[11px] font-ibm-bold text-purple-700 ml-1.5" numberOfLines={1}>
-                          รายบุคคล: {noti.recipient_name}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  {/* Actions: Edit & Delete */}
-                  <View className="flex-row items-center">
-                    <TouchableOpacity
-                      onPress={() => openEditModal(noti)}
-                      className="p-1.5 bg-slate-100 rounded-lg mr-2 active:bg-slate-200"
-                    >
-                      <FontAwesome name="pencil" size={12} color="#475569" />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => handleDelete(noti)}
-                      className="p-1.5 bg-red-50 rounded-lg active:bg-red-100"
-                    >
-                      <FontAwesome name="trash" size={12} color="#ef4444" />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                {/* Body Row: Icon + Content */}
-                <View className="flex-row items-start">
-                  <View
-                    style={{ backgroundColor: `${noti.iconColor}15` }}
-                    className="w-10 h-10 rounded-xl items-center justify-center mr-3 mt-0.5"
-                  >
-                    <FontAwesome name={noti.icon as any} size={16} color={noti.iconColor} />
-                  </View>
-
-                  <View className="flex-1">
-                    <View className="flex-row items-center justify-between mb-1">
-                      <Text style={{ color: noti.iconColor }} className="text-[11px] font-ibm-bold">
-                        {noti.category}
-                      </Text>
-                      <Text className="text-[10px] font-ibm text-slate-400">
-                        {formatRelativeTime(noti.created_at)}
-                      </Text>
-                    </View>
-
-                    <Text className="text-sm font-ibm-bold text-slate-800 mb-1 leading-5">{noti.title}</Text>
-                    <Text className="text-xs font-ibm text-slate-500 leading-4">{noti.detail}</Text>
-
-                    {/* Metadata Footer */}
-                    <View className="flex-row items-center justify-between mt-3 pt-2 border-t border-slate-50">
-                      <Text className="text-[10px] font-ibm text-slate-400">
-                        สร้างเมื่อ: {formatDateTime(noti.created_at)}
-                      </Text>
-
-                      {!noti.is_broadcast && (
-                        <View className="flex-row items-center">
-                          <View
-                            className={`w-2 h-2 rounded-full mr-1.5 ${
-                              noti.is_read ? 'bg-slate-300' : 'bg-emerald-500'
-                            }`}
-                          />
-                          <Text
-                            className={`text-[10px] font-ibm-bold ${
-                              noti.is_read ? 'text-slate-400' : 'text-emerald-600'
-                            }`}
-                          >
-                            {noti.is_read ? 'อ่านแล้ว' : 'ยังไม่อ่าน'}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                  </View>
-                </View>
-              </View>
-            ))
-          )}
-        </View>
-      </ScrollView>
-
-      {/* ─── Create / Edit Modal ─── */}
-      <Modal visible={modalVisible} transparent animationType="slide">
-        <View className="flex-1 bg-black/50 justify-end">
-          <View className="bg-white rounded-t-3xl max-h-[90%] p-5 pb-8">
-            {/* Modal Header */}
-            <View className="flex-row items-center justify-between pb-3 border-b border-slate-100">
-              <View className="flex-row items-center">
-                <View className="w-8 h-8 rounded-lg bg-[#5b8c4d]/10 items-center justify-center mr-2.5">
-                  <FontAwesome name={editTarget ? 'pencil' : 'bell'} size={15} color="#5b8c4d" />
-                </View>
-                <Text className="text-base font-ibm-bold text-slate-800">
-                  {editTarget ? 'แก้ไขการแจ้งเตือน' : 'สร้างการแจ้งเตือนใหม่'}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setModalVisible(false)} className="p-1">
-                <FontAwesome name="times" size={18} color="#94a3b8" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} className="mt-3">
-              {/* 1. Target Audience Switcher */}
-              <Text className="text-xs font-ibm-bold text-slate-700 mb-2">กลุ่มเป้าหมายผู้รับ</Text>
-              <View className="flex-row bg-slate-100 p-1 rounded-xl mb-4">
+          <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">กลุ่มผู้รับ</Text>
+          <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+            {AUDIENCES.map((a) => {
+              const active = audience === a.key;
+              return (
                 <TouchableOpacity
-                  onPress={() => {
-                    setFormTargetType('individual');
-                    if (!formSelectedUserId && users.length > 0) {
-                      setFormSelectedUserId(users[0].id);
-                    }
-                  }}
-                  className={`flex-1 py-2 rounded-lg flex-row items-center justify-center ${
-                    formTargetType === 'individual' ? 'bg-white shadow-sm' : ''
+                  key={a.key}
+                  onPress={() => setAudience(a.key)}
+                  disabled={sending}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  className={`px-3 py-2 rounded-full border ${
+                    active ? 'bg-[#5b8c4d] border-[#5b8c4d]' : 'bg-white border-slate-300'
                   }`}
                 >
-                  <FontAwesome
-                    name="user"
-                    size={12}
-                    color={formTargetType === 'individual' ? '#8b5cf6' : '#64748b'}
-                  />
-                  <Text
-                    className={`text-xs ml-1.5 font-ibm-bold ${
-                      formTargetType === 'individual' ? 'text-purple-700' : 'text-slate-500'
-                    }`}
-                  >
-                    ระบุรายบุคคล
-                  </Text>
+                  <Text className={`font-ibm-bold text-xs ${active ? 'text-white' : 'text-slate-600'}`}>{a.label}</Text>
                 </TouchableOpacity>
+              );
+            })}
+          </View>
 
-                <TouchableOpacity
-                  onPress={() => {
-                    setFormTargetType('broadcast');
-                    setFormSelectedUserId(null);
-                  }}
-                  className={`flex-1 py-2 rounded-lg flex-row items-center justify-center ${
-                    formTargetType === 'broadcast' ? 'bg-white shadow-sm' : ''
-                  }`}
-                >
-                  <FontAwesome
-                    name="users"
-                    size={12}
-                    color={formTargetType === 'broadcast' ? '#3182ce' : '#64748b'}
-                  />
-                  <Text
-                    className={`text-xs ml-1.5 font-ibm-bold ${
-                      formTargetType === 'broadcast' ? 'text-blue-700' : 'text-slate-500'
-                    }`}
-                  >
-                    ทุกคนในระบบ (Broadcast)
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* 2. Select Individual User (If Target = Individual) */}
-              {formTargetType === 'individual' && (
-                <View className="mb-4">
-                  <Text className="text-xs font-ibm-bold text-slate-700 mb-1.5">
-                    เลือกผู้ใช้งานที่ต้องการส่งแจ้งเตือน:
-                  </Text>
-
-                  {/* Selected User Display / Trigger */}
-                  <TouchableOpacity
-                    onPress={() => setShowUserDropdown(!showUserDropdown)}
-                    className="border border-purple-200 bg-purple-50/40 rounded-xl p-3 flex-row items-center justify-between"
-                  >
-                    <View className="flex-row items-center flex-1 pr-2">
-                      <View className="w-8 h-8 rounded-full bg-purple-200 items-center justify-center mr-2.5">
-                        <FontAwesome name="user" size={13} color="#7c3aed" />
-                      </View>
-                      <View className="flex-1">
-                        <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={1}>
-                          {selectedUserObj ? selectedUserObj.name : 'กดเพื่อเลือกผู้ใช้งาน'}
-                        </Text>
-                        <Text className="text-[10px] font-ibm text-slate-500">
-                          {selectedUserObj
-                            ? `@${selectedUserObj.username} ${
-                                selectedUserObj.email ? `• ${selectedUserObj.email}` : ''
-                              }`
-                            : 'แตะที่นี่เพื่อค้นหาและเลือกผู้รับ'}
-                        </Text>
-                      </View>
-                    </View>
-                    <FontAwesome name={showUserDropdown ? 'chevron-up' : 'chevron-down'} size={12} color="#7c3aed" />
-                  </TouchableOpacity>
-
-                  {/* User Selection List Dropdown */}
-                  {showUserDropdown && (
-                    <View className="mt-2 border border-slate-200 rounded-xl bg-white p-2 shadow-md max-h-56">
-                      <View className="flex-row items-center bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 mb-2">
-                        <FontAwesome name="search" size={12} color="#94a3b8" />
-                        <TextInput
-                          placeholder="ค้นหาชื่อ, username หรือ email..."
-                          placeholderTextColor="#94a3b8"
-                          value={userSearchText}
-                          onChangeText={setUserSearchText}
-                          className="flex-1 ml-2 text-xs font-ibm text-slate-800 p-0"
-                        />
-                      </View>
-
-                      <ScrollView nestedScrollEnabled className="max-h-40">
-                        {filteredUsers.length === 0 ? (
-                          <Text className="text-xs font-ibm text-slate-400 text-center py-3">
-                            ไม่พบบัญชีผู้ใช้ที่ค้นหา
-                          </Text>
-                        ) : (
-                          filteredUsers.map((u) => {
-                            const isSelected = formSelectedUserId === u.id;
-                            return (
-                              <TouchableOpacity
-                                key={u.id}
-                                onPress={() => {
-                                  setFormSelectedUserId(u.id);
-                                  setShowUserDropdown(false);
-                                }}
-                                className={`flex-row items-center p-2 rounded-lg mb-1 ${
-                                  isSelected ? 'bg-purple-100' : 'active:bg-slate-100'
-                                }`}
-                              >
-                                <View
-                                  className={`w-7 h-7 rounded-full items-center justify-center mr-2 ${
-                                    isSelected ? 'bg-purple-600' : 'bg-slate-200'
-                                  }`}
-                                >
-                                  <FontAwesome
-                                    name="user"
-                                    size={11}
-                                    color={isSelected ? '#ffffff' : '#64748b'}
-                                  />
-                                </View>
-                                <View className="flex-1">
-                                  <Text
-                                    className={`text-xs ${
-                                      isSelected ? 'font-ibm-bold text-purple-900' : 'font-ibm text-slate-800'
-                                    }`}
-                                  >
-                                    {u.name} (@{u.username})
-                                  </Text>
-                                  {u.email ? (
-                                    <Text className="text-[10px] font-ibm text-slate-400">{u.email}</Text>
-                                  ) : null}
-                                </View>
-                                {isSelected && <FontAwesome name="check" size={12} color="#7c3aed" />}
-                              </TouchableOpacity>
-                            );
-                          })
-                        )}
-                      </ScrollView>
-                    </View>
-                  )}
-                </View>
-              )}
-
-              {/* 3. Category Presets & Input */}
-              <Text className="text-xs font-ibm-bold text-slate-700 mb-1.5">หมวดหมู่การแจ้งเตือน</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-2.5">
-                {CATEGORY_PRESETS.map((preset) => {
-                  const isSelected = formCategory === preset.label;
-                  return (
+          {audience === 'users' ? (
+            <View className="mt-4">
+              <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">
+                ค้นหาผู้ใช้ ({selectedUsers.length}/{USERS_MAX} คนที่เลือก)
+              </Text>
+              {selectedUsers.length > 0 ? (
+                <View className="flex-row flex-wrap mb-2" style={{ gap: 6 }}>
+                  {selectedUsers.map((u) => (
                     <TouchableOpacity
-                      key={preset.label}
-                      onPress={() => handleSelectPreset(preset)}
-                      className={`px-3 py-1.5 rounded-full mr-2 flex-row items-center border ${
-                        isSelected
-                          ? 'border-emerald-600 bg-emerald-50'
-                          : 'border-slate-200 bg-white'
-                      }`}
+                      key={u.id}
+                      onPress={() => removeUser(u.id)}
+                      disabled={sending}
+                      accessibilityRole="button"
+                      accessibilityLabel={`นำ ${u.username} ออก`}
+                      className="flex-row items-center bg-emerald-50 border border-emerald-200 rounded-full px-3 py-1.5"
                     >
-                      <FontAwesome
-                        name={preset.icon as any}
-                        size={11}
-                        color={isSelected ? '#059669' : '#64748b'}
-                      />
-                      <Text
-                        className={`text-xs ml-1.5 ${
-                          isSelected ? 'font-ibm-bold text-emerald-800' : 'font-ibm text-slate-600'
-                        }`}
-                      >
-                        {preset.label}
-                      </Text>
+                      <Text className="font-ibm-bold text-xs text-emerald-700">@{u.username}</Text>
+                      <FontAwesome name="times" size={10} color="#047857" style={{ marginLeft: 6 }} />
                     </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              <TextInput
-                placeholder="หรือระบุหมวดหมู่เอง..."
-                placeholderTextColor="#94a3b8"
-                value={formCategory}
-                onChangeText={setFormCategory}
-                className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-ibm text-slate-800 mb-4 bg-slate-50"
-              />
-
-              {/* 4. Icon & Color Picker */}
-              <View className="flex-row justify-between mb-4">
-                {/* Icon Selection */}
-                <View className="w-[58%]">
-                  <Text className="text-xs font-ibm-bold text-slate-700 mb-1.5">ไอคอน</Text>
-                  <View className="flex-row flex-wrap border border-slate-200 rounded-xl p-2 bg-slate-50">
-                    {ICON_OPTIONS.map((ic) => {
-                      const isSelected = formIcon === ic;
-                      return (
-                        <TouchableOpacity
-                          key={ic}
-                          onPress={() => setFormIcon(ic)}
-                          className={`w-8 h-8 rounded-lg items-center justify-center m-1 ${
-                            isSelected ? 'bg-[#5b8c4d]' : 'bg-white border border-slate-200'
-                          }`}
-                        >
-                          <FontAwesome
-                            name={ic as any}
-                            size={14}
-                            color={isSelected ? '#ffffff' : '#64748b'}
-                          />
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
+                  ))}
                 </View>
-
-                {/* Color Selection */}
-                <View className="w-[38%]">
-                  <Text className="text-xs font-ibm-bold text-slate-700 mb-1.5">สีไอคอน</Text>
-                  <View className="flex-row flex-wrap border border-slate-200 rounded-xl p-2 bg-slate-50">
-                    {COLOR_OPTIONS.map((clr) => {
-                      const isSelected = formIconColor === clr;
-                      return (
-                        <TouchableOpacity
-                          key={clr}
-                          onPress={() => setFormIconColor(clr)}
-                          style={{ backgroundColor: clr }}
-                          className={`w-7 h-7 rounded-full m-1 items-center justify-center ${
-                            isSelected ? 'border-2 border-white ring-2 ring-slate-800' : ''
-                          }`}
-                        >
-                          {isSelected && <FontAwesome name="check" size={11} color="#ffffff" />}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
+              ) : null}
+              <TextInput
+                value={userQuery}
+                onChangeText={setUserQuery}
+                placeholder="พิมพ์ชื่อหรือชื่อผู้ใช้อย่างน้อย 2 ตัวอักษร"
+                placeholderTextColor="#94a3b8"
+                accessibilityLabel="ค้นหาผู้ใช้"
+                editable={!sending}
+                autoCapitalize="none"
+                className="font-ibm text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5"
+              />
+              {searchingUsers ? (
+                <View className="py-2 items-center">
+                  <ActivityIndicator size="small" color="#5b8c4d" />
                 </View>
-              </View>
-
-              {/* 5. Title & Detail */}
-              <Text className="text-xs font-ibm-bold text-slate-700 mb-1.5">
-                หัวข้อการแจ้งเตือน <Text className="text-red-500">*</Text>
-              </Text>
-              <TextInput
-                placeholder="เช่น คำสั่งซื้อสำเร็จแล้ว, แจ้งเตือนสิทธิพิเศษ"
-                placeholderTextColor="#94a3b8"
-                value={formTitle}
-                onChangeText={setFormTitle}
-                className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-ibm text-slate-800 mb-3"
-              />
-
-              <Text className="text-xs font-ibm-bold text-slate-700 mb-1.5">
-                รายละเอียดข้อความ <Text className="text-red-500">*</Text>
-              </Text>
-              <TextInput
-                placeholder="ระบุข้อความแจ้งเตือนที่ต้องการให้ผู้ใช้เห็น..."
-                placeholderTextColor="#94a3b8"
-                value={formDetail}
-                onChangeText={setFormDetail}
-                multiline
-                numberOfLines={3}
-                textAlignVertical="top"
-                className="border border-slate-200 rounded-xl px-3 py-2 text-xs font-ibm text-slate-800 mb-4 min-h-[75px]"
-              />
-
-              {/* 6. Live Preview */}
-              <Text className="text-xs font-ibm-bold text-slate-700 mb-1.5">
-                ตัวอย่างการแสดงผล (Preview ในแอพของผู้ใช้)
-              </Text>
-              <View className="bg-white border border-slate-200 rounded-xl p-3.5 flex-row items-start mb-5 shadow-xs">
-                <View
-                  style={{ backgroundColor: `${formIconColor}15` }}
-                  className="w-10 h-10 rounded-xl items-center justify-center mr-3 mt-0.5"
+              ) : null}
+              {!searchingUsers && userQuery.trim().length >= SEARCH_MIN && pendingUserHits.length === 0 ? (
+                <Text className="font-ibm text-xs text-slate-400 mt-2">ไม่พบผู้ใช้ที่ตรงกับคำค้น</Text>
+              ) : null}
+              {pendingUserHits.map((h) => (
+                <TouchableOpacity
+                  key={h.id}
+                  onPress={() => addUser(h)}
+                  disabled={sending}
+                  accessibilityRole="button"
+                  accessibilityLabel={`เพิ่ม ${h.username}`}
+                  className="flex-row items-center justify-between py-2.5 border-b border-slate-100"
                 >
-                  <FontAwesome name={formIcon as any} size={16} color={formIconColor} />
-                </View>
-                <View className="flex-1">
-                  <View className="flex-row items-center justify-between mb-0.5">
-                    <Text style={{ color: formIconColor }} className="text-[10px] font-ibm-bold uppercase">
-                      {formCategory || 'หมวดหมู่'}
+                  <View className="flex-1 pr-2">
+                    <Text className="font-ibm-bold text-sm text-slate-800" numberOfLines={1}>
+                      {h.display_name ?? h.username}
                     </Text>
-                    <Text className="text-[10px] font-ibm text-slate-400">เมื่อสักครู่</Text>
+                    <Text className="font-ibm text-[10px] text-slate-400" numberOfLines={1}>
+                      @{h.username} · {LEVEL_LABEL[h.level] ?? h.level}
+                    </Text>
                   </View>
-                  <Text className="text-xs font-ibm-bold text-slate-800 mb-0.5">
-                    {formTitle || '(ยังไม่ได้ระบุหัวข้อ)'}
-                  </Text>
-                  <Text className="text-[11px] font-ibm text-slate-500" numberOfLines={2}>
-                    {formDetail || '(ยังไม่ได้ระบุข้อความ)'}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Submit Buttons */}
-              <View className="flex-row items-center justify-end">
-                <TouchableOpacity
-                  onPress={() => setModalVisible(false)}
-                  disabled={isSaving}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 mr-2 active:bg-slate-50"
-                >
-                  <Text className="text-xs font-ibm-bold text-slate-600">ยกเลิก</Text>
+                  <FontAwesome name="plus-circle" size={18} color="#5b8c4d" />
                 </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
 
-                <TouchableOpacity
-                  onPress={handleSave}
-                  disabled={isSaving}
-                  className="bg-[#5b8c4d] px-5 py-2.5 rounded-xl flex-row items-center active:opacity-80"
-                >
-                  {isSaving && <ActivityIndicator size="small" color="#ffffff" className="mr-2" />}
-                  <FontAwesome name={editTarget ? 'save' : 'paper-plane'} size={12} color="#ffffff" />
-                  <Text className="text-xs font-ibm-bold text-white ml-2">
-                    {editTarget ? 'บันทึกการแก้ไข' : formTargetType === 'individual' ? 'ส่งแจ้งเตือนรายบุคคล' : 'ส่งแจ้งเตือนทุกคน'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
+          {/* หัวข้อ */}
+          <View className="mt-4">
+            <View className="flex-row items-center justify-between mb-1.5">
+              <Text className="font-ibm-bold text-xs text-slate-600">หัวข้อ</Text>
+              <Text className="font-ibm text-[10px] text-slate-400">
+                {title.length}/{TITLE_MAX}
+              </Text>
+            </View>
+            <TextInput
+              value={title}
+              onChangeText={setTitle}
+              maxLength={TITLE_MAX}
+              editable={!sending}
+              placeholder="เช่น ปิดรับสินค้าวันหยุดชดเชย"
+              placeholderTextColor="#94a3b8"
+              accessibilityLabel="หัวข้อประกาศ"
+              className="font-ibm text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5"
+            />
+          </View>
+
+          {/* เนื้อหา */}
+          <View className="mt-4">
+            <View className="flex-row items-center justify-between mb-1.5">
+              <Text className="font-ibm-bold text-xs text-slate-600">เนื้อหา</Text>
+              <Text className="font-ibm text-[10px] text-slate-400">
+                {body.length}/{BODY_MAX}
+              </Text>
+            </View>
+            <TextInput
+              value={body}
+              onChangeText={setBody}
+              maxLength={BODY_MAX}
+              multiline
+              editable={!sending}
+              placeholder="รายละเอียดของประกาศ"
+              placeholderTextColor="#94a3b8"
+              accessibilityLabel="เนื้อหาประกาศ"
+              className="font-ibm text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5"
+              style={{ minHeight: 100, textAlignVertical: 'top' }}
+            />
+          </View>
+
+          {/* ลิงก์ */}
+          <View className="mt-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">ลิงก์เมื่อกดแจ้งเตือน (ไม่บังคับ)</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {ROUTE_CHOICES.map((p) => {
+                const active = route === p.route;
+                return (
+                  <TouchableOpacity
+                    key={p.route ?? 'none'}
+                    onPress={() => setRoute(p.route)}
+                    disabled={sending}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    className={`px-3 py-2 rounded-full border ${
+                      active ? 'bg-[#5b8c4d] border-[#5b8c4d]' : 'bg-white border-slate-300'
+                    }`}
+                  >
+                    <Text className={`font-ibm-bold text-xs ${active ? 'text-white' : 'text-slate-600'}`}>{p.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           </View>
+
+          {/* push */}
+          <View className="flex-row items-center justify-between mt-4">
+            <View className="flex-1 pr-3">
+              <Text className="font-ibm-bold text-xs text-slate-700">ส่งแจ้งเตือนเด้ง (push) ด้วย</Text>
+              <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">
+                ผู้ใช้ที่เปิดการแจ้งเตือนบนมือถือจะได้รับทันที
+              </Text>
+            </View>
+            <Switch
+              value={sendPush}
+              onValueChange={setSendPush}
+              disabled={sending}
+              accessibilityLabel="ส่งแจ้งเตือนเด้งด้วย"
+              trackColor={{ false: '#cbd5e1', true: '#86b87a' }}
+              thumbColor={sendPush ? '#5b8c4d' : '#f8fafc'}
+            />
+          </View>
+
+          {/* วันหมดอายุ */}
+          <View className="mt-4">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">วันหมดอายุ (YYYY-MM-DD, เว้นว่างได้)</Text>
+            <TextInput
+              value={expiryInput}
+              onChangeText={setExpiryInput}
+              editable={!sending}
+              placeholder="ไม่หมดอายุ"
+              placeholderTextColor="#94a3b8"
+              accessibilityLabel="วันหมดอายุประกาศ"
+              autoCapitalize="none"
+              className="font-ibm text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5"
+            />
+          </View>
+
+          {/* ตัวอย่าง */}
+          <View className="mt-5">
+            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">ตัวอย่างที่ผู้ใช้จะเห็น</Text>
+            <View className="flex-row bg-[#f8f9fa] rounded-xl p-3 border border-slate-200">
+              <View style={{ backgroundColor: '#0ea5e915' }} className="w-11 h-11 rounded-xl items-center justify-center mt-0.5">
+                <FontAwesome name="bullhorn" size={18} color="#0ea5e9" />
+              </View>
+              <View className="flex-1 ml-3">
+                <Text className="text-[10px] font-ibm-bold uppercase tracking-wider text-sky-500 mb-1">ประกาศ</Text>
+                <Text className="text-sm font-ibm-bold text-slate-800" numberOfLines={2}>
+                  {titleTrim || 'หัวข้อประกาศ'}
+                </Text>
+                <Text className="text-xs text-slate-500 font-ibm leading-4 mt-0.5" numberOfLines={2}>
+                  {body.trim() || 'เนื้อหาประกาศจะแสดงที่นี่'}
+                </Text>
+                {previewRoute ? (
+                  <Text className="text-[10px] font-ibm-bold text-[#5b8c4d] mt-1.5">ไปที่: {previewRoute.label}</Text>
+                ) : null}
+              </View>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            onPress={validateAndConfirm}
+            disabled={sending}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: sending }}
+            style={sending ? { opacity: 0.6 } : undefined}
+            className="mt-5 py-3.5 rounded-xl bg-[#5b8c4d] items-center"
+          >
+            {sending ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text className="font-ibm-bold text-sm text-white">ส่งประกาศ</Text>
+            )}
+          </TouchableOpacity>
         </View>
-      </Modal>
+
+        {/* ─── ประวัติการส่ง ─── */}
+        <Text className="font-ibm-bold text-sm text-slate-800 mt-6 mb-3">ประวัติประกาศ</Text>
+
+        {historyLoading && history.length === 0 ? (
+          <View className="py-10 items-center">
+            <ActivityIndicator size="small" color="#5b8c4d" />
+          </View>
+        ) : historyError && history.length === 0 ? (
+          <View className="py-10 items-center">
+            <Text className="font-ibm text-sm text-slate-600 text-center">{historyError}</Text>
+            <TouchableOpacity
+              onPress={() => void loadHistory(0)}
+              accessibilityRole="button"
+              className="mt-3 px-5 py-2.5 rounded-xl bg-[#5b8c4d]"
+            >
+              <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+            </TouchableOpacity>
+          </View>
+        ) : history.length === 0 ? (
+          <View className="py-10 items-center">
+            <Text className="font-ibm text-sm text-slate-400">ยังไม่มีประกาศ</Text>
+          </View>
+        ) : (
+          <>
+            {history.map(renderHistoryItem)}
+            {historyHasMore ? (
+              <TouchableOpacity
+                onPress={() => void loadHistory(history.length)}
+                disabled={historyLoadingMore}
+                accessibilityRole="button"
+                className="self-center py-3 px-5"
+              >
+                {historyLoadingMore ? (
+                  <ActivityIndicator size="small" color="#5b8c4d" />
+                ) : (
+                  <Text className="font-ibm-bold text-xs text-[#5b8c4d]">โหลดเพิ่มเติม</Text>
+                )}
+              </TouchableOpacity>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }

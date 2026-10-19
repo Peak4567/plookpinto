@@ -1,38 +1,64 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Linking,
   Modal,
+  Platform,
   ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { supabase } from '../../../../lib/supabase';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
+import { getSignedUrl } from '../../../../lib/supabase';
 
 type ShopStatus = 'pending' | 'approved' | 'rejected';
 
+/** One item of `admin_list_shop_requests` (WP-4 §C.1 row 28): `{shop: <shops row>, owner: {...}}`. */
+interface ShopRow {
+  id: number;
+  shop_name: string;
+  category: string | null;
+  status: ShopStatus;
+  reason: string | null;
+  created_at: string;
+  id_card_url: string | null;
+  selfie_url: string | null;
+  farmer_registration_url: string | null;
+  /** Seller MOU version accepted when the application was sent (null = not accepted / older rows). */
+  mou_version?: number | null;
+}
+
+interface ShopRequestRow {
+  shop: ShopRow;
+  owner: {
+    id: number;
+    username: string;
+    first_name: string | null;
+    last_name: string | null;
+    email: string | null;
+  } | null;
+}
+
 interface ShopRequest {
   id: string;
+  shopId: number;
   shop_name: string;
   owner_name: string;
   owner_email: string;
   category: string;
   submitted_at: string;
+  mou_version: number | null;
   status: ShopStatus;
   reason?: string;
+  docs: { label: string; path: string }[];
 }
-
-const MOCK_SHOPS: ShopRequest[] = [
-  { id: '1', shop_name: 'บ้านของขวัญ', owner_name: 'สุดา มีโชค', owner_email: 'suda@email.com', category: 'ของขวัญ', submitted_at: '2024-06-20', status: 'pending' },
-  { id: '2', shop_name: 'ฟาร์มสดใหม่', owner_name: 'ประยุทธ เกษตร', owner_email: 'prayuth@email.com', category: 'อาหาร/เกษตร', submitted_at: '2024-06-18', status: 'pending' },
-  { id: '3', shop_name: 'นาฬิกาโบราณ', owner_name: 'วรรณา ชัยชนะ', owner_email: 'wanna@email.com', category: 'ของสะสม', submitted_at: '2024-06-15', status: 'pending' },
-  { id: '4', shop_name: 'เสื้อผ้าเด็ก', owner_name: 'กมลา รักดี', owner_email: 'kamala@email.com', category: 'เสื้อผ้า', submitted_at: '2024-06-10', status: 'approved' },
-  { id: '5', shop_name: 'อิเล็กทรอนิกส์มือสอง', owner_name: 'ชาญ ไฮเทค', owner_email: 'chan@email.com', category: 'อิเล็กทรอนิกส์', submitted_at: '2024-06-05', status: 'rejected', reason: 'เอกสารไม่ครบถ้วน' },
-];
 
 type TabKey = ShopStatus | 'all';
 
@@ -49,51 +75,59 @@ const STATUS_STYLES: Record<ShopStatus, { label: string; textColor: string; bgCo
   rejected: { label: 'ปฏิเสธ',      textColor: '#dc2626', bgColor: '#fff1f2' },
 };
 
+function toShopRequest(row: ShopRequestRow): ShopRequest {
+  const { shop, owner } = row;
+  const docs = [
+    { label: 'บัตรประชาชน', path: shop.id_card_url },
+    { label: 'รูปถ่ายคู่บัตร', path: shop.selfie_url },
+    { label: 'ทะเบียนเกษตรกร', path: shop.farmer_registration_url },
+  ].filter((d): d is { label: string; path: string } => !!d.path);
+
+  return {
+    id: String(shop.id),
+    shopId: shop.id,
+    shop_name: shop.shop_name,
+    owner_name:
+      [owner?.first_name, owner?.last_name].filter(Boolean).join(' ') || owner?.username || 'ไม่ทราบชื่อ',
+    owner_email: owner?.email || '',
+    category: shop.category || 'ไม่ระบุหมวดหมู่',
+    submitted_at: String(shop.created_at).slice(0, 10),
+    mou_version: shop.mou_version ?? null,
+    status: shop.status,
+    reason: shop.reason || undefined,
+    docs,
+  };
+}
+
 export default function AdminApproveShopsScreen() {
   const router = useRouter();
   const [shops, setShops] = useState<ShopRequest[]>([]);
   const [filtered, setFiltered] = useState<ShopRequest[]>([]);
   const [isFetching, setIsFetching] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('pending');
   const [loadingId, setLoadingId] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  // Reject-reason modal: Alert.prompt is iOS-only, so the input lives in a Modal that works on Android too
   const [rejectTarget, setRejectTarget] = useState<ShopRequest | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data, error } = await supabase
-          .from('shops')
-          .select('id, shop_name, category, status, reason, created_at, users(username, first_name, last_name, email)')
-          .order('created_at', { ascending: false });
-
-        if (error || !data) throw error;
-
-        setShops(
-          data.map((row: any) => ({
-            id: String(row.id),
-            shop_name: row.shop_name,
-            owner_name:
-              [row.users?.first_name, row.users?.last_name].filter(Boolean).join(' ') ||
-              row.users?.username ||
-              'ไม่ทราบชื่อ',
-            owner_email: row.users?.email || '',
-            category: row.category || 'ไม่ระบุหมวดหมู่',
-            submitted_at: String(row.created_at).slice(0, 10),
-            status: row.status,
-            reason: row.reason || undefined,
-          }))
-        );
-      } catch {
-        // Do not display mock data to prevent admin from approving nonexistent shops
-        setShops([]);
-        setLoadError(true);
-      } finally {
-        setIsFetching(false);
-      }
-    })();
+  const loadShops = useCallback(async () => {
+    setIsFetching(true);
+    setLoadError(null);
+    try {
+      const rows = await callRpc<ShopRequestRow[]>('admin_list_shop_requests', { p_status: null });
+      setShops((Array.isArray(rows) ? rows : []).map(toShopRequest));
+    } catch (error) {
+      setShops([]);
+      setLoadError(toThaiMessage(error));
+    } finally {
+      setIsFetching(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadShops();
+  }, [loadShops]);
 
   useEffect(() => {
     setFiltered(activeTab === 'all' ? shops : shops.filter((s) => s.status === activeTab));
@@ -101,45 +135,60 @@ export default function AdminApproveShopsScreen() {
 
   const pendingCount = shops.filter((s) => s.status === 'pending').length;
 
-  const applyDecision = async (shop: ShopRequest, decision: ShopStatus, reason?: string) => {
+  const openDoc = async (path: string) => {
+    try {
+      const url = await getSignedUrl(path, 300);
+      await Linking.openURL(url);
+    } catch (error) {
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
+    }
+  };
+
+  const applyDecision = async (shop: ShopRequest, decision: 'approve' | 'reject', reason?: string) => {
     setLoadingId(shop.id);
     try {
-      await supabase
-        .from('shops')
-        .update({ status: decision, reason: decision === 'rejected' ? reason || null : null })
-        .eq('id', shop.id);
-      setShops((prev) => prev.map((s) => (s.id === shop.id ? { ...s, status: decision, reason } : s)));
-      Alert.alert('สำเร็จ', decision === 'approved' ? 'อนุมัติร้านค้าเรียบร้อยแล้ว' : 'ส่งการปฏิเสธแล้ว');
-    } catch {
-      Alert.alert('ข้อผิดพลาด', 'ไม่สามารถดำเนินการได้');
+      const result = await callRpc<{ shop_id: number; status: ShopStatus }>('admin_review_shop', {
+        p_shop_id: shop.shopId,
+        p_decision: decision,
+        p_reason: decision === 'reject' ? reason ?? null : null,
+      });
+      const nextStatus: ShopStatus = result?.status ?? (decision === 'approve' ? 'approved' : 'rejected');
+      setShops((prev) =>
+        prev.map((s) =>
+          s.id === shop.id ? { ...s, status: nextStatus, reason: nextStatus === 'rejected' ? reason : undefined } : s
+        )
+      );
+      Alert.alert('สำเร็จ', decision === 'approve' ? 'อนุมัติร้านค้าเรียบร้อยแล้ว' : 'ส่งการปฏิเสธแล้ว');
+    } catch (error) {
+      Alert.alert('ข้อผิดพลาด', toThaiMessage(error));
     } finally {
       setLoadingId(null);
     }
   };
 
-  const handleDecision = (shop: ShopRequest, decision: 'approved' | 'rejected') => {
-    if (decision === 'rejected') {
-      // Alert.prompt is iOS-only — use custom Modal instead for cross-platform Android support
+  const submitReject = async () => {
+    const target = rejectTarget;
+    const reason = rejectReason.trim();
+    if (!target) return;
+    if (!reason) {
+      Alert.alert('แจ้งเตือน', 'กรุณาระบุเหตุผลการปฏิเสธ');
+      return;
+    }
+    setRejectTarget(null);
+    setRejectReason('');
+    await applyDecision(target, 'reject', reason);
+  };
+
+  const handleDecision = (shop: ShopRequest, decision: 'approve' | 'reject') => {
+    if (decision === 'reject') {
       setRejectReason('');
       setRejectTarget(shop);
     } else {
       Alert.alert('อนุมัติร้านค้า', `คุณต้องการอนุมัติร้าน "${shop.shop_name}" ใช่หรือไม่?`, [
         { text: 'ยกเลิก', style: 'cancel' },
-        { text: 'อนุมัติ', onPress: () => applyDecision(shop, 'approved') },
+        { text: 'อนุมัติ', onPress: () => applyDecision(shop, 'approve') },
       ]);
     }
-  };
-
-  const submitReject = async () => {
-    const reason = rejectReason.trim();
-    if (!rejectTarget) return;
-    if (!reason) {
-      Alert.alert('แจ้งเตือน', 'กรุณาระบุเหตุผลการปฏิเสธ');
-      return;
-    }
-    const target = rejectTarget;
-    setRejectTarget(null);
-    await applyDecision(target, 'rejected', reason);
   };
 
   if (isFetching) {
@@ -147,6 +196,21 @@ export default function AdminApproveShopsScreen() {
       <View className="flex-1 bg-[#f8fafc] items-center justify-center">
         <ActivityIndicator size="large" color="#fbbf24" />
         <Text className="font-ibm text-xs text-slate-400 mt-4 tracking-wide">กำลังโหลดคำขอร้านค้า...</Text>
+      </View>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View className="flex-1 bg-[#f8fafc] items-center justify-center px-6">
+        <Text className="font-ibm-bold text-slate-600 text-sm text-center">โหลดคำขอร้านค้าไม่สำเร็จ</Text>
+        <Text className="font-ibm text-xs text-slate-400 mt-1 text-center">{loadError}</Text>
+        <TouchableOpacity onPress={loadShops} className="bg-[#5b8c4d] rounded-xl px-6 py-2.5 mt-4 active:bg-[#4a733e]">
+          <Text className="font-ibm-bold text-white">ลองอีกครั้ง</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.back()} className="mt-3 py-2">
+          <Text className="font-ibm-bold text-slate-500">กลับ</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -216,12 +280,8 @@ export default function AdminApproveShopsScreen() {
             <View className="mb-4">
               <FontAwesome name="inbox" size={28} color="#94a3b8" />
             </View>
-            <Text className="font-ibm-bold text-base text-slate-600">
-              {loadError ? 'โหลดข้อมูลไม่สำเร็จ' : 'ไม่มีคำขอในหมวดหมู่นี้'}
-            </Text>
-            <Text className="font-ibm text-xs text-slate-400 mt-1">
-              {loadError ? 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง' : 'รายการร้านค้าที่รอการพิจารณาจะแสดงที่นี่'}
-            </Text>
+            <Text className="font-ibm-bold text-base text-slate-600">ไม่มีคำขอในหมวดหมู่นี้</Text>
+            <Text className="font-ibm text-xs text-slate-400 mt-1">รายการร้านค้าที่รอการพิจารณาจะแสดงที่นี่</Text>
           </View>
         ) : (
           filtered.map((shop) => {
@@ -254,7 +314,7 @@ export default function AdminApproveShopsScreen() {
                     </View>
                     <Text className="font-ibm text-xs text-slate-500">โดย: {shop.owner_name}</Text>
                     <Text className="font-ibm text-xs text-slate-400 mb-2">{shop.owner_email}</Text>
-                    
+
                     <View className="flex-row items-center flex-wrap">
                       <View className="flex-row items-center bg-slate-50 px-2 py-1 rounded-xl mr-2 mb-1">
                         <FontAwesome name="tag" size={10} color="#64748b" />
@@ -264,7 +324,33 @@ export default function AdminApproveShopsScreen() {
                         <FontAwesome name="calendar" size={10} color="#64748b" />
                         <Text className="font-ibm text-[10px] text-slate-500 ml-1.5">{shop.submitted_at}</Text>
                       </View>
+                      <View
+                        className={`flex-row items-center px-2 py-1 rounded-xl mb-1 ${shop.mou_version ? 'bg-emerald-50' : 'bg-amber-50'}`}
+                      >
+                        <FontAwesome name="file-text-o" size={10} color={shop.mou_version ? '#059669' : '#d97706'} />
+                        <Text
+                          className="font-ibm text-[10px] ml-1.5"
+                          style={{ color: shop.mou_version ? '#059669' : '#d97706' }}
+                        >
+                          {shop.mou_version ? `MOU เวอร์ชัน ${shop.mou_version}` : 'ยังไม่ได้ยอมรับ MOU'}
+                        </Text>
+                      </View>
                     </View>
+
+                    {shop.docs.length > 0 && (
+                      <View className="flex-row flex-wrap mt-2">
+                        {shop.docs.map((doc) => (
+                          <TouchableOpacity
+                            key={doc.label}
+                            onPress={() => openDoc(doc.path)}
+                            className="flex-row items-center bg-indigo-50 px-2.5 py-1.5 rounded-xl mr-2 mb-1"
+                          >
+                            <FontAwesome name="file-o" size={10} color="#4f46e5" />
+                            <Text className="font-ibm-bold text-[10px] text-indigo-600 ml-1.5">{doc.label}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
                   </View>
                 </View>
 
@@ -278,7 +364,7 @@ export default function AdminApproveShopsScreen() {
                 {shop.status === 'pending' && (
                   <View className="px-4 pb-4 pt-1 flex-row">
                     <TouchableOpacity
-                      onPress={() => handleDecision(shop, 'rejected')}
+                      onPress={() => handleDecision(shop, 'reject')}
                       disabled={loading}
                       className="flex-1 bg-red-50 border border-red-100 py-3 rounded-xl mr-2 flex-row items-center justify-center"
                     >
@@ -292,7 +378,7 @@ export default function AdminApproveShopsScreen() {
                       )}
                     </TouchableOpacity>
                     <TouchableOpacity
-                      onPress={() => handleDecision(shop, 'approved')}
+                      onPress={() => handleDecision(shop, 'approve')}
                       disabled={loading}
                       className="flex-1 bg-emerald-500 py-3 rounded-xl ml-2 flex-row items-center justify-center"
                     >
@@ -307,17 +393,6 @@ export default function AdminApproveShopsScreen() {
                     </TouchableOpacity>
                   </View>
                 )}
-
-                {shop.status !== 'pending' && (
-                  <TouchableOpacity
-                    onPress={() => applyDecision(shop, 'pending')}
-                    disabled={loading}
-                    className="bg-slate-50 border-t border-slate-100 py-3 flex-row items-center justify-center"
-                  >
-                    <FontAwesome name="refresh" size={12} color="#64748b" />
-                    <Text className="font-ibm-bold text-xs text-slate-500 ml-2">ดึงกลับมาพิจารณาใหม่</Text>
-                  </TouchableOpacity>
-                )}
               </View>
             );
           })
@@ -330,37 +405,33 @@ export default function AdminApproveShopsScreen() {
         animationType="fade"
         onRequestClose={() => setRejectTarget(null)}
       >
-        <View className="flex-1 bg-black/40 items-center justify-center px-6">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          className="flex-1 items-center justify-center px-6" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
+        >
           <View className="bg-white rounded-2xl p-5 w-full">
             <Text className="font-ibm-bold text-base text-slate-800">ระบุเหตุผล</Text>
-            <Text className="font-ibm text-xs text-slate-500 mt-1 mb-3">
-              เหตุผลการปฏิเสธร้าน "{rejectTarget?.shop_name}" (ส่งให้เจ้าของร้าน)
-            </Text>
+            <Text className="font-ibm text-xs text-slate-400 mt-1">เหตุผลการปฏิเสธ (ส่งให้เจ้าของร้าน)</Text>
             <TextInput
+              className="mt-3 border border-slate-200 rounded-xl px-3 py-2 font-ibm text-slate-800"
               value={rejectReason}
               onChangeText={setRejectReason}
-              placeholder="เช่น เอกสารไม่ครบถ้วน"
+              placeholder="กรอกเหตุผล"
+              placeholderTextColor="#a0aec0"
               multiline
+              maxLength={300}
               autoFocus
-              className="border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-800 min-h-[80px]"
-              style={{ textAlignVertical: 'top' }}
             />
-            <View className="flex-row mt-4">
-              <TouchableOpacity
-                onPress={() => setRejectTarget(null)}
-                className="flex-1 bg-slate-100 py-3 rounded-xl mr-2 items-center"
-              >
-                <Text className="font-ibm-bold text-xs text-slate-600">ยกเลิก</Text>
+            <View className="flex-row justify-end mt-4" style={{ gap: 10 }}>
+              <TouchableOpacity onPress={() => setRejectTarget(null)} className="px-4 py-2">
+                <Text className="font-ibm-bold text-slate-500">ยกเลิก</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={submitReject}
-                className="flex-1 bg-red-500 py-3 rounded-xl ml-2 items-center"
-              >
-                <Text className="font-ibm-bold text-xs text-white">ยืนยันปฏิเสธ</Text>
+              <TouchableOpacity onPress={submitReject} className="bg-red-500 rounded-xl px-4 py-2">
+                <Text className="font-ibm-bold text-white">ปฏิเสธ</Text>
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

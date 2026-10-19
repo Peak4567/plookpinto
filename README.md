@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🌱 PlookPinto (ปลูกปิ่นโต) - Developer & Onboarding Guide
 
 แพลตฟอร์มเชื่อมโยงผลผลิตทางการเกษตรคุณภาพจากเกษตรกรสู่ผู้บริโภค ประกอบด้วย:
@@ -178,3 +179,9 @@ plookpinto/
      ```
 3. **ต้องการ Reset รหัสผ่านแอดมินหรือผู้ใช้**
    * รันคำสั่ง `npm run db:init` เพื่อรีเซ็ตรหัสผ่านเริ่มต้นกลับมาเป็นค่ามาตรฐาน
+=======
+# plookpinto
+
+## ระบบล็อกอินใหม่ (Supabase Auth + OTP + RLS)
+ขั้นตอนติดตั้งสำหรับผู้ดูแลหลังบ้าน: [AUTH-DEPLOY-STEPS.md](AUTH-DEPLOY-STEPS.md) · ออกแบบ: [docs/AUTH-MIGRATION-DESIGN.md](docs/AUTH-MIGRATION-DESIGN.md)
+>>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec

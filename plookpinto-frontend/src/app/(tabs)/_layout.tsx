@@ -3,11 +3,16 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Text, TextInput } from 'react-native';
+import { AppUpdateGate } from '../../components/AppUpdateGate';
+import { AuthProvider } from '../../context/AuthContext';
 import { CartProvider } from '../../context/CartContext';
+import { InboxProvider } from '../../context/InboxContext';
+import { ConsentGate } from '../../components/ConsentGate';
+import { PushRegistrar } from '../../components/PushRegistrar';
 
 SplashScreen.preventAutoHideAsync();
 
-// Force default font family globally (placed outside component)
+// 2. ใส่โค้ด "ท่าลัด" บังคับฟอนต์ตรงนี้ (วางไว้นอก Component)
 (Text as any).defaultProps = (Text as any).defaultProps || {};
 (Text as any).defaultProps.style = { fontFamily: 'IBM-Regular' };
 
@@ -31,8 +36,17 @@ export default function RootLayout() {
   }
 
   return (
-    <CartProvider>
-      <Stack screenOptions={{ headerShown: false }} />
-    </CartProvider>
+    <AuthProvider>
+      <CartProvider>
+        <AppUpdateGate>
+          <ConsentGate>
+            <InboxProvider>
+              <PushRegistrar />
+              <Stack screenOptions={{ headerShown: false }} />
+            </InboxProvider>
+          </ConsentGate>
+        </AppUpdateGate>
+      </CartProvider>
+    </AuthProvider>
   );
 }

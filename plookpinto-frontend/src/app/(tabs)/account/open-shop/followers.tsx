@@ -1,88 +1,75 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useRequireAuth } from '../../../../hooks/useRequireAuth';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
 
-interface Follower {
-  id: number;
+/** Row of `get_my_shop_followers()` (names/avatars only; no email or phone). */
+interface FollowerRow {
   user_id: number;
-  name: string;
+  display_name: string;
   avatar_url: string | null;
   followed_at: string;
 }
 
+interface MyShop {
+  id: number;
+  status: 'pending' | 'approved' | 'rejected';
+}
+
 export default function ShopFollowersScreen() {
   const router = useRouter();
+  const { ready } = useRequireAuth();
   const [shopId, setShopId] = useState<number | null>(null);
-  const [followers, setFollowers] = useState<Follower[]>([]);
+  const [followers, setFollowers] = useState<FollowerRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useFocusEffect(
-    useCallback(() => {
-      const fetchAll = async () => {
-        try {
-          const userId = await SecureStore.getItemAsync('userId');
-          if (!userId) {
-            setIsLoading(false);
-            return;
-          }
-          const { data: shop } = await supabase.from('shops').select('id').eq('user_id', userId).maybeSingle();
-          if (!shop) {
-            setIsLoading(false);
-            return;
-          }
-          setShopId(shop.id);
-          const { data: rows } = await supabase
-            .from('shop_followers')
-            .select('id, user_id, created_at, users(username, first_name, last_name, avatar_url)')
-            .eq('shop_id', shop.id)
-            .order('created_at', { ascending: false });
-
-          if (Array.isArray(rows)) {
-            setFollowers(
-              rows.map((r: any) => ({
-                id: r.id,
-                user_id: r.user_id,
-                followed_at: String(r.created_at).slice(0, 10),
-                avatar_url: r.users?.avatar_url || null,
-                name:
-                  [r.users?.first_name, r.users?.last_name].filter(Boolean).join(' ') ||
-                  r.users?.username ||
-                  'ผู้ใช้งาน',
-              }))
-            );
-          }
-        } catch (error) {
-          console.error('ดึงข้อมูลผู้ติดตามล้มเหลว:', error);
-        } finally {
-          setIsLoading(false);
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const shop = await callRpc<MyShop | null>('get_my_shop');
+        if (cancelled) return;
+        if (!shop) return;
+        setShopId(shop.id);
+        const rows = await callRpc<FollowerRow[]>('get_my_shop_followers');
+        if (!cancelled && Array.isArray(rows)) {
+          setFollowers(rows.map((r) => ({ ...r, followed_at: String(r.followed_at).slice(0, 10) })));
         }
-      };
-      setIsLoading(true);
-      fetchAll();
-    }, [])
-  );
+      } catch (error) {
+        console.error('ดึงข้อมูลผู้ติดตามล้มเหลว:', error);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
 
-  const handleRemove = (follower: Follower) => {
-    if (!shopId) return;
-    Alert.alert('นำผู้ติดตามออก', `ต้องการนำ "${follower.name}" ออกจากรายชื่อผู้ติดตามใช่หรือไม่?`, [
+  const handleRemove = (follower: FollowerRow) => {
+    if (shopId == null) return;
+    Alert.alert('นำผู้ติดตามออก', `ต้องการนำ "${follower.display_name}" ออกจากรายชื่อผู้ติดตามใช่หรือไม่?`, [
       { text: 'ยกเลิก', style: 'cancel' },
       {
         text: 'นำออก',
         style: 'destructive',
         onPress: async () => {
           try {
+            // RLS: shop owner may delete followers of their own shop.
             const { error } = await supabase
               .from('shop_followers')
               .delete()
               .eq('shop_id', shopId)
               .eq('user_id', follower.user_id);
             if (error) throw new Error('นำผู้ติดตามออกไม่สำเร็จ');
-            setFollowers((prev) => prev.filter((f) => f.id !== follower.id));
+            setFollowers((prev) => prev.filter((f) => f.user_id !== follower.user_id));
           } catch (error) {
-            Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถนำผู้ติดตามออกได้');
+            Alert.alert('ผิดพลาด', toThaiMessage(error));
           }
         },
       },
@@ -102,7 +89,7 @@ export default function ShopFollowersScreen() {
         <View className="w-10" />
       </View>
 
-      {isLoading ? (
+      {!ready || isLoading ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color="#5b8c4d" />
         </View>
@@ -117,7 +104,7 @@ export default function ShopFollowersScreen() {
             </View>
           ) : (
             followers.map((follower) => (
-              <View key={follower.id} className="bg-white rounded-xl border border-slate-200 p-3.5 mb-3 flex-row items-center">
+              <View key={follower.user_id} className="bg-white rounded-xl border border-slate-200 p-3.5 mb-3 flex-row items-center">
                 <View className="w-11 h-11 rounded-full bg-slate-100 items-center justify-center overflow-hidden mr-3">
                   {follower.avatar_url ? (
                     <Image source={{ uri: follower.avatar_url }} className="w-full h-full" resizeMode="cover" />
@@ -126,7 +113,7 @@ export default function ShopFollowersScreen() {
                   )}
                 </View>
                 <View className="flex-1">
-                  <Text className="text-sm font-ibm-bold text-slate-800">{follower.name}</Text>
+                  <Text className="text-sm font-ibm-bold text-slate-800">{follower.display_name || 'ผู้ใช้งาน'}</Text>
                   <Text className="text-xs font-ibm text-slate-400 mt-0.5">ติดตามเมื่อ {follower.followed_at}</Text>
                 </View>
                 <TouchableOpacity

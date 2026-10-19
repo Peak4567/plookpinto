@@ -32,7 +32,7 @@ export default function VideoPlayerScreen() {
     if (state === 'ended') setPlaying(false);
   }, []);
 
-  // Related videos (excluding the current video)
+  // วิดีโอที่เกี่ยวข้อง (ยกเว้นวิดีโอที่กำลังดูอยู่)
   const related = VIDEOS.filter((v) => v.id !== params.id);
 
   return (

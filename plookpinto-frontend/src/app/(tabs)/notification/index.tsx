@@ -1,362 +1,328 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { formatRelativeTime } from '../../../lib/format';
-import { supabase } from '../../../lib/supabase';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import React, { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
+import { useInbox } from '../../../context/InboxContext';
+import { listMyInbox, markAllInboxRead, markInboxRead, type InboxItem } from '../../../lib/api/inbox';
+import { toThaiMessage } from '../../../lib/errors';
+import { formatDate } from '../../../lib/format';
+import { isAllowedRoute } from '../../../lib/routes';
 
-interface NotificationDisplayItem {
-  id: string;
-  category: string;
-  title: string;
-  detail: string;
-  time: string;
+const PAGE_SIZE = 30;
+
+type FilterKey = 'all' | 'unread';
+
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: 'ทั้งหมด' },
+  { key: 'unread', label: 'ยังไม่อ่าน' },
+];
+
+interface KindStyle {
+  label: string;
   icon: string;
-  iconColor: string;
-  unread: boolean;
-  is_broadcast: boolean;
-  link_url?: string | null;
-  created_at: string;
+  color: string;
 }
 
-type TabType = 'all' | 'unread' | 'personal';
+/** Visual per outbox kind (DESIGN-NOTIFICATIONS C/F). Unknown kinds fall back to a generic bell. */
+/** Kinds produced by the BE-7 triggers (`20261018000650`) and admin announcements. */
+const KIND_STYLE: Record<string, KindStyle> = {
+  payment_confirmed: { label: 'การชำระเงิน', icon: 'check-circle', color: '#5b8c4d' },
+  new_order: { label: 'คำสั่งซื้อ', icon: 'shopping-bag', color: '#059669' },
+  order_shipped: { label: 'การจัดส่ง', icon: 'truck', color: '#3182ce' },
+  order_to_school: { label: 'รับสินค้า', icon: 'truck', color: '#3182ce' },
+  order_ready: { label: 'รับสินค้า', icon: 'shopping-bag', color: '#059669' },
+  order_unclaimed: { label: 'รับสินค้า', icon: 'exclamation-circle', color: '#d97706' },
+  order_completed: { label: 'คำสั่งซื้อ', icon: 'check-circle', color: '#5b8c4d' },
+  order_cancelled: { label: 'คำสั่งซื้อ', icon: 'times-circle', color: '#dc2626' },
+  pickup_reminder: { label: 'รับสินค้า', icon: 'clock-o', color: '#d97706' },
+  pickup_postponed: { label: 'รับสินค้า', icon: 'calendar', color: '#d97706' },
+  return_decided: { label: 'คืนเงิน', icon: 'undo', color: '#dc2626' },
+  payout_sent: { label: 'การโอนเงิน', icon: 'bank', color: '#5b8c4d' },
+  refund_sent: { label: 'คืนเงิน', icon: 'undo', color: '#dc2626' },
+  announcement: { label: 'ประกาศ', icon: 'bullhorn', color: '#0ea5e9' },
+};
+
+const DEFAULT_KIND_STYLE: KindStyle = { label: 'แจ้งเตือน', icon: 'bell-o', color: '#475569' };
+
+function kindStyle(kind: string): KindStyle {
+  return KIND_STYLE[kind] ?? DEFAULT_KIND_STYLE;
+}
+
+/** Thai relative time ("5 นาทีที่แล้ว"); falls back to a short Thai date after a week. */
+function formatRelativeTh(iso: string, now: number): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return '';
+  const minutes = Math.floor((now - t) / 60_000);
+  if (minutes < 1) return 'เมื่อสักครู่';
+  if (minutes < 60) return `${minutes} นาทีที่แล้ว`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} ชั่วโมงที่แล้ว`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} วันที่แล้ว`;
+  return formatDate(iso);
+}
+
+/** Appends `next` to `prev`, skipping ids already present (cursor pages can overlap on refresh). */
+function mergeUnique(prev: InboxItem[], next: InboxItem[]): InboxItem[] {
+  const seen = new Set(prev.map((i) => i.id));
+  return [...prev, ...next.filter((i) => !seen.has(i.id))];
+}
 
 export default function NotificationScreen() {
   const router = useRouter();
+  const { unreadCount, refresh, setUnreadCount } = useInbox();
 
-  const [notifications, setNotifications] = useState<NotificationDisplayItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [filter, setFilter] = useState<FilterKey>('all');
+  const [items, setItems] = useState<InboxItem[]>([]);
+  const [nextBeforeId, setNextBeforeId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabType>('all');
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
 
-  // Fetch logged in user & their notifications
-  const fetchNotifications = async () => {
-    try {
-      // 1. Get current user ID
-      let uidStr = await SecureStore.getItemAsync('userId');
-      let uid = uidStr ? Number(uidStr) : null;
+  // Latest-request guard: a response for an older filter/page is discarded.
+  const reqRef = useRef(0);
+  // Double-submit / overlap guards (state is too late within the same tick).
+  const loadingMoreRef = useRef(false);
+  const markingAllRef = useRef(false);
 
-      if (!uid || isNaN(uid)) {
-        // Fallback: look up by username if userId isn't in SecureStore yet
-        const storedUsername = await SecureStore.getItemAsync('username');
-        if (storedUsername) {
-          const { data: uData } = await supabase
-            .from('users')
-            .select('id')
-            .eq('username', storedUsername)
-            .single();
-          if (uData?.id) {
-            uid = Number(uData.id);
-            await SecureStore.setItemAsync('userId', String(uid));
-          }
+  const fetchPage = useCallback(
+    async (opts: { reset: boolean; unreadOnly: boolean; beforeId: number | null }) => {
+      const reqId = ++reqRef.current;
+      try {
+        const res = await listMyInbox({
+          p_limit: PAGE_SIZE,
+          p_before_id: opts.beforeId,
+          p_unread_only: opts.unreadOnly,
+        });
+        if (reqId !== reqRef.current) return;
+        setItems((prev) => (opts.reset ? res.items : mergeUnique(prev, res.items)));
+        setNextBeforeId(res.next_before_id);
+        setUnreadCount(res.unread_count);
+        setError(null);
+      } catch (err) {
+        if (reqId !== reqRef.current) return;
+        setError(toThaiMessage(err));
+      } finally {
+        if (reqId === reqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+          loadingMoreRef.current = false;
         }
       }
+    },
+    [setUnreadCount]
+  );
 
-      // Default to 1 (Peak / demo user) if not logged in
-      if (!uid || isNaN(uid)) {
-        uid = 1;
-      }
-      setCurrentUserId(uid);
+  // Reload whenever the screen gains focus or the filter changes (covers "refresh on focus").
+  useFocusEffect(
+    useCallback(() => {
+      setLoading(true);
+      void fetchPage({ reset: true, unreadOnly: filter === 'unread', beforeId: null });
+      void refresh();
+    }, [filter, fetchPage, refresh])
+  );
 
-      // 2. Query notifications for this user OR broadcast (user_id IS NULL)
-      const { data: notifRows, error: notifError } = await supabase
-        .from('notifications')
-        .select('*')
-        .or(`user_id.eq.${uid},user_id.is.null`)
-        .order('created_at', { ascending: false });
-
-      if (notifError) throw notifError;
-
-      // 3. Query read status for broadcast notifications
-      const { data: readRows } = await supabase
-        .from('user_notification_reads')
-        .select('notification_id')
-        .eq('user_id', uid);
-
-      const readSet = new Set<number>((readRows || []).map((r: any) => Number(r.notification_id)));
-
-      const userLevel = await SecureStore.getItemAsync('userLevel');
-      const isAdmin = userLevel === 'admin';
-
-      // 4. Map into display items
-      const mapped: NotificationDisplayItem[] = (notifRows || [])
-        .filter((row: any) => {
-          if (!isAdmin && row.link_url && row.link_url.startsWith('/admin/')) {
-            return false;
-          }
-          return true;
-        })
-        .map((row: any) => {
-          const isBroadcast = row.user_id === null;
-          let isUnread = false;
-
-          if (isBroadcast) {
-            isUnread = !readSet.has(Number(row.id));
-          } else {
-            isUnread = !row.is_read;
-          }
-
-          return {
-            id: String(row.id),
-            category: row.category || (isBroadcast ? 'อัปเดตระบบ' : 'แจ้งเตือนรายบุคคล'),
-            title: row.title,
-            detail: row.detail,
-            time: formatRelativeTime(row.created_at),
-            icon: row.icon || 'bell',
-            iconColor: row.icon_color || '#5b8c4d',
-            unread: isUnread,
-            is_broadcast: isBroadcast,
-            link_url: row.link_url,
-            created_at: row.created_at,
-          };
-        });
-
-      setNotifications(mapped);
-    } catch (err: any) {
-      console.warn('Error fetching notifications:', err.message);
-    } finally {
-      setIsLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 4000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const onRefresh = () => {
+  const onRefresh = useCallback(() => {
     setRefreshing(true);
-    fetchNotifications();
+    void fetchPage({ reset: true, unreadOnly: filter === 'unread', beforeId: null });
+    void refresh();
+  }, [fetchPage, filter, refresh]);
+
+  const onEndReached = useCallback(() => {
+    if (nextBeforeId === null || loading || loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    void fetchPage({ reset: false, unreadOnly: filter === 'unread', beforeId: nextBeforeId });
+  }, [nextBeforeId, loading, fetchPage, filter]);
+
+  const onMarkAll = async () => {
+    if (markingAllRef.current || unreadCount === 0) return;
+    markingAllRef.current = true;
+    setMarkingAll(true);
+    try {
+      await markAllInboxRead();
+      setItems((prev) => (filter === 'unread' ? [] : prev.map((i) => ({ ...i, is_read: true }))));
+      setUnreadCount(0);
+    } catch (err) {
+      Alert.alert('ผิดพลาด', toThaiMessage(err));
+    } finally {
+      markingAllRef.current = false;
+      setMarkingAll(false);
+    }
   };
 
-  // Mark single notification as read
-  const handleMarkAsRead = async (item: NotificationDisplayItem) => {
-    if (!item.unread) {
-      // If already read and has link, navigate
-      if (item.link_url) router.push(item.link_url as any);
-      return;
+  const onPressItem = (item: InboxItem) => {
+    if (!item.is_read) {
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, is_read: true } : i)));
+      setUnreadCount(Math.max(0, unreadCount - 1));
+      markInboxRead([item.id])
+        .then(() => refresh())
+        .catch(() => void refresh());
     }
+    if (isAllowedRoute(item.route)) {
+      router.push(item.route as Href);
+    }
+  };
 
-    // Optimistic local update
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n))
+  const now = Date.now();
+  const emptyText = filter === 'unread' ? 'ไม่มีรายการที่ยังไม่อ่าน' : 'ยังไม่มีการแจ้งเตือน';
+
+  const renderItem = ({ item }: { item: InboxItem }) => {
+    const style = kindStyle(item.kind);
+    const unread = !item.is_read;
+    const timeLabel = formatRelativeTh(item.created_at, now);
+    return (
+      <TouchableOpacity
+        onPress={() => onPressItem(item)}
+        accessibilityRole="button"
+        accessibilityLabel={`${unread ? 'ยังไม่ได้อ่าน ' : ''}${item.title}`}
+        className={`flex-row p-4 border-b border-slate-100 items-start active:bg-slate-50 ${
+          unread ? 'bg-[#f4f9f1]' : 'bg-white'
+        }`}
+      >
+        <View
+          style={{ backgroundColor: `${style.color}15` }}
+          className="w-11 h-11 rounded-xl items-center justify-center mt-0.5"
+        >
+          <FontAwesome name={style.icon as any} size={18} color={style.color} />
+        </View>
+
+        <View className="flex-1 ml-3.5 pr-2">
+          <View className="flex-row items-center justify-between mb-1">
+            <Text style={{ color: style.color }} className="text-[10px] font-ibm-bold uppercase tracking-wider">
+              {style.label}
+            </Text>
+            <Text className="text-[10px] font-ibm-bold text-slate-400">{timeLabel}</Text>
+          </View>
+
+          <Text className="text-sm font-ibm-bold text-slate-800 mb-0.5" numberOfLines={2}>
+            {item.title}
+          </Text>
+
+          <Text className="text-xs text-slate-500 font-ibm leading-4" numberOfLines={2}>
+            {item.body}
+          </Text>
+        </View>
+
+        {unread ? <View className="w-2 h-2 bg-emerald-600 rounded-full self-center ml-1" /> : null}
+      </TouchableOpacity>
     );
-
-    const uid = currentUserId || 1;
-    const notifId = Number(item.id);
-
-    try {
-      if (!item.is_broadcast) {
-        await supabase.from('notifications').update({ is_read: true }).eq('id', notifId);
-      }
-      await supabase
-        .from('user_notification_reads')
-        .upsert([{ user_id: uid, notification_id: notifId }]);
-    } catch (err) {
-      console.warn('Error marking notification as read:', err);
-    }
-
-    if (item.link_url) {
-      router.push(item.link_url as any);
-    }
   };
 
-  // Mark all notifications as read
-  const handleMarkAllAsRead = async () => {
-    const unreadItems = notifications.filter((n) => n.unread);
-    if (unreadItems.length === 0) return;
-
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
-
-    const uid = currentUserId || 1;
-    try {
-      // 1. Mark personal notifications as read
-      await supabase.from('notifications').update({ is_read: true }).eq('user_id', uid);
-
-      // 2. Mark all broadcast notifications as read
-      const broadcastIds = notifications
-        .filter((n) => n.is_broadcast)
-        .map((n) => ({ user_id: uid, notification_id: Number(n.id) }));
-
-      if (broadcastIds.length > 0) {
-        await supabase.from('user_notification_reads').upsert(broadcastIds);
-      }
-    } catch (err) {
-      console.warn('Error marking all as read:', err);
+  const listEmpty = () => {
+    if (loading) {
+      return (
+        <View className="py-16 items-center">
+          <ActivityIndicator size="small" color="#5b8c4d" />
+        </View>
+      );
     }
+    if (error) {
+      return (
+        <View className="py-16 items-center px-6">
+          <FontAwesome name="exclamation-circle" size={28} color="#dc2626" />
+          <Text className="font-ibm text-sm text-slate-600 mt-3 text-center">{error}</Text>
+          <TouchableOpacity
+            onPress={() => {
+              setLoading(true);
+              void fetchPage({ reset: true, unreadOnly: filter === 'unread', beforeId: null });
+            }}
+            accessibilityRole="button"
+            className="mt-4 px-5 py-2.5 rounded-xl bg-[#5b8c4d]"
+          >
+            <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return (
+      <View className="py-16 items-center px-6">
+        <FontAwesome name="bell-o" size={32} color="#cbd5e1" />
+        <Text className="font-ibm-bold text-sm text-slate-500 mt-3">{emptyText}</Text>
+      </View>
+    );
   };
-
-  // Filtered Notifications based on active tab
-  const filteredNotifications = useMemo(() => {
-    if (activeTab === 'unread') {
-      return notifications.filter((n) => n.unread);
-    }
-    if (activeTab === 'personal') {
-      return notifications.filter((n) => !n.is_broadcast);
-    }
-    return notifications;
-  }, [notifications, activeTab]);
-
-  const unreadCount = useMemo(() => {
-    return notifications.filter((n) => n.unread).length;
-  }, [notifications]);
 
   return (
     <View className="flex-1 bg-[#f8f9fa]">
-      {/* ─── Header bar ─── */}
-      <View className="bg-white px-4 pt-14 pb-3 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1">
+      {/* ─── แถบหัว Header ─── */}
+      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
+        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1" accessibilityRole="button">
           <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
           <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
         </TouchableOpacity>
-
-        <View className="flex-row items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">การแจ้งเตือน</Text>
-          {unreadCount > 0 && (
-            <View className="ml-2 bg-emerald-100 px-2 py-0.5 rounded-full">
-              <Text className="text-[11px] font-ibm-bold text-emerald-800">{unreadCount}</Text>
-            </View>
-          )}
-        </View>
-
-        <TouchableOpacity onPress={handleMarkAllAsRead} className="p-1">
-          <Text className="text-xs font-ibm-bold text-[#5b8c4d]">อ่านทั้งหมด</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* ─── Filter Tabs ─── */}
-      <View className="bg-white px-4 py-2.5 flex-row border-b border-slate-100">
+        <Text className="text-lg font-ibm-bold text-slate-800">การแจ้งเตือน</Text>
         <TouchableOpacity
-          onPress={() => setActiveTab('all')}
-          className={`px-3 py-1.5 rounded-full mr-2 ${
-            activeTab === 'all' ? 'bg-[#5b8c4d]' : 'bg-slate-100'
-          }`}
+          onPress={() => void onMarkAll()}
+          disabled={markingAll || unreadCount === 0}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: markingAll || unreadCount === 0 }}
+          className="p-1"
+          style={markingAll || unreadCount === 0 ? { opacity: 0.4 } : undefined}
         >
-          <Text className={`text-xs font-ibm-bold ${activeTab === 'all' ? 'text-white' : 'text-slate-600'}`}>
-            ทั้งหมด ({notifications.length})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => setActiveTab('unread')}
-          className={`px-3 py-1.5 rounded-full mr-2 ${
-            activeTab === 'unread' ? 'bg-[#5b8c4d]' : 'bg-slate-100'
-          }`}
-        >
-          <Text className={`text-xs font-ibm-bold ${activeTab === 'unread' ? 'text-white' : 'text-slate-600'}`}>
-            ยังไม่อ่าน ({unreadCount})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => setActiveTab('personal')}
-          className={`px-3 py-1.5 rounded-full ${
-            activeTab === 'personal' ? 'bg-[#8b5cf6]' : 'bg-slate-100'
-          }`}
-        >
-          <Text
-            className={`text-xs font-ibm-bold ${
-              activeTab === 'personal' ? 'text-white' : 'text-slate-600'
-            }`}
-          >
-            เฉพาะคุณ ({notifications.filter((n) => !n.is_broadcast).length})
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* ─── Notification list ─── */}
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingBottom: 40 }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#5b8c4d']} />}
-      >
-        {isLoading ? (
-          <View className="py-16 items-center justify-center">
+          {markingAll ? (
             <ActivityIndicator size="small" color="#5b8c4d" />
-            <Text className="text-xs font-ibm text-slate-400 mt-2">กำลังโหลดการแจ้งเตือน...</Text>
-          </View>
-        ) : filteredNotifications.length === 0 ? (
-          <View className="items-center justify-center py-20 px-4">
-            <View className="w-16 h-16 rounded-full bg-slate-100 items-center justify-center mb-3">
-              <FontAwesome name="bell-slash-o" size={26} color="#94a3b8" />
-            </View>
-            <Text className="text-base font-ibm-bold text-slate-700">ไม่มีการแจ้งเตือน</Text>
-            <Text className="text-xs font-ibm text-slate-400 text-center mt-1">
-              {activeTab === 'unread'
-                ? 'คุณได้อ่านการแจ้งเตือนทั้งหมดเรียบร้อยแล้ว'
-                : 'เมื่อมีข้อมูลอัปเดตหรือแจ้งเตือนรายบุคคล จะปรากฏที่นี่'}
-            </Text>
-          </View>
-        ) : (
-          filteredNotifications.map((noti) => (
+          ) : (
+            <Text className="text-xs font-ibm-bold text-[#5b8c4d]">อ่านทั้งหมด</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* ─── ตัวกรอง ─── */}
+      <View className="bg-white flex-row px-4 border-b border-slate-200">
+        {FILTERS.map((f) => {
+          const active = filter === f.key;
+          return (
             <TouchableOpacity
-              key={noti.id}
-              onPress={() => handleMarkAsRead(noti)}
-              className={`flex-row p-4 border-b border-slate-100 items-start active:bg-slate-50 ${
-                noti.unread ? 'bg-[#f4f9f1]' : 'bg-white'
-              }`}
+              key={f.key}
+              onPress={() => {
+                if (f.key !== filter) {
+                  setItems([]);
+                  setNextBeforeId(null);
+                  setFilter(f.key);
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              className={`py-3 mr-5 border-b-2 ${active ? 'border-[#5b8c4d]' : 'border-transparent'}`}
             >
-              {/* Notification type icon */}
-              <View
-                style={{ backgroundColor: `${noti.iconColor}15` }}
-                className="w-11 h-11 rounded-xl items-center justify-center mt-0.5"
-              >
-                <FontAwesome name={noti.icon as any} size={18} color={noti.iconColor} />
-              </View>
-
-              {/* Message content */}
-              <View className="flex-1 ml-3.5 pr-2">
-                <View className="flex-row items-center justify-between mb-1">
-                  <View className="flex-row items-center">
-                    <Text
-                      style={{ color: noti.iconColor }}
-                      className="text-[10px] font-ibm-bold uppercase tracking-wider"
-                    >
-                      {noti.category}
-                    </Text>
-                    {!noti.is_broadcast && (
-                      <View className="ml-1.5 bg-purple-100 px-1.5 py-0.5 rounded">
-                        <Text className="text-[9px] font-ibm-bold text-purple-700">เฉพาะคุณ</Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text className="text-[10px] font-ibm-bold text-slate-400">{noti.time}</Text>
-                </View>
-
-                <Text
-                  className={`text-sm text-slate-800 mb-0.5 font-ibm-bold ${
-                    noti.unread ? 'text-slate-900' : 'text-slate-700'
-                  }`}
-                >
-                  {noti.title}
-                </Text>
-
-                <Text className="text-xs text-slate-500 font-ibm leading-4" numberOfLines={3}>
-                  {noti.detail}
-                </Text>
-              </View>
-
-              {/* Unread indicator badge */}
-              {noti.unread && (
-                <View className="w-2.5 h-2.5 bg-emerald-600 rounded-full self-center ml-1" />
-              )}
+              <Text className={`text-xs ${active ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm-bold text-slate-500'}`}>
+                {f.label}
+                {f.key === 'unread' && unreadCount > 0 ? ` (${unreadCount > 99 ? '99+' : unreadCount})` : ''}
+              </Text>
             </TouchableOpacity>
-          ))
-        )}
-      </ScrollView>
+          );
+        })}
+      </View>
+
+      {error && items.length > 0 ? (
+        <TouchableOpacity onPress={onRefresh} className="bg-red-50 px-4 py-2" accessibilityRole="button">
+          <Text className="font-ibm text-xs text-red-600">{error} (แตะเพื่อลองใหม่)</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      {/* ─── รายการแจ้งเตือน ─── */}
+      <FlatList
+        data={items}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={renderItem}
+        ListEmptyComponent={listEmpty}
+        ListFooterComponent={
+          loadingMore ? (
+            <View className="py-4 items-center">
+              <ActivityIndicator size="small" color="#5b8c4d" />
+            </View>
+          ) : null
+        }
+        onEndReached={onEndReached}
+        onEndReachedThreshold={0.4}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#5b8c4d" colors={['#5b8c4d']} />}
+        contentContainerStyle={items.length === 0 ? { flexGrow: 1 } : { paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+      />
     </View>
   );
 }

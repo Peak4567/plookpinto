@@ -16,21 +16,32 @@ export function formatDate(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Formats a timestamp into a friendly Thai relative time (e.g. 10 นาทีที่แล้ว, เมื่อสักครู่) */
-export function formatRelativeTime(iso?: string | null): string {
-  if (!iso) return '-';
-  const now = new Date();
-  const d = new Date(iso);
-  const diffSec = Math.floor((now.getTime() - d.getTime()) / 1000);
+const TH_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
-  if (diffSec < 60) return 'เมื่อสักครู่';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} นาทีที่แล้ว`;
-  const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} ชั่วโมงที่แล้ว`;
-  const diffDay = Math.floor(diffHour / 24);
-  if (diffDay === 1) return 'เมื่อวานนี้';
-  if (diffDay < 7) return `${diffDay} วันที่แล้ว`;
+/** Bangkok wall-clock parts (UTC+7, no DST) so output does not depend on the device timezone. */
+function bkkParts(iso: string): { year: number; month: number; day: number; hour: number; minute: number } | null {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  const d = new Date(ms + 7 * 60 * 60 * 1000);
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+    hour: d.getUTCHours(),
+    minute: d.getUTCMinutes(),
+  };
+}
 
-  return formatDateTime(iso);
+/** `D ม.ค. YY` in Buddhist era (Asia/Bangkok). */
+export function formatThaiDateShort(iso: string | null | undefined): string {
+  const p = iso ? bkkParts(iso) : null;
+  if (!p) return '—';
+  return `${p.day} ${TH_MONTHS_SHORT[p.month - 1]} ${String((p.year + 543) % 100).padStart(2, '0')}`;
+}
+
+/** `HH:MM` (24 h, Asia/Bangkok). */
+export function formatTimeHM(iso: string | null | undefined): string {
+  const p = iso ? bkkParts(iso) : null;
+  if (!p) return '—';
+  return `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`;
 }

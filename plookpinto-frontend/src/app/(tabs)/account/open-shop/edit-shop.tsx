@@ -1,15 +1,29 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useRequireAuth } from '../../../../hooks/useRequireAuth';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
+import { parseIntStrict } from '../../../../lib/validate';
+
+interface ShopRow {
+  id: number;
+  shop_name: string | null;
+  category: string | null;
+  description: string | null;
+  address: string | null;
+  age: number | null;
+  member_count: number | null;
+}
 
 const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'สมุนไพร', 'ไข่/นม', 'ต้นกล้า', 'ปุ๋ย', 'เครื่องมือ', 'แปรรูป', 'อื่นๆ'];
 
 export default function EditShopScreen() {
   const router = useRouter();
-  const [userId, setUserId] = useState<string | null>(null);
+  const { ready } = useRequireAuth();
+  const [shopId, setShopId] = useState<number | null>(null);
 
   const [shopName, setShopName] = useState('');
   const [category, setCategory] = useState('');
@@ -21,44 +35,33 @@ export default function EditShopScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      const fetchShop = async () => {
-        try {
-          const storedId = await SecureStore.getItemAsync('userId');
-          if (!storedId) {
-            setIsLoading(false);
-            return;
-          }
-          setUserId(storedId);
-
-          const { data: shop } = await supabase
-            .from('shops')
-            .select('shop_name, category, description, address, age, member_count')
-            .eq('user_id', storedId)
-            .maybeSingle();
-          if (shop) {
-            setShopName(shop.shop_name || '');
-            setCategory(shop.category || '');
-            setDescription(shop.description || '');
-            setAddress(shop.address || '');
-            setAge(shop.age ? String(shop.age) : '');
-            setMemberCount(shop.member_count ? String(shop.member_count) : '');
-          }
-        } catch (error) {
-          console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
-        } finally {
-          setIsLoading(false);
-        }
-      };
-
-      setIsLoading(true);
-      fetchShop();
-    }, [])
-  );
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const shop = await callRpc<ShopRow | null>('get_my_shop');
+        if (cancelled || !shop) return;
+        setShopId(shop.id);
+        setShopName(shop.shop_name || '');
+        setCategory(shop.category || '');
+        setDescription(shop.description || '');
+        setAddress(shop.address || '');
+        setAge(shop.age ? String(shop.age) : '');
+        setMemberCount(shop.member_count ? String(shop.member_count) : '');
+      } catch (error) {
+        console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
 
   const handleSave = async () => {
-    if (!userId) {
+    if (shopId == null) {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
       return;
     }
@@ -66,28 +69,40 @@ export default function EditShopScreen() {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อร้านค้า');
       return;
     }
+    const ageValue = age.trim() ? parseIntStrict(age, { min: 18, max: 120 }) : null;
+    if (age.trim() && ageValue === null) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุให้ถูกต้อง (18-120 ปี)');
+      return;
+    }
+    const memberValue = memberCount.trim() ? parseIntStrict(memberCount, { min: 1, max: 10000 }) : null;
+    if (memberCount.trim() && memberValue === null) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนสมาชิกให้ถูกต้อง (1-10000)');
+      return;
+    }
 
     setIsSaving(true);
     try {
-      const { error } = await supabase
+      // RLS: own shop only; status/reason/age/documents are not updatable by the owner (design D shops).
+      const { data: updated, error } = await supabase
         .from('shops')
         .update({
           shop_name: shopName.trim(),
           category: category || null,
           description: description.trim() || null,
           address: address.trim() || null,
-          age: age.trim() ? Number(age) : null,
-          member_count: memberCount.trim() ? Number(memberCount) : null,
+          member_count: memberValue,
         })
-        .eq('user_id', userId);
+        .eq('id', shopId)
+        .select('id')
+        .maybeSingle();
 
-      if (error) {
+      if (error || !updated) {
         throw new Error('บันทึกข้อมูลไม่สำเร็จ');
       }
 
       Alert.alert('สำเร็จ', 'แก้ไขข้อมูลร้านค้าเรียบร้อยแล้ว', [{ text: 'ตกลง', onPress: () => router.back() }]);
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถบันทึกข้อมูลได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsSaving(false);
     }
@@ -180,7 +195,7 @@ export default function EditShopScreen() {
                     className="text-slate-800 font-ibm-bold text-sm h-11"
                     placeholderTextColor="#a0aec0"
                     value={age}
-                    onChangeText={setAge}
+                    editable={false}
                     keyboardType="number-pad"
                   />
                 </View>

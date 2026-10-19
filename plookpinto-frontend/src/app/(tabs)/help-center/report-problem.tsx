@@ -1,9 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { supabase } from '../../../lib/supabase';
+import { useRequireAuth } from '../../../hooks/useRequireAuth';
+import { callRpc } from '../../../lib/api/core';
+import { toThaiMessage } from '../../../lib/errors';
 
 const TYPES: { key: string; label: string; icon: any }[] = [
   { key: 'payment', label: 'การชำระเงิน', icon: 'credit-card' },
@@ -16,6 +17,7 @@ const TYPES: { key: string; label: string; icon: any }[] = [
 
 export default function ReportProblemScreen() {
   const router = useRouter();
+  const { ready } = useRequireAuth();
   const [type, setType] = useState('other');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -27,27 +29,25 @@ export default function ReportProblemScreen() {
       return;
     }
 
-    const userId = await SecureStore.getItemAsync('userId');
-    if (!userId) {
+    if (!ready) {
       Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนแจ้งปัญหาครับ');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('create_ticket', {
-        p_user_id: Number(userId),
+      // Identity comes from the JWT server-side (create_ticket takes no user argument).
+      const data = await callRpc<{ ticket: { ticket_no: string } }>('create_ticket', {
         p_type: type,
         p_subject: subject.trim(),
         p_message: message.trim(),
       });
-      if (error) throw new Error(error.message || 'ส่งรายงานปัญหาไม่สำเร็จ');
 
       Alert.alert('สำเร็จ', `ส่งรายงานปัญหาเรียบร้อยแล้ว (เลขที่ ${data.ticket.ticket_no})\nทีมงานจะดำเนินการโดยเร็วที่สุด`, [
         { text: 'ตกลง', onPress: () => router.back() },
       ]);
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถส่งรายงานปัญหาได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
       setIsSubmitting(false);
     }

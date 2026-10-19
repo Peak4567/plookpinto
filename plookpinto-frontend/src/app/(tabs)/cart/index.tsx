@@ -1,234 +1,409 @@
 import { FontAwesome } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Dimensions,
-  Image,
-  Modal,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCart } from '../../../context/CartContext';
+<<<<<<< HEAD
 import { API_BASE_URL } from '../../../lib/api';
+=======
+import { useRequireAuth } from '../../../hooks/useRequireAuth';
+import PickupPreviewCard from '../../../components/PickupPreviewCard';
+import { callRpc } from '../../../lib/api/core';
+import { previewCoupon, type CouponCartItem } from '../../../lib/api/coupons';
+import { previewPickupDate } from '../../../lib/api/pickup';
+import { toThaiMessage } from '../../../lib/errors';
+import { DELIVERY_METHOD_LABEL, type DeliveryMethod } from '../../../lib/shipping';
+import type { PickupPreview } from '../../../types/api';
+>>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
 import { supabase } from '../../../lib/supabase';
+import { escapeLike, roundMoney } from '../../../lib/validate';
 
+<<<<<<< HEAD
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+=======
+const DEFAULT_HOME_DELIVERY_FEE = 50;
+>>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
 
-type PaymentMethodKey = 'promptpay' | 'kbank' | 'scb' | 'ktb' | 'bbl' | 'truemoney' | 'wallet';
+function formatShippingAddress(user: Record<string, string | null | undefined>) {
+  const addressLine = [
+    user.house_number,
+    user.village,
+    user.soi,
+    user.road,
+    user.sub_district,
+    user.district,
+    user.province,
+    user.postal_code,
+  ]
+    .filter(Boolean)
+    .join(' ') || user.address || '';
+  if (!addressLine) return null;
 
-interface BankOption {
-  key: PaymentMethodKey;
-  name: string;
-  shortName: string;
-  color: string;
-  accountNo: string;
-  accountName: string;
+  const name = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const contact = [name, user.phone].filter(Boolean).join(' · ');
+  return [contact, addressLine].filter(Boolean).join('\n');
 }
 
-const BANK_OPTIONS: BankOption[] = [
-  {
-    key: 'kbank',
-    name: 'ธนาคารกสิกรไทย (K PLUS)',
-    shortName: 'KBank',
-    color: '#137e44',
-    accountNo: '089-1-23456-7',
-    accountName: 'บจก. ปลูกปิ่นโต',
-  },
-  {
-    key: 'scb',
-    name: 'ธนาคารไทยพาณิชย์ (SCB Easy)',
-    shortName: 'SCB',
-    color: '#4e2a84',
-    accountNo: '456-1-78901-2',
-    accountName: 'บจก. ปลูกปิ่นโต',
-  },
-  {
-    key: 'ktb',
-    name: 'ธนาคารกรุงไทย (Krungthai NEXT)',
-    shortName: 'KTB',
-    color: '#00a5e5',
-    accountNo: '789-0-12345-6',
-    accountName: 'บจก. ปลูกปิ่นโต',
-  },
-  {
-    key: 'bbl',
-    name: 'ธนาคารกรุงเทพ (Bualuang mBanking)',
-    shortName: 'BBL',
-    color: '#1e3a8a',
-    accountNo: '321-4-56789-0',
-    accountName: 'บจก. ปลูกปิ่นโต',
-  },
-];
+function DeliveryOption({
+  method,
+  subtitle,
+  selected,
+  disabled = false,
+  onPress,
+}: {
+  method: DeliveryMethod;
+  subtitle: string;
+  selected: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.8}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, disabled }}
+      className={`flex-1 rounded-xl border p-3 ${selected ? 'border-[#5b8c4d] bg-[#f1f5f2]' : 'border-slate-200 bg-white'} ${disabled ? 'opacity-50' : ''}`}
+    >
+      <View className="flex-row items-center justify-between mb-2">
+        <FontAwesome name={method === 'home' ? 'truck' : 'graduation-cap'} size={16} color={selected ? '#5b8c4d' : '#94a3b8'} />
+        <FontAwesome name={selected ? 'dot-circle-o' : 'circle-o'} size={16} color={selected ? '#5b8c4d' : '#cbd5e1'} />
+      </View>
+      <Text className="font-ibm-bold text-xs text-slate-800">{DELIVERY_METHOD_LABEL[method]}</Text>
+      <Text className="font-ibm text-[10px] text-slate-500 mt-1 leading-4">{subtitle}</Text>
+    </TouchableOpacity>
+  );
+}
+
+type AppliedPromo = {
+  code: string;
+  discount_type: string;
+  discount_value: number;
+  min_order_amount: number;
+};
+
+/**
+ * Coupon (`coupons` table, FE-4) applied to the cart. `discount` is the server quote for the cart
+ * at the time of the last check; it is re-checked whenever the cart changes. Only ONE of
+ * promo / coupon can be applied (server: PROMO_COUPON_EXCLUSIVE).
+ */
+type AppliedCoupon = {
+  code: string;
+  discount: number;
+};
+
+/** Discount is recomputed from the CURRENT subtotal, so editing the cart after applying a code stays correct. */
+function promoDiscount(promo: AppliedPromo, subtotal: number): number {
+  if (subtotal < promo.min_order_amount) return 0;
+  const raw =
+    promo.discount_type === 'percent'
+      ? Math.round((subtotal * promo.discount_value) / 100)
+      : promo.discount_value;
+  return roundMoney(Math.max(0, Math.min(raw, subtotal)));
+}
+
+function toCouponItems(list: { product_id: number; qty: number }[]): CouponCartItem[] {
+  return list.map((i) => ({ product_id: i.product_id, qty: i.qty }));
+}
 
 export default function CartScreen() {
   const router = useRouter();
-  const { items, setQty, removeItem, subtotal, clearCart } = useCart();
+  const { items, loaded, setQty, removeItem, subtotal, clearCart, replaceItems } = useCart();
+  const { ready, profile } = useRequireAuth();
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const appliedPromoRef = useRef<AppliedPromo | null>(null);
+  const appliedCouponRef = useRef<AppliedCoupon | null>(null);
 
   const [promoCode, setPromoCode] = useState('');
-  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('school');
+  const [homeFee, setHomeFee] = useState(DEFAULT_HOME_DELIVERY_FEE);
+  const [sellerCount, setSellerCount] = useState(0);
+  const [shippingAddress, setShippingAddress] = useState<string | null>(null);
+  const [isAddressLoading, setIsAddressLoading] = useState(false);
+  const [pickupPreview, setPickupPreview] = useState<PickupPreview | null>(null);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
 
-  // Payment Modal State
-  const [paymentModalVisible, setPaymentModalVisible] = useState(false);
-  const [createdOrder, setCreatedOrder] = useState<any>(null);
-  const [selectedChannel, setSelectedChannel] = useState<'promptpay' | 'bank' | 'truemoney' | 'wallet'>('promptpay');
-  const [selectedBankKey, setSelectedBankKey] = useState<PaymentMethodKey>('kbank');
-  const [walletBalance, setWalletBalance] = useState<number | null>(null);
-  const [isPaying, setIsPaying] = useState(false);
-  const [paySuccessModalVisible, setPaySuccessModalVisible] = useState(false);
+  appliedPromoRef.current = appliedPromo;
+  appliedCouponRef.current = appliedCoupon;
+  // School delivery is blocked when the owner switch is off or orders are paused (preview.enabled=false).
+  const schoolBlocked = pickupPreview !== null && !pickupPreview.enabled;
+  // Checkout/apply guards: a ref flips synchronously so a double tap cannot fire a second request.
+  const checkoutLockRef = useRef(false);
+  const applyLockRef = useRef(false);
 
-  const discount = appliedPromo?.discount || 0;
-  const total = Math.max(subtotal - discount, 0);
+  // Blocked school delivery (switch off / orders paused) must not stay selected: fall back to home.
+  useEffect(() => {
+    if (schoolBlocked && deliveryMethod === 'school') setDeliveryMethod('home');
+  }, [schoolBlocked, deliveryMethod]);
+  const discount = appliedPromo ? promoDiscount(appliedPromo, subtotal) : 0;
+  const couponDiscount = appliedCoupon ? Math.min(appliedCoupon.discount, Math.max(subtotal - discount, 0)) : 0;
+  const productIdKey = items.map((i) => i.product_id).join(',');
+  const cartKey = items.map((i) => `${i.product_id}x${i.qty}`).join(',');
+  const shippingTotal = deliveryMethod === 'home' ? homeFee * sellerCount : 0;
+  const total = Math.max(subtotal - discount - couponDiscount, 0) + shippingTotal;
 
+  // Re-quote an applied coupon whenever the cart changes (qty, removals, price updates).
+  useEffect(() => {
+    const current = appliedCouponRef.current;
+    if (!current || itemsRef.current.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await previewCoupon(current.code, toCouponItems(itemsRef.current));
+        if (cancelled) return;
+        if (res.valid) {
+          setAppliedCoupon({ code: res.code, discount: res.discount_total });
+        } else {
+          setAppliedCoupon(null);
+          Alert.alert('คูปองถูกยกเลิก', res.message ?? 'คูปองนี้ใช้กับตะกร้าปัจจุบันไม่ได้แล้ว');
+        }
+      } catch {
+        // transient failure: keep the last quote; checkout re-validates on the server anyway
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [cartKey]);
+
+  useEffect(() => {
+    const loadFee = async () => {
+      const { data, error } = await supabase
+        .from('system_settings')
+        .select('home_delivery_fee')
+        .eq('id', 1)
+        .maybeSingle();
+      const fee = data?.home_delivery_fee;
+      if (!error && fee != null && Number.isFinite(Number(fee))) setHomeFee(Number(fee));
+    };
+    loadFee();
+  }, []);
+
+  useEffect(() => {
+    if (!productIdKey) {
+      setSellerCount(0);
+      return;
+    }
+    let cancelled = false;
+    const loadSellers = async () => {
+      const { data, error } = await supabase
+        .from('products')
+        .select('id, added_by')
+        .in('id', productIdKey.split(',').map(Number));
+      if (cancelled || error || !data) return;
+      setSellerCount(new Set(data.map((p) => p.added_by).filter(Boolean)).size);
+    };
+    loadSellers();
+    return () => {
+      cancelled = true;
+    };
+  }, [productIdKey]);
+
+  const loadShippingAddress = useCallback(async () => {
+    setIsAddressLoading(true);
+    try {
+      if (!ready || !profile) {
+        setShippingAddress(null);
+        return;
+      }
+      // Address comes from the server-verified profile (own row), not a SecureStore id.
+      setShippingAddress(
+        formatShippingAddress({
+          first_name: profile.first_name,
+          last_name: profile.last_name,
+          phone: profile.phone,
+          ...profile.address,
+        })
+      );
+    } finally {
+      setIsAddressLoading(false);
+    }
+  }, [ready, profile]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (deliveryMethod === 'home') loadShippingAddress();
+    }, [deliveryMethod, loadShippingAddress])
+  );
+
+  // Estimate of the school pickup date for the current cart (preview only; the real date is set at payment).
+  const loadPickupPreview = useCallback(async () => {
+    setIsPreviewLoading(true);
+    try {
+      setPickupPreview(await previewPickupDate());
+    } catch {
+      setPickupPreview(null);
+    } finally {
+      setIsPreviewLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (ready) loadPickupPreview();
+    }, [ready, loadPickupPreview])
+  );
+
+  // Re-check the cart against the DB every time this screen gains focus: prices, stock and
+  // products that were unpublished since they were added are updated or removed.
+  useFocusEffect(
+    useCallback(() => {
+      if (!loaded) return;
+      let active = true;
+      (async () => {
+        const current = itemsRef.current;
+        if (current.length === 0) return;
+        const { data, error } = await supabase
+          .from('v_products_with_shop')
+          .select('id, name, price, image_url, stock, status')
+          .in('id', current.map((i) => i.product_id));
+        if (!active || error || !Array.isArray(data)) return;
+
+        const map = new Map(data.map((p: any) => [p.id, p]));
+        let changed = false;
+        const next: typeof current = [];
+        for (const item of current) {
+          const p: any = map.get(item.product_id);
+          if (!p || (p.status && p.status !== 'อนุมัติ')) {
+            changed = true;
+            continue;
+          }
+          let qty = item.qty;
+          if (typeof p.stock === 'number' && p.stock < qty) {
+            qty = Math.max(0, Math.floor(p.stock));
+            changed = true;
+          }
+          if (qty <= 0) {
+            changed = true;
+            continue;
+          }
+          const price = Number(p.price);
+          if (price !== item.price || p.name !== item.name || (p.image_url ?? null) !== (item.image_url ?? null)) {
+            changed = true;
+          }
+          next.push({ product_id: item.product_id, name: p.name, price, image_url: p.image_url ?? null, qty });
+        }
+        if (!changed) return;
+
+        const newSubtotal = next.reduce((sum, i) => sum + i.price * i.qty, 0);
+        const promo = appliedPromoRef.current;
+        replaceItems(next);
+        const body = 'ตะกร้าสินค้าของคุณมีการอัปเดต (ราคา/สต็อก หรือสินค้าบางรายการไม่พร้อมขายแล้ว) กรุณาตรวจสอบอีกครั้งก่อนสั่งซื้อ';
+        if (promo && newSubtotal < promo.min_order_amount) {
+          setAppliedPromo(null);
+          Alert.alert('แจ้งเตือน', body + ' และยอดต่ำกว่าขั้นต่ำของโค้ดส่วนลด จึงยกเลิกส่วนลดให้แล้ว');
+        } else {
+          Alert.alert('แจ้งเตือน', body);
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }, [loaded, replaceItems])
+  );
+
+  /**
+   * One input for both code kinds. A code found in the legacy `promo_codes` table is applied as a
+   * promo (school-funded, unchanged). Otherwise the code is checked as a coupon on the server
+   * (`preview_coupon`). Codes are unique across both tables (`coupon_assert_code_free`).
+   */
   const handleApplyPromo = async () => {
-    if (!promoCode.trim()) return;
+    if (!promoCode.trim() || applyLockRef.current) return;
+    applyLockRef.current = true;
     setIsApplyingPromo(true);
     try {
       const { data: promo, error } = await supabase
         .from('promo_codes')
         .select('*')
-        .ilike('code', promoCode.trim())
+        .ilike('code', escapeLike(promoCode.trim()))
         .eq('is_active', true)
         .maybeSingle();
 
-      if (error || !promo) throw new Error('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
-      if (promo.expires_at && new Date(promo.expires_at) <= new Date()) {
-        throw new Error('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
-      }
-      if (subtotal < Number(promo.min_order_amount)) {
-        throw new Error(`ยอดสั่งซื้อขั้นต่ำ ฿${Number(promo.min_order_amount).toLocaleString()} จึงจะใช้โค้ดนี้ได้`);
+      if (!error && promo) {
+        if (promo.expires_at && new Date(promo.expires_at) <= new Date()) {
+          throw new Error('โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
+        }
+        if (subtotal < Number(promo.min_order_amount)) {
+          throw new Error(`ยอดสั่งซื้อขั้นต่ำ ฿${Number(promo.min_order_amount).toLocaleString()} จึงจะใช้โค้ดนี้ได้`);
+        }
+
+        const rule: AppliedPromo = {
+          code: promo.code,
+          discount_type: promo.discount_type,
+          discount_value: Number(promo.discount_value),
+          min_order_amount: Number(promo.min_order_amount) || 0,
+        };
+        const discountValue = promoDiscount(rule, subtotal);
+
+        setAppliedCoupon(null);
+        setAppliedPromo(rule);
+        Alert.alert('สำเร็จ', `ใช้โค้ด ${promo.code} แล้ว ได้ส่วนลด ฿${discountValue.toLocaleString()}`);
+        return;
       }
 
-      let discountValue =
-        promo.discount_type === 'percent'
-          ? Math.round((subtotal * Number(promo.discount_value)) / 100)
-          : Number(promo.discount_value);
-      discountValue = Math.min(discountValue, subtotal);
+      const quote = await previewCoupon(promoCode.trim(), toCouponItems(itemsRef.current));
+      if (!quote.valid) {
+        throw new Error(quote.message ?? 'โค้ดส่วนลดไม่ถูกต้องหรือหมดอายุแล้ว');
+      }
 
-      setAppliedPromo({ code: promo.code, discount: discountValue });
-      Alert.alert('สำเร็จ', `ใช้โค้ด ${promo.code} แล้ว ได้ส่วนลด ฿${discountValue.toLocaleString()}`);
-    } catch (error) {
       setAppliedPromo(null);
+      setAppliedCoupon({ code: quote.code, discount: quote.discount_total });
+      Alert.alert('สำเร็จ', `ใช้คูปอง ${quote.code} แล้ว ได้ส่วนลด ฿${quote.discount_total.toLocaleString()}`);
+    } catch (error) {
+      // A newly typed invalid code must not clear a code that is already applied.
       Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถใช้โค้ดได้');
     } finally {
+      applyLockRef.current = false;
       setIsApplyingPromo(false);
     }
   };
 
   const handleCheckout = async () => {
-    const userId = await SecureStore.getItemAsync('userId');
-    if (!userId) {
-      Alert.alert('กรุณาเข้าสู่ระบบ', 'กรุณาเข้าสู่ระบบก่อนสั่งซื้อสินค้าครับ', [
-        { text: 'ยกเลิก', style: 'cancel' },
-        { text: 'เข้าสู่ระบบ', onPress: () => router.push('/login') },
-      ]);
+    if (checkoutLockRef.current) return;
+    if (!ready || !profile) {
+      Alert.alert('ผิดพลาด', 'กรุณาเข้าสู่ระบบก่อนสั่งซื้อสินค้าครับ');
+      return;
+    }
+    if (deliveryMethod === 'home' && !shippingAddress) {
+      Alert.alert('ผิดพลาด', 'กรุณาเพิ่มที่อยู่จัดส่งก่อน');
+      return;
+    }
+    if (deliveryMethod === 'school' && schoolBlocked) {
+      Alert.alert('ปิดรับสินค้าที่โรงเรียน', 'ขณะนี้ปิดรับสินค้าที่โรงเรียนชั่วคราว กรุณาเลือกจัดส่งถึงบ้าน');
       return;
     }
 
+    checkoutLockRef.current = true;
     setIsCheckingOut(true);
     try {
-      // 1. Create order in pending status
-      const res = await fetch(`${API_BASE_URL}/orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: Number(userId),
-          items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })),
-          promo_code: appliedPromo?.code || null,
-          status: 'pending',
-          payment_method: 'promptpay',
-        }),
+      const data = await callRpc<{ payment?: { id?: number } }>('create_order', {
+        p_items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })),
+        p_promo_code: appliedPromo?.code || null,
+        p_shipping_address: deliveryMethod === 'home' ? shippingAddress : null,
+        p_delivery_method: deliveryMethod,
+        p_coupon_code: appliedCoupon?.code || null,
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'สร้างคำสั่งซื้อไม่สำเร็จ');
-      }
-
-      setCreatedOrder(data.order);
-
-      // Fetch wallet balance
-      try {
-        const wRes = await fetch(`${API_BASE_URL}/wallet/${userId}`);
-        const wData = await wRes.json();
-        if (wData.success && typeof wData.balance === 'number') {
-          setWalletBalance(wData.balance);
-        }
-      } catch {}
-
-      // Open Simulated Payment Modal
-      setPaymentModalVisible(true);
+      const paymentId = data?.payment?.id;
+      if (!paymentId) throw new Error('ไม่พบรายการชำระเงิน กรุณาตรวจสอบที่หน้าประวัติการสั่งซื้อ');
+      clearCart();
+      setAppliedPromo(null);
+      setAppliedCoupon(null);
+      setPromoCode('');
+      router.replace(`/payment/${paymentId}` as any);
     } catch (error) {
-      Alert.alert('สั่งซื้อไม่สำเร็จ', error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
+      Alert.alert('สั่งซื้อไม่สำเร็จ', toThaiMessage(error));
     } finally {
+      checkoutLockRef.current = false;
       setIsCheckingOut(false);
     }
   };
-
-  const handleConfirmPay = async () => {
-    if (!createdOrder?.id) return;
-    const userId = await SecureStore.getItemAsync('userId');
-    if (!userId) return;
-
-    let finalMethod: PaymentMethodKey;
-    if (selectedChannel === 'bank') {
-      finalMethod = selectedBankKey;
-    } else {
-      finalMethod = selectedChannel;
-    }
-
-    if (finalMethod === 'wallet') {
-      const effectiveTotal = Number(createdOrder.total_amount || total);
-      if (walletBalance !== null && walletBalance < effectiveTotal) {
-        Alert.alert(
-          'ยอดเงินใน MyWallet ไม่พอ',
-          `ยอดเงินคงเหลือ ฿${walletBalance.toLocaleString()} ไม่พอสำหรับชำระยอด ฿${effectiveTotal.toLocaleString()}\nกรุณาเลือกชำระผ่าน PromptPay QR หรือ Mobile Banking เพื่อจ่ายได้ทันทีโดยไม่ต้องเติมเงิน`,
-          [{ text: 'ตกลง', style: 'default' }]
-        );
-        return;
-      }
-    }
-
-    setIsPaying(true);
-    try {
-      const res = await fetch(`${API_BASE_URL}/orders/${createdOrder.id}/pay`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: Number(userId),
-          payment_method: finalMethod,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'การชำระเงินไม่สำเร็จ');
-      }
-
-      // Clear cart
-      clearCart();
-      setAppliedPromo(null);
-      setPromoCode('');
-      setPaymentModalVisible(false);
-      setPaySuccessModalVisible(true);
-    } catch (error) {
-      Alert.alert('การชำระเงินล้มเหลว', error instanceof Error ? error.message : 'เกิดข้อผิดพลาดในการตัดยอดเงิน');
-    } finally {
-      setIsPaying(false);
-    }
-  };
-
-  const effectiveTotal = Number(createdOrder?.total_amount ?? total);
-  const promptPayQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=${encodeURIComponent(
-    `PLOOKPINTO|PROMPTPAY|${createdOrder?.order_no || 'ORD'}|${effectiveTotal.toFixed(2)}|0105567012345`
-  )}`;
-  const selectedBank = BANK_OPTIONS.find((b) => b.key === selectedBankKey) || BANK_OPTIONS[0];
 
   return (
     <View className="flex-1 bg-white">
@@ -271,7 +446,7 @@ export default function CartScreen() {
                 </View>
                 <View className="flex-1">
                   <Text className="font-ibm-bold text-slate-800 text-xs" numberOfLines={1}>{item.name}</Text>
-                  <Text className="font-ibm-bold text-[#5b8c4d] text-sm mt-1">฿{Number(item.price).toLocaleString()}</Text>
+                  <Text className="font-ibm-bold text-[#5b8c4d] text-sm mt-1">฿{item.price.toLocaleString()}</Text>
                   <View className="flex-row items-center mt-2">
                     <TouchableOpacity
                       onPress={() => setQty(item.product_id, item.qty - 1)}
@@ -299,7 +474,7 @@ export default function CartScreen() {
               <TextInput
                 value={promoCode}
                 onChangeText={setPromoCode}
-                placeholder="กรอกโค้ดส่วนลด"
+                placeholder="กรอกโค้ดส่วนลด / คูปอง"
                 placeholderTextColor="#a0aec0"
                 autoCapitalize="characters"
                 className="flex-1 ml-2.5 font-ibm-bold text-sm text-slate-800"
@@ -314,27 +489,75 @@ export default function CartScreen() {
                 )}
               </TouchableOpacity>
             </View>
-
-            {/* Direct Pay Information Card */}
-            <View className="bg-emerald-50/70 border border-emerald-200/60 rounded-xl p-3.5 mt-3 flex-row items-center">
-              <FontAwesome name="bolt" size={16} color="#059669" />
-              <View className="ml-2.5 flex-1">
-                <Text className="font-ibm-bold text-emerald-800 text-xs">ชำระเงินตรงทันที · ตัดระบบขนส่ง</Text>
-                <Text className="font-ibm text-emerald-700 text-[11px] mt-0.5">
-                  สแกนจ่าย QR หรือโอนผ่านธนาคารได้ทันที ยอดเงินล็อคตามคำสั่งซื้อ ไม่ต้องเติมเงินเข้ากระเป๋า
-                </Text>
+            <TouchableOpacity
+              onPress={() => router.push('/coupons' as any)}
+              accessibilityRole="link"
+              className="flex-row items-center justify-between px-1 py-2.5"
+            >
+              <View className="flex-row items-center">
+                <FontAwesome name="ticket" size={13} color="#5b8c4d" />
+                <Text className="font-ibm-bold text-xs text-[#5b8c4d] ml-2">คูปองของฉัน</Text>
               </View>
+              <FontAwesome name="chevron-right" size={11} color="#cbd5e1" />
+            </TouchableOpacity>
+
+            <Text className="font-ibm-bold text-slate-800 text-sm mt-5 mb-2">วิธีรับสินค้า</Text>
+            <View className="flex-row gap-2.5">
+              <DeliveryOption
+                method="school"
+                subtitle={
+                  schoolBlocked
+                    ? 'ขณะนี้ปิดรับชั่วคราว'
+                    : pickupPreview
+                      ? `ไม่มีค่าส่ง · รับได้ ${pickupPreview.pickup_start_time}–${pickupPreview.pickup_deadline_time} น.`
+                      : 'ไม่มีค่าส่ง · รับที่โรงเรียน'
+                }
+                selected={deliveryMethod === 'school'}
+                disabled={schoolBlocked}
+                onPress={() => setDeliveryMethod('school')}
+              />
+              <DeliveryOption
+                method="home"
+                subtitle={`ผู้ซื้อชำระค่าส่ง ฿${homeFee.toLocaleString()} ต่อร้าน`}
+                selected={deliveryMethod === 'home'}
+                onPress={() => setDeliveryMethod('home')}
+              />
             </View>
+
+            {(deliveryMethod === 'school' || schoolBlocked) && (
+              <PickupPreviewCard
+                preview={pickupPreview}
+                loading={isPreviewLoading}
+                onRetry={loadPickupPreview}
+              />
+            )}
+
+            {deliveryMethod === 'home' && (
+              <View className="bg-white rounded-xl border border-slate-200 p-3 mt-3">
+                <View className="flex-row items-center justify-between mb-2">
+                  <View className="flex-row items-center">
+                    <FontAwesome name="map-marker" size={14} color="#5b8c4d" />
+                    <Text className="font-ibm-bold text-xs text-slate-800 ml-2">ที่อยู่จัดส่ง</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => router.push('/account/edit-address')}>
+                    <Text className="font-ibm-bold text-[11px] text-[#5b8c4d]">แก้ไขที่อยู่</Text>
+                  </TouchableOpacity>
+                </View>
+                {isAddressLoading ? (
+                  <ActivityIndicator size="small" color="#5b8c4d" />
+                ) : shippingAddress ? (
+                  <Text className="font-ibm text-xs text-slate-600 leading-5">{shippingAddress}</Text>
+                ) : (
+                  <Text className="font-ibm text-xs text-red-500 leading-5">ยังไม่มีที่อยู่จัดส่ง กรุณาเพิ่มที่อยู่ก่อนสั่งซื้อ</Text>
+                )}
+              </View>
+            )}
           </ScrollView>
 
           <View className="bg-white border-t border-slate-100 px-4 pt-3 pb-8">
             <View className="flex-row justify-between mb-1">
-              <Text className="font-ibm text-slate-500 text-xs">ยอดรวมสินค้า ({items.reduce((s, i) => s + i.qty, 0)} ชิ้น)</Text>
+              <Text className="font-ibm text-slate-500 text-xs">ยอดรวมสินค้า</Text>
               <Text className="font-ibm-bold text-slate-700 text-xs">฿{subtotal.toLocaleString()}</Text>
-            </View>
-            <View className="flex-row justify-between mb-1">
-              <Text className="font-ibm text-slate-500 text-xs">การจัดส่ง (ตัดระบบขนส่ง)</Text>
-              <Text className="font-ibm-bold text-emerald-600 text-xs">฿0 (ส่งมอบทันที)</Text>
             </View>
             {appliedPromo && (
               <View className="flex-row justify-between mb-1">
@@ -342,331 +565,39 @@ export default function CartScreen() {
                 <Text className="font-ibm-bold text-red-500 text-xs">-฿{discount.toLocaleString()}</Text>
               </View>
             )}
+            {appliedCoupon && (
+              <View className="flex-row justify-between mb-1">
+                <Text className="font-ibm text-slate-500 text-xs">คูปอง ({appliedCoupon.code})</Text>
+                <Text className="font-ibm-bold text-red-500 text-xs">-฿{couponDiscount.toLocaleString()}</Text>
+              </View>
+            )}
+            <View className="flex-row justify-between mb-1">
+              <Text className="font-ibm text-slate-500 text-xs">
+                ค่าส่ง{deliveryMethod === 'home' && sellerCount > 0 ? ` (${sellerCount} ร้าน)` : ''}
+              </Text>
+              <Text className="font-ibm-bold text-slate-700 text-xs">
+                {deliveryMethod === 'home' ? `฿${shippingTotal.toLocaleString()}` : 'ฟรี'}
+              </Text>
+            </View>
             <View className="flex-row justify-between items-center mb-3 mt-1 pt-2 border-t border-slate-100">
-              <Text className="font-ibm-bold text-slate-800 text-sm">ยอดชำระทั้งสิ้น</Text>
+              <Text className="font-ibm-bold text-slate-800 text-sm">ยอดชำระทั้งหมด</Text>
               <Text className="font-ibm-bold text-[#5b8c4d] text-lg">฿{total.toLocaleString()}</Text>
             </View>
             <TouchableOpacity
               onPress={handleCheckout}
               disabled={isCheckingOut}
-              className="bg-[#5b8c4d] py-3.5 rounded-xl items-center flex-row justify-center active:bg-[#4a733e]"
+              className="bg-[#5b8c4d] py-3.5 rounded-xl items-center flex-row justify-center"
             >
-              {isCheckingOut ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
+              {isCheckingOut ? <ActivityIndicator size="small" color="#fff" /> : (
                 <>
-                  <FontAwesome name="check-circle" size={16} color="white" />
-                  <Text className="font-ibm-bold text-white text-sm ml-2">
-                    สั่งซื้อและจ่ายเงินทันที (฿{total.toLocaleString()})
-                  </Text>
+                  <FontAwesome name="qrcode" size={14} color="white" />
+                  <Text className="font-ibm-bold text-white text-sm ml-2">ชำระเงินด้วย QR พร้อมเพย์</Text>
                 </>
               )}
             </TouchableOpacity>
           </View>
         </>
       )}
-
-      {/* ─── SIMULATED DIRECT PAYMENT MODAL ─── */}
-      <Modal
-        visible={paymentModalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setPaymentModalVisible(false)}
-      >
-        <View className="flex-1 justify-end bg-black/60">
-          <View
-            style={{ maxHeight: SCREEN_HEIGHT * 0.92 }}
-            className="bg-white rounded-t-3xl overflow-hidden shadow-2xl"
-          >
-            <View className="flex-row items-center justify-between px-5 pt-4 pb-3 border-b border-slate-100">
-              <View className="flex-row items-center">
-                <View className="w-8 h-8 rounded-full bg-[#eaf4e2] items-center justify-center mr-2.5">
-                  <FontAwesome name="credit-card" size={14} color="#5b8c4d" />
-                </View>
-                <Text className="font-ibm-bold text-slate-800 text-base">ชำระเงินค่าสินค้าทันที</Text>
-              </View>
-
-              <TouchableOpacity
-                onPress={() => setPaymentModalVisible(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
-              >
-                <FontAwesome name="times" size={14} color="#64748b" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20 }}>
-              {/* Locked Price Banner */}
-              <View className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-4 items-center">
-                <View className="flex-row items-center mb-1">
-                  <FontAwesome name="lock" size={14} color="#059669" />
-                  <Text className="font-ibm-bold text-emerald-800 text-xs ml-1.5">
-                    ยอดเงินล็อคตามคำสั่งซื้อ (ไม่ต้องกรอกจำนวนเงิน)
-                  </Text>
-                </View>
-                <Text className="font-ibm-bold text-emerald-800 text-3xl my-1">
-                  ฿{effectiveTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </Text>
-                <Text className="font-ibm text-emerald-700 text-[11px]">
-                  คำสั่งซื้อ: {createdOrder?.order_no || '-'} · รวม {items.length} รายการ
-                </Text>
-              </View>
-
-              {/* Channel Selector Tabs */}
-              <Text className="font-ibm-bold text-slate-800 text-xs mb-2">เลือกช่องทางชำระเงิน (ระบบจำลอง):</Text>
-              <View className="flex-row bg-slate-100 p-1 rounded-2xl mb-4">
-                <TouchableOpacity
-                  onPress={() => setSelectedChannel('promptpay')}
-                  className={`flex-1 py-2.5 rounded-xl items-center flex-row justify-center ${
-                    selectedChannel === 'promptpay' ? 'bg-white shadow-sm' : ''
-                  }`}
-                >
-                  <FontAwesome name="qrcode" size={14} color={selectedChannel === 'promptpay' ? '#5b8c4d' : '#64748b'} />
-                  <Text className={`text-xs ml-1.5 ${selectedChannel === 'promptpay' ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm text-slate-600'}`}>
-                    พร้อมเพย์
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => setSelectedChannel('bank')}
-                  className={`flex-1 py-2.5 rounded-xl items-center flex-row justify-center ${
-                    selectedChannel === 'bank' ? 'bg-white shadow-sm' : ''
-                  }`}
-                >
-                  <FontAwesome name="university" size={13} color={selectedChannel === 'bank' ? '#5b8c4d' : '#64748b'} />
-                  <Text className={`text-xs ml-1.5 ${selectedChannel === 'bank' ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm text-slate-600'}`}>
-                    โอนธนาคาร
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => setSelectedChannel('truemoney')}
-                  className={`flex-1 py-2.5 rounded-xl items-center flex-row justify-center ${
-                    selectedChannel === 'truemoney' ? 'bg-white shadow-sm' : ''
-                  }`}
-                >
-                  <FontAwesome name="mobile" size={15} color={selectedChannel === 'truemoney' ? '#5b8c4d' : '#64748b'} />
-                  <Text className={`text-xs ml-1.5 ${selectedChannel === 'truemoney' ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm text-slate-600'}`}>
-                    TrueMoney
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => setSelectedChannel('wallet')}
-                  className={`flex-1 py-2.5 rounded-xl items-center flex-row justify-center ${
-                    selectedChannel === 'wallet' ? 'bg-white shadow-sm' : ''
-                  }`}
-                >
-                  <FontAwesome name="credit-card" size={12} color={selectedChannel === 'wallet' ? '#5b8c4d' : '#64748b'} />
-                  <Text className={`text-xs ml-1.5 ${selectedChannel === 'wallet' ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm text-slate-600'}`}>
-                    MyWallet
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* ── Channel 1: PromptPay QR ── */}
-              {selectedChannel === 'promptpay' && (
-                <View className="bg-white border border-slate-200 rounded-2xl p-4 mb-4 items-center">
-                  <View className="bg-[#003b64] px-4 py-1.5 rounded-full mb-3 flex-row items-center">
-                    <FontAwesome name="qrcode" size={13} color="#fff" />
-                    <Text className="font-ibm-bold text-white text-xs ml-1.5">Thai QR Payment · พร้อมเพย์</Text>
-                  </View>
-
-                  <View className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm my-1">
-                    <Image source={{ uri: promptPayQrUrl }} style={{ width: 210, height: 210 }} resizeMode="contain" />
-                  </View>
-
-                  <View className="w-full bg-slate-50 rounded-xl p-3 mt-3 border border-slate-200/60">
-                    <View className="flex-row justify-between mb-1">
-                      <Text className="font-ibm text-slate-400 text-[11px]">ชื่อบัญชีรับเงิน</Text>
-                      <Text className="font-ibm-bold text-slate-700 text-[11px]">บจก. ปลูกปิ่นโต (PlookPinto Co., Ltd.)</Text>
-                    </View>
-                    <View className="flex-row justify-between mb-1">
-                      <Text className="font-ibm text-slate-400 text-[11px]">เลขอ้างอิงพร้อมเพย์</Text>
-                      <Text className="font-ibm-bold text-slate-700 text-[11px]">0105567012345 (นิติบุคคล)</Text>
-                    </View>
-                    <View className="flex-row justify-between pt-1 border-t border-slate-200/60">
-                      <Text className="font-ibm-bold text-slate-700 text-xs">ยอดชำระที่ล็อคไว้</Text>
-                      <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
-                        ฿{effectiveTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              )}
-
-              {/* ── Channel 2: Bank Transfer (Mobile Banking) ── */}
-              {selectedChannel === 'bank' && (
-                <View className="bg-white border border-slate-200 rounded-2xl p-4 mb-4">
-                  <Text className="font-ibm-bold text-slate-700 text-xs mb-2">เลือกธนาคารที่ต้องการโอน:</Text>
-                  <View className="flex-row flex-wrap mb-3" style={{ gap: 8 }}>
-                    {BANK_OPTIONS.map((bank) => {
-                      const isSelected = selectedBankKey === bank.key;
-                      return (
-                        <TouchableOpacity
-                          key={bank.key}
-                          onPress={() => setSelectedBankKey(bank.key)}
-                          style={{
-                            borderColor: isSelected ? bank.color : '#e2e8f0',
-                            backgroundColor: isSelected ? `${bank.color}10` : '#fff',
-                          }}
-                          className="border rounded-xl px-3 py-2 flex-row items-center"
-                        >
-                          <View style={{ backgroundColor: bank.color }} className="w-3.5 h-3.5 rounded-full mr-1.5" />
-                          <Text style={{ color: isSelected ? bank.color : '#475569' }} className="font-ibm-bold text-xs">
-                            {bank.shortName}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-
-                  <View
-                    style={{ borderLeftColor: selectedBank.color, borderLeftWidth: 4 }}
-                    className="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80"
-                  >
-                    <Text style={{ color: selectedBank.color }} className="font-ibm-bold text-xs">{selectedBank.name}</Text>
-                    <View className="flex-row justify-between items-center mt-2 pt-2 border-t border-slate-200/60">
-                      <View>
-                        <Text className="font-ibm text-slate-400 text-[10px]">เลขที่บัญชี</Text>
-                        <Text className="font-ibm-bold text-slate-800 text-base">{selectedBank.accountNo}</Text>
-                      </View>
-                      <View className="items-end">
-                        <Text className="font-ibm text-slate-400 text-[10px]">ชื่อบัญชี</Text>
-                        <Text className="font-ibm-bold text-slate-700 text-xs">{selectedBank.accountName}</Text>
-                      </View>
-                    </View>
-                    <View className="mt-2.5 pt-2 border-t border-slate-200/60 flex-row justify-between items-center">
-                      <Text className="font-ibm-bold text-slate-700 text-xs">ยอดเงินที่ต้องโอน (ล็อคตามออเดอร์)</Text>
-                      <Text className="font-ibm-bold text-[#5b8c4d] text-base">
-                        ฿{effectiveTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              )}
-
-              {/* ── Channel 3: TrueMoney Wallet ── */}
-              {selectedChannel === 'truemoney' && (
-                <View className="bg-white border border-slate-200 rounded-2xl p-4 mb-4">
-                  <View className="bg-orange-50/70 border border-orange-200/70 rounded-xl p-3.5">
-                    <View className="flex-row justify-between mb-1.5">
-                      <Text className="font-ibm text-slate-500 text-xs">เบอร์ TrueMoney</Text>
-                      <Text className="font-ibm-bold text-slate-800 text-sm">089-123-4567</Text>
-                    </View>
-                    <View className="flex-row justify-between mb-1.5">
-                      <Text className="font-ibm text-slate-500 text-xs">ชื่อบัญชีรับ</Text>
-                      <Text className="font-ibm-bold text-slate-800 text-xs">บจก. ปลูกปิ่นโต</Text>
-                    </View>
-                    <View className="flex-row justify-between pt-2 border-t border-orange-200/60 items-center">
-                      <Text className="font-ibm-bold text-slate-800 text-xs">ยอดชำระที่ล็อคไว้</Text>
-                      <Text className="font-ibm-bold text-[#5b8c4d] text-base">
-                        ฿{effectiveTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              )}
-
-              {/* ── Channel 4: MyWallet ── */}
-              {selectedChannel === 'wallet' && (
-                <View className="bg-white border border-slate-200 rounded-2xl p-4 mb-4">
-                  <View className="flex-row items-center justify-between mb-3">
-                    <Text className="font-ibm-bold text-slate-800 text-xs">ยอดเงินคงเหลือในกระเป๋า</Text>
-                    <Text className="font-ibm-bold text-slate-800 text-base">
-                      ฿{walletBalance !== null ? walletBalance.toLocaleString(undefined, { minimumFractionDigits: 2 }) : '...'}
-                    </Text>
-                  </View>
-                  {walletBalance !== null && (
-                    walletBalance >= effectiveTotal ? (
-                      <View className="bg-emerald-50 rounded-xl px-3 py-2 flex-row items-center">
-                        <FontAwesome name="check-circle" size={13} color="#059669" />
-                        <Text className="font-ibm-bold text-emerald-700 text-xs ml-1.5">ยอดเงินเพียงพอ พร้อมชำระ</Text>
-                      </View>
-                    ) : (
-                      <View className="bg-amber-50 rounded-xl p-3 border border-amber-200">
-                        <Text className="font-ibm-bold text-amber-800 text-xs">
-                          ยอดเงินในกระเป๋าไม่พอ (ขาด ฿{(effectiveTotal - walletBalance).toLocaleString()})
-                        </Text>
-                        <Text className="font-ibm text-slate-600 text-[11px] mt-1">
-                          คุณสามารถสลับไปจ่ายผ่าน PromptPay QR หรือโอนผ่านธนาคารเพื่อจ่ายเงินได้ทันที
-                        </Text>
-                      </View>
-                    )
-                  )}
-                </View>
-              )}
-
-              {/* Pay Button */}
-              <TouchableOpacity
-                onPress={handleConfirmPay}
-                disabled={isPaying || (selectedChannel === 'wallet' && walletBalance !== null && walletBalance < effectiveTotal)}
-                className={`py-4 rounded-2xl items-center flex-row justify-center shadow-md ${
-                  selectedChannel === 'wallet' && walletBalance !== null && walletBalance < effectiveTotal
-                    ? 'bg-slate-300 opacity-60'
-                    : 'bg-[#5b8c4d] active:bg-[#4a733e] shadow-emerald-700/20'
-                }`}
-              >
-                {isPaying ? (
-                  <>
-                    <ActivityIndicator size="small" color="#fff" />
-                    <Text className="font-ibm-bold text-white text-sm ml-2">กำลังยืนยันการชำระเงินและตัดสต็อก...</Text>
-                  </>
-                ) : (
-                  <>
-                    <FontAwesome name="check" size={16} color="white" />
-                    <Text className="font-ibm-bold text-white text-sm ml-2">
-                      {selectedChannel === 'promptpay' && `จำลองการสแกนจ่ายสำเร็จ ฿${effectiveTotal.toLocaleString()}`}
-                      {selectedChannel === 'bank' && `จำลองการโอนสำเร็จ (${selectedBank.shortName}) ฿${effectiveTotal.toLocaleString()}`}
-                      {selectedChannel === 'truemoney' && `จำลองจ่ายผ่าน TrueMoney สำเร็จ ฿${effectiveTotal.toLocaleString()}`}
-                      {selectedChannel === 'wallet' && `ชำระด้วย MyWallet ฿${effectiveTotal.toLocaleString()}`}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ─── SUCCESS MODAL ─── */}
-      <Modal visible={paySuccessModalVisible} transparent animationType="fade">
-        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,17,0.65)', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <View className="bg-white rounded-3xl p-6 items-center w-full max-w-sm shadow-2xl">
-            <View className="w-20 h-20 rounded-full bg-emerald-100 items-center justify-center mb-4">
-              <FontAwesome name="check-circle" size={44} color="#059669" />
-            </View>
-            <Text className="font-ibm-bold text-slate-800 text-xl text-center mb-1">
-              ชำระเงินสำเร็จเรียบร้อย! 🎉
-            </Text>
-            <Text className="font-ibm text-slate-500 text-xs text-center mb-5">
-              ระบบได้บันทึกการชำระเงินและตัดสต็อกสินค้าในระบบเรียบร้อยแล้ว
-            </Text>
-
-            <TouchableOpacity
-              onPress={() => {
-                setPaySuccessModalVisible(false);
-                router.push('/history');
-              }}
-              className="w-full bg-[#5b8c4d] py-3.5 rounded-2xl items-center flex-row justify-center shadow-md mb-2.5"
-            >
-              <FontAwesome name="cube" size={16} color="white" />
-              <Text className="font-ibm-bold text-white text-sm ml-2">
-                ไปหน้าดูของที่ซื้อได้เลย →
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => {
-                setPaySuccessModalVisible(false);
-                router.push('/(tabs)/home');
-              }}
-              className="w-full bg-slate-100 py-3 rounded-2xl items-center"
-            >
-              <Text className="font-ibm-bold text-slate-600 text-xs">กลับหน้าหลัก</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }

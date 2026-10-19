@@ -1,0 +1,34 @@
+# Supabase project config (escrow branch: AUTH-MIGRATION-DESIGN G / WP-7a)
+#
+# verify_jwt = true  -> Supabase gateway ตรวจลายเซ็น JWT ก่อนเข้าฟังก์ชัน
+#                       (การยืนยัน 2FA-bound session ทำซ้ำในโค้ดผ่าน _shared/auth.ts requireUser)
+# verify_jwt = false -> ฟังก์ชันตรวจสิทธิ์เองภายใน (auth-flow ตรวจรหัสผ่าน/OTP เอง,
+#                       admin-migrate ตรวจ x-migration-secret เอง)
+#
+# ห้าม deploy verify-shipment ด้วย --no-verify-jwt
+# (ดู docs/DISCUSSION.md ส่วน "การนำขึ้นระบบจริง")
+
+project_id = "ppuuyzsyroexgoluabon"
+
+[functions.auth-flow]
+verify_jwt = false
+
+[functions.admin-migrate]
+verify_jwt = false
+
+[functions.push-dispatch]
+verify_jwt = false
+
+[functions.verify-shipment]
+verify_jwt = true
+
+[functions.admin-account-cleanup]
+verify_jwt = true
+
+# BE-12: ผู้ช่วย AI แชท (OpenRouter) — JWT + 2FA ตรวจใน _shared/auth.ts (requireUser)
+[functions.ai-chat]
+verify_jwt = true
+
+# BE-12 (ตามแผน §3.10/§5): บล็อกของ track-shipment (ตัว function เป็นของ BE-13)
+[functions.track-shipment]
+verify_jwt = true

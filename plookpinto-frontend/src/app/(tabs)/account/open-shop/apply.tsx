@@ -1,10 +1,16 @@
 import { FontAwesome } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
-import React, { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { supabase, uploadLocalFile } from '../../../../lib/supabase';
+import { useRequireAuth } from '../../../../hooks/useRequireAuth';
+import { MarkdownView } from '../../../../components/MarkdownView';
+import { callRpc } from '../../../../lib/api/core';
+import { acceptLegalDocuments, getCurrentLegalDocuments, getMyConsents, type LegalDocument } from '../../../../lib/api/legal';
+import { toThaiMessage } from '../../../../lib/errors';
+import { formatDate } from '../../../../lib/format';
+import { uploadPrivateFile } from '../../../../lib/supabase';
+import { parseIntStrict } from '../../../../lib/validate';
 
 const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'สมุนไพร', 'ไข่/นม', 'ต้นกล้า', 'ปุ๋ย', 'เครื่องมือ', 'แปรรูป', 'อื่นๆ'];
 
@@ -48,7 +54,7 @@ function DocumentPicker({
 
 export default function ApplyShopScreen() {
   const router = useRouter();
-  const [userId, setUserId] = useState<string | null>(null);
+  const { ready, profile } = useRequireAuth();
 
   const [shopName, setShopName] = useState('');
   const [category, setCategory] = useState('');
@@ -63,48 +69,88 @@ export default function ApplyShopScreen() {
   const [status, setStatus] = useState<ShopStatus | null>(null);
   const [rejectReason, setRejectReason] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Ref guard against double submit (state is async).
+  const submitLockRef = useRef(false);
+  // Storage paths of documents already uploaded, keyed by local URI: a retry after a failed submit
+  // reuses them instead of uploading the same images again.
+  const uploadedDocPathsRef = useRef<Record<string, string>>({});
+  // Seller MOU gate (PDPA / BE-8): the current MOU must be accepted before submit_shop_application.
+  const [mou, setMou] = useState<LegalDocument | null>(null);
+  const [mouAccepted, setMouAccepted] = useState(false);
+  const [mouTicked, setMouTicked] = useState(false);
+  const [mouExpanded, setMouExpanded] = useState(false);
+  const [mouLoading, setMouLoading] = useState(true);
+  const [mouError, setMouError] = useState<string | null>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      const fetchShop = async () => {
-        try {
-          const storedId = await SecureStore.getItemAsync('userId');
-          if (!storedId) {
-            setIsLoading(false);
-            return;
-          }
-          setUserId(storedId);
+  const loadMou = useCallback(async () => {
+    setMouLoading(true);
+    setMouError(null);
+    try {
+      const [docs, consents] = await Promise.all([
+        getCurrentLegalDocuments({ p_doc_types: ['seller_mou'] }),
+        getMyConsents(),
+      ]);
+      const current = docs[0] ?? null;
+      setMou(current);
+      setMouAccepted(
+        !!current && consents.accepted.some((c) => c.doc_type === 'seller_mou' && c.version === current.version)
+      );
+    } catch (err) {
+      setMou(null);
+      setMouError(toThaiMessage(err));
+    } finally {
+      setMouLoading(false);
+    }
+  }, []);
 
-          const { data: shop } = await supabase
-            .from('shops')
-            .select('shop_name, category, description, address, age, member_count, status, reason')
-            .eq('user_id', storedId)
-            .maybeSingle();
+  useEffect(() => {
+    if (!ready) return;
+    void loadMou();
+  }, [ready, loadMou]);
 
-          if (shop) {
-            setShopName(shop.shop_name || '');
-            setCategory(shop.category || '');
-            setDescription(shop.description || '');
-            setAddress(shop.address || '');
-            setAge(shop.age ? String(shop.age) : '');
-            setMemberCount(shop.member_count ? String(shop.member_count) : '');
-            setStatus(shop.status);
-            setRejectReason(shop.reason || undefined);
-          } else {
-            setStatus(null);
-          }
-        } catch (error) {
-          console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
-        } finally {
-          setIsLoading(false);
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const shop = await callRpc<{
+          shop_name: string | null;
+          category: string | null;
+          description: string | null;
+          address: string | null;
+          age: number | null;
+          member_count: number | null;
+          status: ShopStatus;
+          reason: string | null;
+        } | null>('get_my_shop');
+        if (cancelled) return;
+        if (shop) {
+          setShopName(shop.shop_name || '');
+          setCategory(shop.category || '');
+          setDescription(shop.description || '');
+          setAddress(shop.address || '');
+          setAge(shop.age ? String(shop.age) : '');
+          setMemberCount(shop.member_count ? String(shop.member_count) : '');
+          setStatus(shop.status);
+          setRejectReason(shop.reason || undefined);
+        } else {
+          setStatus(null);
         }
-      };
-
-      setIsLoading(true);
-      fetchShop();
-    }, [])
-  );
+      } catch (error) {
+        // A failed read must not look like "no shop yet": that would show an empty form and
+        // let the user submit over an existing (possibly approved) shop.
+        console.error('ดึงข้อมูลร้านค้าล้มเหลว:', error);
+        if (!cancelled) setLoadFailed(true);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
 
   const pickDocument = async (setter: (uri: string) => void) => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -117,7 +163,15 @@ export default function ApplyShopScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!userId) {
+    // approved shops are never re-submitted (that would demote them to pending)
+    if (status === 'pending' || status === 'approved') {
+      return;
+    }
+    if (loadFailed) {
+      Alert.alert('แจ้งเตือน', 'โหลดข้อมูลร้านค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+      return;
+    }
+    if (!profile) {
       Alert.alert('ผิดพลาด', 'ไม่พบข้อมูลบัญชีผู้ใช้ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
       return;
     }
@@ -137,40 +191,68 @@ export default function ApplyShopScreen() {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกที่อยู่ร้านค้า');
       return;
     }
-    if (!age.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุ');
+    const ageValue = parseIntStrict(age, { min: 18, max: 120 });
+    if (ageValue === null) {
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกอายุให้ถูกต้อง (18-120 ปี)');
+      return;
+    }
+    let memberCountValue = 1;
+    if (memberCount.trim()) {
+      const parsed = parseIntStrict(memberCount, { min: 1, max: 10000 });
+      if (parsed === null) {
+        Alert.alert('แจ้งเตือน', 'กรุณากรอกจำนวนสมาชิกให้ถูกต้อง (1-10000)');
+        return;
+      }
+      memberCountValue = parsed;
+    }
+
+    // MOU gate: block unless the current MOU is already accepted or ticked now (accepted before submit).
+    if (!mouAccepted && (!mou || !mouTicked)) {
+      Alert.alert('แจ้งเตือน', mou ? 'กรุณาอ่านและยอมรับบันทึกข้อตกลง (MOU) ผู้ขายก่อนส่งใบสมัคร' : 'ยังโหลดบันทึกข้อตกลง (MOU) ไม่สำเร็จ กรุณาลองใหม่');
       return;
     }
 
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
     setIsSubmitting(true);
     try {
-      const [idCardUrl, selfieUrl, farmerRegUrl] = await Promise.all([
-        uploadLocalFile(idCardUri, 'shops', 'image/jpeg'),
-        uploadLocalFile(selfieUri, 'shops', 'image/jpeg'),
-        farmerRegUri ? uploadLocalFile(farmerRegUri, 'shops', 'image/jpeg') : Promise.resolve(null),
+      if (!mouAccepted && mou) {
+        await acceptLegalDocuments({
+          p_items: [{ doc_type: 'seller_mou', version: mou.version }],
+          p_source: 'shop_apply',
+        });
+        setMouAccepted(true);
+      }
+
+      // Documents go to the private bucket (owner folder). Only storage paths are sent to the RPC.
+      // Already-uploaded files (from an earlier failed attempt) are reused via uploadedDocPathsRef.
+      const uploadDoc = async (uri: string): Promise<string> => {
+        const cached = uploadedDocPathsRef.current[uri];
+        if (cached) return cached;
+        const uploaded = await uploadPrivateFile(uri, 'shop-docs', 'image/jpeg');
+        uploadedDocPathsRef.current[uri] = uploaded.path;
+        return uploaded.path;
+      };
+      const [idCardPath, selfiePath, farmerRegPath] = await Promise.all([
+        uploadDoc(idCardUri),
+        uploadDoc(selfieUri),
+        farmerRegUri ? uploadDoc(farmerRegUri) : Promise.resolve(null),
       ]);
 
-      const { error } = await supabase.from('shops').upsert(
-        {
-          user_id: Number(userId),
+      // Status is always 'pending' server-side; a rejected shop may be re-submitted through this RPC.
+      await callRpc('submit_shop_application', {
+        p_shop: {
           shop_name: shopName.trim(),
           category: category || null,
           description: description.trim() || null,
           address: address.trim(),
-          age: Number(age),
-          member_count: memberCount.trim() ? Number(memberCount) : 1,
-          id_card_url: idCardUrl,
-          selfie_url: selfieUrl,
-          farmer_registration_url: farmerRegUrl,
-          status: 'pending',
-          reason: null,
+          age: ageValue,
+          member_count: memberCountValue,
+          id_card_url: idCardPath,
+          selfie_url: selfiePath,
+          farmer_registration_url: farmerRegPath,
         },
-        { onConflict: 'user_id' }
-      );
-
-      if (error) {
-        throw new Error('ส่งใบสมัครไม่สำเร็จ');
-      }
+      });
 
       setStatus('pending');
       setRejectReason(undefined);
@@ -178,8 +260,9 @@ export default function ApplyShopScreen() {
         { text: 'ตกลง', onPress: () => router.back() },
       ]);
     } catch (error) {
-      Alert.alert('ผิดพลาด', error instanceof Error ? error.message : 'ไม่สามารถส่งใบสมัครได้');
+      Alert.alert('ผิดพลาด', toThaiMessage(error));
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -200,6 +283,20 @@ export default function ApplyShopScreen() {
       {isLoading ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color="#5b8c4d" />
+        </View>
+      ) : loadFailed ? (
+        <View className="items-center mt-10 px-6">
+          <Text className="font-ibm-bold text-slate-500 text-sm text-center">โหลดข้อมูลร้านค้าไม่สำเร็จ</Text>
+          <TouchableOpacity
+            onPress={() => {
+              setLoadFailed(false);
+              setIsLoading(true);
+              router.replace('/account/open-shop/apply');
+            }}
+            className="mt-4 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+          >
+            <Text className="font-ibm-bold text-white text-sm">ลองอีกครั้ง</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -334,6 +431,67 @@ export default function ApplyShopScreen() {
 
           <View className="bg-white rounded-xl border border-slate-200 p-4 mb-4">
             <Text className="text-sm font-ibm-bold text-slate-800 mb-1 border-b border-slate-100 pb-2">
+              บันทึกข้อตกลงผู้ขาย (MOU)
+            </Text>
+            {mouLoading ? (
+              <View className="py-4 items-center">
+                <ActivityIndicator size="small" color="#5b8c4d" />
+              </View>
+            ) : mouError || !mou ? (
+              <View className="items-start mt-3">
+                <Text className="text-[11px] font-ibm-bold text-red-600">{mouError ?? 'ยังไม่มีบันทึกข้อตกลงที่เผยแพร่'}</Text>
+                <TouchableOpacity onPress={() => void loadMou()} className="mt-2">
+                  <Text className="text-xs font-ibm-bold text-[#5b8c4d] underline">ลองใหม่</Text>
+                </TouchableOpacity>
+              </View>
+            ) : mouAccepted ? (
+              <View className="flex-row items-center mt-3">
+                <FontAwesome name="check-circle" size={16} color="#5b8c4d" />
+                <Text className="text-xs font-ibm-bold text-slate-700 ml-2">
+                  ยอมรับ {mou.title} เวอร์ชัน {mou.version} แล้ว
+                </Text>
+              </View>
+            ) : (
+              <View className="mt-3">
+                <TouchableOpacity
+                  onPress={() => setMouExpanded((v) => !v)}
+                  className="flex-row items-center justify-between py-2"
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: mouExpanded }}
+                >
+                  <Text className="text-xs font-ibm-bold text-slate-700 flex-1 pr-2">
+                    {mou.title} (เวอร์ชัน {mou.version} · เผยแพร่ {formatDate(mou.published_at)})
+                  </Text>
+                  <FontAwesome name={mouExpanded ? 'chevron-up' : 'chevron-down'} size={12} color="#b1c2a3" />
+                </TouchableOpacity>
+                {mouExpanded && (
+                  <View className="border border-slate-200 rounded-xl p-3 mt-1 mb-3">
+                    <MarkdownView source={mou.content_md} />
+                  </View>
+                )}
+                <TouchableOpacity
+                  onPress={() => setMouTicked((v) => !v)}
+                  disabled={isSubmitting}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: mouTicked, disabled: isSubmitting }}
+                  className="flex-row items-start mt-2"
+                >
+                  <FontAwesome
+                    name={mouTicked ? 'check-square' : 'square-o'}
+                    size={20}
+                    color={mouTicked ? '#5b8c4d' : '#94a3b8'}
+                    style={{ marginTop: 1 }}
+                  />
+                  <Text className="flex-1 text-xs font-ibm text-slate-600 ml-2.5 leading-5">
+                    ฉันได้อ่านและยอมรับบันทึกข้อตกลงผู้ขาย (MOU) ฉบับนี้
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+
+          <View className="bg-white rounded-xl border border-slate-200 p-4 mb-4">
+            <Text className="text-sm font-ibm-bold text-slate-800 mb-1 border-b border-slate-100 pb-2">
               เอกสารยืนยันตัวตน
             </Text>
             <Text className="text-[11px] font-ibm-bold text-slate-400 mt-2 mb-3">
@@ -365,8 +523,10 @@ export default function ApplyShopScreen() {
 
           <TouchableOpacity
             onPress={handleSubmit}
-            disabled={isSubmitting}
-            className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c]"
+            disabled={isSubmitting || mouLoading || (!mouAccepted && !mouTicked)}
+            className={`rounded-xl py-3.5 items-center justify-center ${
+              isSubmitting || mouLoading || (!mouAccepted && !mouTicked) ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+            }`}
           >
             {isSubmitting ? (
               <ActivityIndicator size="small" color="#ffffff" />

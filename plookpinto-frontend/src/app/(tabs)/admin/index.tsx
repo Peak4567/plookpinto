@@ -4,53 +4,96 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../../../lib/supabase';
 
+const fmtCount = (n: number | null) => (n === null ? '-' : n.toLocaleString());
+
 export default function AdminDashboardScreen() {
   const router = useRouter();
 
-  const [userCount, setUserCount] = useState<string>('...');
-  const [shopPendingCount, setShopPendingCount] = useState<string>('...');
-  const [notifCount, setNotifCount] = useState<string>('...');
-  const [waitingChatCount, setWaitingChatCount] = useState<string>('0');
+  // real counts from the database; '-' until loaded or when a query fails
+  const [counts, setCounts] = useState<{ users: number | null; pendingShops: number | null; monthSales: number | null; openTickets: number | null }>({
+    users: null,
+    pendingShops: null,
+    monthSales: null,
+    openTickets: null,
+  });
 
   useEffect(() => {
+    let active = true;
     (async () => {
-      try {
-        const [uRes, sRes, nRes, cRes] = await Promise.all([
-          supabase.from('users').select('id', { count: 'exact', head: true }),
-          supabase.from('shops').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-          supabase.from('notifications').select('id', { count: 'exact', head: true }),
-          supabase.from('conversations').select('id', { count: 'exact', head: true }).eq('needs_admin', true),
-        ]);
+      const countOf = async (table: string, filter?: (q: any) => any): Promise<number | null> => {
+        try {
+          let q: any = supabase.from(table).select('id', { count: 'exact', head: true });
+          if (filter) q = filter(q);
+          const { count, error } = await q;
+          return error ? null : count ?? 0;
+        } catch {
+          return null;
+        }
+      };
+      const monthStart = new Date();
+      monthStart.setDate(1);
+      monthStart.setHours(0, 0, 0, 0);
 
-        if (uRes.count !== null) setUserCount(String(uRes.count));
-        if (sRes.count !== null) setShopPendingCount(String(sRes.count));
-        if (nRes.count !== null) setNotifCount(String(nRes.count));
-        if (cRes.count !== null) setWaitingChatCount(String(cRes.count));
-      } catch (err) {
-        console.warn('Admin stats fetch warning:', err);
-      }
+      const salesPromise = (async (): Promise<number | null> => {
+        try {
+          const { data, error } = await supabase
+            .from('orders')
+            .select('total_amount')
+            .gte('created_at', monthStart.toISOString());
+          if (error || !Array.isArray(data)) return null;
+          return data.reduce((sum, o: any) => sum + (Number(o.total_amount) || 0), 0);
+        } catch {
+          return null;
+        }
+      })();
+
+      const [users, pendingShops, openTickets, monthSales] = await Promise.all([
+        countOf('users'),
+        countOf('shops', (q) => q.eq('status', 'pending')),
+        countOf('tickets', (q) => q.eq('status', 'open')),
+        salesPromise,
+      ]);
+      if (active) setCounts({ users, pendingShops, monthSales, openTickets });
     })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const stats = [
-    { id: 1, title: 'ผู้ใช้งานทั้งหมด', value: userCount, icon: 'users', color: '#3b82f6' },
-    { id: 2, title: 'ร้านค้าที่รออนุมัติ', value: shopPendingCount, icon: 'building', color: '#f59e0b' },
-    { id: 3, title: 'แชทรอแอดมินตอบ', value: waitingChatCount, icon: 'comments', color: Number(waitingChatCount) > 0 ? '#ef4444' : '#10b981' },
-    { id: 4, title: 'แจ้งเตือนระบบ', value: notifCount, icon: 'bell', color: '#8b5cf6' },
+    { id: 1, title: 'ผู้ใช้งานทั้งหมด', value: fmtCount(counts.users), icon: 'users', color: '#3b82f6' },
+    { id: 2, title: 'ร้านค้าที่รออนุมัติ', value: fmtCount(counts.pendingShops), icon: 'building', color: '#f59e0b' },
+    {
+      id: 3,
+      title: 'ยอดขายรวม (เดือนนี้)',
+      value: counts.monthSales === null ? '-' : `฿${Math.round(counts.monthSales).toLocaleString()}`,
+      icon: 'line-chart',
+      color: '#10b981',
+    },
+    { id: 4, title: 'Ticket ที่ยังไม่ได้ตอบ', value: fmtCount(counts.openTickets), icon: 'bell', color: '#ef4444' },
   ];
 
   const adminMenus = [
-    { id: 1, title: 'จัดการรายชื่อผู้ใช้งาน', description: 'แบน, ระงับ, เปลี่ยนสิทธิ์, เติม/หักเงิน, แชทกับลูกค้า', icon: 'id-card-o', route: '/admin/users' },
-    { id: 7, title: 'แชทสนับสนุนลูกค้า (AI & แอดมิน)', description: 'ตอบแชทลูกค้าทุกคน, ดูแลเคสที่ AI ส่งต่อมา', icon: 'comments', route: '/admin/chats' },
-    { id: 10, title: 'จัดการระบบแจ้งเตือน (รายบุคคล/ทุกคน)', description: 'สร้าง, แก้ไข และส่งแจ้งเตือนรายบุคคลหรือทุกคนในระบบ', icon: 'bell', route: '/admin/notifications' },
+    { id: 1, title: 'จัดการรายชื่อผู้ใช้งาน', description: 'แบน, ระงับ, เปลี่ยนสิทธิ์ผู้ใช้งาน', icon: 'id-card-o', route: '/admin/users' },
     { id: 2, title: 'ตรวจสอบและอนุมัติร้านค้า', description: 'ดูเอกสารคำขอเปิดร้านใหม่', icon: 'check-square-o', route: '/admin/approve-shops' },
     { id: 3, title: 'จัดการหมวดหมู่สินค้า', description: 'เพิ่ม/ลด หมวดหมู่หลักของระบบ', icon: 'tags', route: '/admin/categories' },
     { id: 4, title: 'อนุมัติสินค้า & โปรโมชั่นสินค้า', description: 'ตรวจสอบสินค้าใหม่ เปิด/ปิดสินค้าโปรโมชั่น', icon: 'cube', route: '/admin/products' },
     { id: 5, title: 'จัดการคำสั่งซื้อ', description: 'ดูออเดอร์และอัปเดตสถานะการจัดส่ง', icon: 'shopping-cart', route: '/admin/orders' },
+    { id: 10, title: 'การโอนเงิน', description: 'โอนเงินให้ร้านค้าและคืนเงินผู้ซื้อ, สรุปยอดรายวัน', icon: 'exchange', route: '/admin/payouts' },
     { id: 6, title: 'จัดการโปรโมชั่น', description: 'สร้างและเปิด/ปิดโค้ดส่วนลด', icon: 'gift', route: '/admin/promotions' },
-    { id: 11, title: 'เติมเงินกระเป๋าผู้ใช้ (Admin Wallet)', description: 'เพิ่มเงิน/เติมเงินเข้า MyWallet ของผู้ใช้โดยเฉพาะ พร้อมบันทึกประวัติ', icon: 'money', route: '/admin/wallet' },
+    { id: 14, title: 'คูปองส่วนลด', description: 'ออกคูปองร้าน/โรงเรียน, เปิดใช้ตามขอบเขต, ยกเลิก', icon: 'ticket', route: '/admin/coupons' },
+    { id: 7, title: 'แชทสนับสนุนลูกค้า', description: 'ตอบแชทจากผู้ใช้งานทุกคน', icon: 'comments', route: '/admin/chats' },
     { id: 8, title: 'รายงานปัญหา (Tickets)', description: 'ข้อร้องเรียนจากผู้ซื้อและผู้ขาย', icon: 'warning', route: '/admin/tickets' },
     { id: 9, title: 'ตั้งค่าระบบหลัก', description: 'เปิด/ปิด ปรับปรุงเซิร์ฟเวอร์ & แบนเนอร์', icon: 'cogs', route: '/admin/settings' },
+    { id: 11, title: 'วันหยุด / วันปิดรับสินค้า', description: 'กำหนดวันที่ไม่รับสินค้าที่โรงเรียน', icon: 'calendar-times-o', route: '/admin/closed-dates' },
+    { id: 12, title: 'ข้อกำหนด & นโยบาย (PDPA)', description: 'อัปโหลดเอกสาร .md และดูประวัติเวอร์ชัน', icon: 'file-text-o', route: '/admin/legal' },
+    { id: 13, title: 'ส่งประกาศ / แจ้งเตือน', description: 'ส่งข้อความถึงผู้ใช้ตามกลุ่ม พร้อมแจ้งเตือนเด้ง', icon: 'bullhorn', route: '/admin/notifications' },
+    { id: 15, title: 'เกณฑ์ตรวจรับสินค้า (QC)', description: 'จัดการเกณฑ์และรูปตัวอย่างสำหรับเจ้าหน้าที่ตรวจรับ', icon: 'check-square-o', route: '/admin/qc-criteria' },
+    { id: 16, title: 'รายงานตรวจรับ / ตีกลับ', description: 'อัตราตีกลับรายร้าน และรายการที่เกินสต็อกต้องจัดการ', icon: 'bar-chart', route: '/admin/qc-reports' },
+    { id: 17, title: 'คำขอลบบัญชี', description: 'อนุมัติหรือไม่อนุมัติคำขอลบบัญชีและลบข้อมูลส่วนบุคคล', icon: 'user-times', route: '/admin/deletion-requests' },
+    { id: 25, title: 'รีวิวสินค้า', description: 'ค้นหา ซ่อน/แสดงรีวิวของผู้ซื้อ', icon: 'star', route: '/admin/reviews' },
+    { id: 26, title: 'ตั้งค่าผู้ช่วย AI', description: 'เปิด/ปิด, โมเดล OpenRouter, คีย์ และโควตาการใช้งาน', icon: 'comment-o', route: '/admin/ai' },
+    { id: 27, title: 'ตัวชี้วัด KRI การรับสินค้า', description: 'เวลาส่งมอบที่โรงเรียน, อัตราไม่มารับ, อัตราตีกลับ QC', icon: 'line-chart', route: '/admin/kri' },
   ];
 
   return (
@@ -74,7 +117,7 @@ export default function AdminDashboardScreen() {
         contentContainerStyle={{ paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Statistics section */}
+        {/* ส่วนสถิติ */}
         <View className="px-4 mt-6 mb-2">
           <Text className="font-ibm-bold text-sm text-slate-800">ภาพรวมระบบ (Overview)</Text>
         </View>
@@ -91,7 +134,7 @@ export default function AdminDashboardScreen() {
           ))}
         </View>
 
-        {/* Management menu */}
+        {/* เมนูจัดการ */}
         <View className="px-4 mt-2 mb-2">
           <Text className="font-ibm-bold text-sm text-slate-800">โมดูลการจัดการ (Management)</Text>
         </View>
@@ -100,7 +143,7 @@ export default function AdminDashboardScreen() {
           {adminMenus.map((menu) => (
             <TouchableOpacity 
               key={menu.id}
-              // Navigate directly to route on press
+              // 💡 สั่งให้กดแล้ว router.push ไปที่หน้าตาม route ทันที
               onPress={() => {
                 if (menu.route) {
                   router.push(menu.route as any);

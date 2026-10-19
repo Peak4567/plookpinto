@@ -4,31 +4,36 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+<<<<<<< HEAD
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "npx tsx watch src/server.tsx",
     "db:test": "node scripts/test-db.js",
     "db:init": "node scripts/init-db.js"
+=======
+    "dev": "npx tsx src/server.tsx",
+    "start": "npx tsx src/server.tsx",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"src/__tests__/**/*.test.ts\""
+>>>>>>> f74a1a351b2d661dcd48e0ba2b4c9c9fec4116ec
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
-    "multer": "^2.2.0",
+    "express-rate-limit": "^8.7.1",
+    "jose": "^6.2.12",
     "pg": "^8.21.0"
   },
   "devDependencies": {
-    "@types/bcryptjs": "^2.4.6",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/multer": "^2.1.0",
     "@types/node": "^25.9.1",
     "@types/pg": "^8.20.0",
-    "tsx": "^4.23.1",
+    "tsx": "^4.22.3",
     "typescript": "^6.0.3"
   }
 }

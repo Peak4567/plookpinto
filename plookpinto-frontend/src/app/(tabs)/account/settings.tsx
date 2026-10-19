@@ -1,29 +1,32 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React from 'react';
 import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useAuth } from '../../../context/AuthContext';
+import { useCart } from '../../../context/CartContext';
 
 type SettingsItem = { id: string; title: string; icon: any; href?: string };
 
 const ACCOUNT_ITEMS: SettingsItem[] = [
   { id: 'security', title: 'บัญชี & ความปลอดภัย', icon: 'user-circle-o', href: '/account/manage-account' },
   { id: 'address', title: 'ที่อยู่ของฉัน', icon: 'map-marker', href: '/account/edit-address' },
-  { id: 'bank', title: 'ข้อมูลบัญชีธนาคาร/บัตร', icon: 'credit-card' },
+  { id: 'bank', title: 'ข้อมูลบัญชีธนาคาร/บัตร', icon: 'credit-card', href: '/account/bank-account' },
+  { id: 'email', title: 'เปลี่ยนอีเมล', icon: 'envelope-o', href: '/account/change-email' },
+  { id: 'devices', title: 'อุปกรณ์ที่เชื่อถือ', icon: 'mobile', href: '/account/trusted-devices' },
 ];
 
 const PREFERENCE_ITEMS: SettingsItem[] = [
   { id: 'chat-settings', title: 'การตั้งค่าแชท', icon: 'comment-o' },
   { id: 'order-settings', title: 'การตั้งค่าคำสั่งซื้อ', icon: 'list-alt' },
-  { id: 'notifications', title: 'การแจ้งเตือน', icon: 'bell-o', href: '/notification' },
-  { id: 'privacy', title: 'ความเป็นส่วนตัว', icon: 'lock' },
+  { id: 'notifications', title: 'การแจ้งเตือน', icon: 'bell-o', href: '/account/notifications' },
+  { id: 'privacy', title: 'ความเป็นส่วนตัว', icon: 'lock', href: '/account/privacy' },
   { id: 'language', title: 'ภาษา', icon: 'globe' },
 ];
 
 const SUPPORT_ITEMS: SettingsItem[] = [
   { id: 'help', title: 'ศูนย์ช่วยเหลือ', icon: 'support', href: '/help-center' },
-  { id: 'rules', title: 'กฎข้อบังคับ', icon: 'gavel' },
-  { id: 'policy', title: 'นโยบาย PlookPinto', icon: 'file-text-o' },
+  { id: 'rules', title: 'ข้อกำหนดการใช้งาน', icon: 'gavel', href: '/legal/terms' },
+  { id: 'policy', title: 'นโยบาย PlookPinto', icon: 'file-text-o', href: '/legal/privacy' },
   { id: 'rate', title: 'ให้คะแนนแอพ', icon: 'star-o' },
   { id: 'about', title: 'เกี่ยวกับ', icon: 'info-circle' },
 ];
@@ -66,11 +69,14 @@ export default function SettingsScreen() {
 
   const notReady = (title: string) => Alert.alert(title, 'ฟีเจอร์นี้กำลังอยู่ระหว่างการพัฒนาครับ');
 
-  const clearSession = async () => {
-    await SecureStore.deleteItemAsync('userToken');
-    await SecureStore.deleteItemAsync('username');
-    await SecureStore.deleteItemAsync('userLevel');
-    await SecureStore.deleteItemAsync('userId');
+  const { clearCart } = useCart();
+  const { signOut } = useAuth();
+
+  // signOut() clears the session and the persisted cart; {everywhere:true} also revokes every
+  // session and trusted device of the account and forgets this device's secret.
+  const clearSession = async (opts?: { everywhere?: boolean }) => {
+    clearCart();
+    await signOut(opts);
   };
 
   const handleSwitchAccount = () => {
@@ -87,7 +93,7 @@ export default function SettingsScreen() {
   };
 
   const handleLogout = () => {
-    Alert.alert('ยืนยันออกจากระบบ', 'คุณต้องการออกจากระบบใช่หรือไม่ครับพีค? ระบบจะทำการเคลียร์ข้อมูลชั่วคราวออกทั้งหมด', [
+    Alert.alert('ยืนยันออกจากระบบ', 'ต้องการออกจากระบบบนอุปกรณ์นี้ใช่หรือไม่?', [
       { text: 'ยกเลิก', style: 'cancel' },
       {
         text: 'ออกจากระบบ',
@@ -98,6 +104,24 @@ export default function SettingsScreen() {
         },
       },
     ]);
+  };
+
+  const handleLogoutEverywhere = () => {
+    Alert.alert(
+      'ออกจากระบบทุกอุปกรณ์',
+      'ระบบจะออกจากระบบทุกอุปกรณ์และยกเลิกอุปกรณ์ที่เชื่อถือทั้งหมด ต้องการดำเนินการต่อหรือไม่?',
+      [
+        { text: 'ยกเลิก', style: 'cancel' },
+        {
+          text: 'ออกจากระบบทุกอุปกรณ์',
+          style: 'destructive',
+          onPress: async () => {
+            await clearSession({ everywhere: true });
+            router.replace('/home');
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -127,9 +151,15 @@ export default function SettingsScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleLogout}
-            className="flex-row items-center justify-center p-3.5 active:bg-red-50"
+            className="flex-row items-center justify-center p-3.5 border-b border-slate-100 active:bg-red-50"
           >
             <Text className="text-xs font-ibm-bold text-red-500">ออกจากระบบ</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleLogoutEverywhere}
+            className="flex-row items-center justify-center p-3.5 active:bg-red-50"
+          >
+            <Text className="text-xs font-ibm-bold text-red-500">ออกจากระบบทุกอุปกรณ์</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

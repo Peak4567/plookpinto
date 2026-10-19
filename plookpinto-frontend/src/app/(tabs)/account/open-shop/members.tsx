@@ -1,9 +1,12 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useRequireAuth } from '../../../../hooks/useRequireAuth';
+import { callRpc } from '../../../../lib/api/core';
+import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
+import { isValidThaiPhone } from '../../../../lib/validate';
 
 interface Member {
   id: number;
@@ -15,6 +18,7 @@ interface Member {
 
 export default function ShopMembersScreen() {
   const router = useRouter();
+  const { ready } = useRequireAuth();
   const [shopId, setShopId] = useState<number | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -26,14 +30,10 @@ export default function ShopMembersScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!ready) return;
       const fetchAll = async () => {
         try {
-          const userId = await SecureStore.getItemAsync('userId');
-          if (!userId) {
-            setIsLoading(false);
-            return;
-          }
-          const { data: shop } = await supabase.from('shops').select('id').eq('user_id', userId).maybeSingle();
+          const shop = await callRpc<{ id: number } | null>('get_my_shop');
           if (!shop) {
             setIsLoading(false);
             return;
@@ -53,12 +53,16 @@ export default function ShopMembersScreen() {
       };
       setIsLoading(true);
       fetchAll();
-    }, [])
+    }, [ready])
   );
 
   const handleAdd = async () => {
     if (!shopId || !name.trim()) {
       Alert.alert('แจ้งเตือน', 'กรุณากรอกชื่อสมาชิก');
+      return;
+    }
+    if (phone.trim() && !isValidThaiPhone(phone.trim())) {
+      Alert.alert('แจ้งเตือน', 'เบอร์โทรศัพท์ต้องเป็นตัวเลข 9-10 หลัก ขึ้นต้นด้วย 0');
       return;
     }
     setIsSaving(true);
