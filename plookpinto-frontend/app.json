@@ -3,6 +3,20 @@
     "name": "plookpinto",
     "slug": "plookpinto",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/REPLACE_WITH_EAS_PROJECT_ID"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
+      }
+    },
     "orientation": "portrait",
     "icon": "./src/assets/images/icon.png",
     "scheme": "plookpinto",
@@ -34,6 +48,7 @@
       "expo-web-browser",
       "expo-font",
       "expo-splash-screen",
+      "expo-updates",
       [
         "expo-image-picker",
         {

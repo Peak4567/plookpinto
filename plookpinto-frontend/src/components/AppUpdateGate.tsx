@@ -1,33 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Image, Linking, Modal, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, BackHandler, Image, Modal, Text, TouchableOpacity, View } from 'react-native';
+import { fetchOtaUpdate, openStore, reloadToNewUpdate } from '../lib/appUpdate';
 import { compareVersions, fetchVersionPolicy, getInstalledVersion, VersionPolicy } from '../lib/version';
 
 const DISMISSED_VERSION_KEY = 'plookpinto_dismissed_update';
 const FOREGROUND_CHECK_THROTTLE_MS = 10 * 60 * 1000;
-const DEFAULT_STORE_URL = 'https://play.google.com/store/apps/details?id=com.peak.plookpinto';
-const MARKET_URL = 'market://details?id=com.peak.plookpinto';
-
-async function openStore(storeUrl: string | null) {
-  const httpsUrl = storeUrl && storeUrl.startsWith('https://') ? storeUrl : DEFAULT_STORE_URL;
-  const marketUrl = storeUrl && storeUrl.startsWith('market://') ? storeUrl : MARKET_URL;
-
-  // `Linking.canOpenURL('market://…')` can report false on Android 11+ without a matching
-  // <queries> manifest entry even though the Play Store app can actually handle it, so we try
-  // opening it directly and only fall back to the https URL if that throws.
-  try {
-    await Linking.openURL(marketUrl);
-    return;
-  } catch {
-    // fall through to https
-  }
-
-  try {
-    await Linking.openURL(httpsUrl);
-  } catch {
-    // nothing more we can do
-  }
-}
 
 function ForceUpdateScreen({ policy, onOpenStore }: { policy: VersionPolicy; onOpenStore: () => void }) {
   useEffect(() => {
@@ -48,7 +26,7 @@ function ForceUpdateScreen({ policy, onOpenStore }: { policy: VersionPolicy; onO
         {policy.message ?? 'เวอร์ชันนี้ของแอปไม่สามารถใช้งานได้แล้ว กรุณาอัปเดตเป็นเวอร์ชันล่าสุดเพื่อใช้งานต่อ'}
       </Text>
       <TouchableOpacity onPress={onOpenStore} className="bg-[#5b8c4d] px-8 py-4 rounded-xl w-full items-center">
-        <Text className="font-ibm-bold text-base text-white">อัปเดตตอนนี้</Text>
+        <Text className="font-ibm-bold text-base text-white">ไปที่สโตร์เพื่ออัปเดต</Text>
       </TouchableOpacity>
     </View>
   );
@@ -69,16 +47,48 @@ function SoftUpdateModal({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
       <View className="flex-1 items-center justify-center px-8" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
         <View className="bg-white rounded-2xl p-6 w-full">
-          <Text className="font-ibm-bold text-base text-slate-800 mb-2">มีอัปเดตใหม่</Text>
+          <Text className="font-ibm-bold text-base text-slate-800 mb-2">มีแอปเวอร์ชันใหม่ในสโตร์</Text>
           <Text className="font-ibm text-sm text-slate-500 mb-6">
-            {policy.message ?? 'มีเวอร์ชันใหม่ของแอป PlookPinto พร้อมให้อัปเดตแล้ว'}
+            {policy.message ??
+              `PlookPinto${policy.latest ? ` เวอร์ชัน ${policy.latest}` : ''} พร้อมให้อัปเดตจากสโตร์แล้ว`}
           </Text>
           <View className="flex-row" style={{ gap: 12 }}>
             <TouchableOpacity onPress={onDismiss} className="flex-1 bg-slate-100 py-3 rounded-xl items-center">
               <Text className="font-ibm-bold text-sm text-slate-600">ไว้ทีหลัง</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={onUpdate} className="flex-1 bg-[#5b8c4d] py-3 rounded-xl items-center">
-              <Text className="font-ibm-bold text-sm text-white">อัปเดต</Text>
+              <Text className="font-ibm-bold text-sm text-white">ไปที่สโตร์</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function OtaReadyModal({
+  visible,
+  onRestart,
+  onDismiss,
+}: {
+  visible: boolean;
+  onRestart: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
+      <View className="flex-1 items-center justify-center px-8" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
+        <View className="bg-white rounded-2xl p-6 w-full">
+          <Text className="font-ibm-bold text-base text-slate-800 mb-2">มีการปรับปรุงแอปพร้อมใช้งาน</Text>
+          <Text className="font-ibm text-sm text-slate-500 mb-6">
+            ดาวน์โหลดการปรับปรุงล่าสุดเรียบร้อยแล้ว (ไม่ต้องติดตั้งใหม่จากสโตร์) รีสตาร์ทแอปเพื่อเริ่มใช้เวอร์ชันล่าสุด
+          </Text>
+          <View className="flex-row" style={{ gap: 12 }}>
+            <TouchableOpacity onPress={onDismiss} className="flex-1 bg-slate-100 py-3 rounded-xl items-center">
+              <Text className="font-ibm-bold text-sm text-slate-600">ไว้ทีหลัง</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={onRestart} className="flex-1 bg-[#5b8c4d] py-3 rounded-xl items-center">
+              <Text className="font-ibm-bold text-sm text-white">รีสตาร์ทตอนนี้</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -91,6 +101,7 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
   const [policy, setPolicy] = useState<VersionPolicy | null>(null);
   const [checked, setChecked] = useState(false);
   const [softModalVisible, setSoftModalVisible] = useState(false);
+  const [otaModalVisible, setOtaModalVisible] = useState(false);
   const lastCheckRef = useRef<number>(0);
   const [installedVersion] = useState(() => getInstalledVersion());
 
@@ -108,6 +119,15 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
       if (!ok) return;
 
       setPolicy(fetched);
+
+      // OTA only for installs the policy still allows; a blocked install must go through the store.
+      const blocked = !!fetched?.minSupported && compareVersions(installedVersion, fetched.minSupported) < 0;
+      if (!blocked) {
+        fetchOtaUpdate().then((result) => {
+          if (result === 'downloaded') setOtaModalVisible(true);
+        });
+      }
+
       if (!fetched) return;
 
       if (fetched.latest && compareVersions(installedVersion, fetched.latest) < 0) {
@@ -144,7 +164,12 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
     openStore(policy?.storeUrl ?? null);
   }, [policy]);
 
-  const handleSoftDismiss = useCallback(async () => {
+  const handleOtaRestart = useCallback(() => {
+    setOtaModalVisible(false);
+    void reloadToNewUpdate();
+  }, []);
+
+  const handleSoftDismiss =useCallback(async () => {
     setSoftModalVisible(false);
     if (policy?.latest) {
       try {
@@ -162,9 +187,14 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
   return (
     <View style={{ flex: 1 }}>
       {children}
+      <OtaReadyModal
+        visible={otaModalVisible}
+        onRestart={handleOtaRestart}
+        onDismiss={() => setOtaModalVisible(false)}
+      />
       {policy && (
         <SoftUpdateModal
-          visible={softModalVisible}
+          visible={softModalVisible && !otaModalVisible}
           policy={policy}
           onUpdate={handleSoftUpdate}
           onDismiss={handleSoftDismiss}

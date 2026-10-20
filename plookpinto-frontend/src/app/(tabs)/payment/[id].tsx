@@ -1,4 +1,5 @@
 import { FontAwesome } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -194,23 +195,44 @@ export default function PaymentScreen() {
       )}
 
       {viewState === 'paid' && (
-        <View className="flex-1 items-center justify-center px-8">
-          <View className="w-20 h-20 rounded-full bg-[#ecfdf5] items-center justify-center">
-            <FontAwesome name="check-circle" size={52} color="#059669" />
-          </View>
-          <Text className="font-ibm-bold text-slate-800 text-lg mt-5">ชำระเงินสำเร็จ</Text>
-          {payment && (
-            <Text className="font-ibm-bold text-[#5b8c4d] text-2xl mt-2">
-              ฿{payment.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          <View className="bg-white rounded-3xl border border-slate-200 p-6 items-center">
+            <View className="w-20 h-20 rounded-full bg-[#ecfdf5] items-center justify-center">
+              <FontAwesome name="check-circle" size={52} color="#059669" />
+            </View>
+            <Text className="font-ibm-bold text-slate-800 text-lg mt-4">ชำระเงินสำเร็จ</Text>
+            {payment && (
+              <Text className="font-ibm-bold text-[#5b8c4d] text-3xl mt-1">
+                ฿{payment.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </Text>
+            )}
+
+            <View className="w-full mt-5 pt-4 border-t border-dashed border-slate-200">
+              <View className="flex-row justify-between mb-2">
+                <Text className="font-ibm text-xs text-slate-400">สถานะ</Text>
+                <Text className="font-ibm-bold text-xs text-[#059669]">ชำระเงินแล้ว</Text>
+              </View>
+              <View className="flex-row justify-between mb-2">
+                <Text className="font-ibm text-xs text-slate-400">คำสั่งซื้อ</Text>
+                <Text className="font-ibm-bold text-xs text-slate-700 flex-1 text-right ml-4">{orderLabel}</Text>
+              </View>
+              {payment && (
+                <View className="flex-row justify-between">
+                  <Text className="font-ibm text-xs text-slate-400">เลขที่รายการชำระเงิน</Text>
+                  <Text className="font-ibm-bold text-xs text-slate-700">#{payment.id}</Text>
+                </View>
+              )}
+            </View>
+
+            <Text className="font-ibm text-slate-500 text-xs mt-5 text-center leading-5">
+              ร้านค้าจะได้รับแจ้งและเริ่มจัดเตรียมสินค้า
             </Text>
-          )}
-          <Text className="font-ibm text-slate-500 text-xs mt-2 text-center leading-5">
-            คำสั่งซื้อ {orderLabel}{'\n'}ร้านค้าจะได้รับแจ้งและเริ่มจัดเตรียมสินค้า
-          </Text>
-          <TouchableOpacity onPress={goBack} className="mt-8 bg-[#5b8c4d] px-10 py-3.5 rounded-xl">
+          </View>
+
+          <TouchableOpacity onPress={goBack} className="mt-5 bg-[#5b8c4d] py-3.5 rounded-xl items-center">
             <Text className="font-ibm-bold text-white text-sm">ดูคำสั่งซื้อ</Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
       )}
 
       {viewState === 'expired' && (
@@ -235,18 +257,38 @@ export default function PaymentScreen() {
 
       {viewState === 'ready' && payment && (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-          <View className="bg-white rounded-xl border border-slate-200 p-5 items-center">
+          <View className="bg-white rounded-3xl border border-slate-200 p-5 items-center">
+            <View className="bg-[#5b8c4d] px-5 py-2 rounded-full mb-3 flex-row items-center">
+              <FontAwesome name="qrcode" size={14} color="#fff" />
+              <Text className="font-ibm-bold text-white text-xs ml-2">Thai QR Payment</Text>
+            </View>
+
             <Text className="font-ibm text-xs text-slate-500">ยอดที่ต้องชำระ</Text>
             <Text className="font-ibm-bold text-[#5b8c4d] text-3xl mt-1">
               ฿{payment.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </Text>
+            <TouchableOpacity
+              onPress={async () => {
+                await Clipboard.setStringAsync(payment.amount.toFixed(2));
+                Alert.alert('คัดลอกแล้ว', `ยอดชำระ ฿${payment.amount.toFixed(2)}`);
+              }}
+              accessibilityLabel="คัดลอกยอดชำระ"
+              className="flex-row items-center mt-1"
+            >
+              <FontAwesome name="copy" size={11} color="#64748b" />
+              <Text className="font-ibm text-[11px] text-slate-500 ml-1">คัดลอกยอด · รายการชำระ #{payment.id}</Text>
+            </TouchableOpacity>
 
-            <View className="bg-white border border-slate-200 rounded-xl p-3 mt-4">
-              <QRCode value={qrPayload || ' '} size={240} />
+            <View className="bg-white border-2 border-slate-100 rounded-3xl p-4 mt-4 items-center justify-center">
+              <QRCode value={qrPayload || ' '} size={230} color="#0f172a" backgroundColor="#ffffff" />
             </View>
 
+            <Text className="font-ibm text-[11px] text-slate-500 mt-3 text-center">
+              สแกนจ่ายได้ทุกแอปธนาคาร และ TrueMoney Wallet
+            </Text>
+
             {remainingMs != null && (
-              <View className="flex-row items-center mt-4 bg-[#fffbeb] rounded-full px-4 py-1.5">
+              <View className="flex-row items-center mt-4 bg-[#fffbeb] border border-amber-200 rounded-full px-4 py-1.5">
                 <FontAwesome name="clock-o" size={13} color="#d97706" />
                 <Text className="font-ibm-bold text-xs text-[#d97706] ml-1.5">
                   ชำระภายใน {formatCountdown(remainingMs)}
@@ -265,13 +307,19 @@ export default function PaymentScreen() {
             )}
           </View>
 
-          <View className="bg-white rounded-xl border border-slate-200 p-4 mt-3">
+          <View className="bg-white rounded-3xl border border-slate-200 p-5 mt-3">
             <Text className="font-ibm-bold text-xs text-slate-700">คำสั่งซื้อ</Text>
             <Text className="font-ibm text-xs text-slate-500 mt-1 leading-5">{orderLabel}</Text>
             <View className="flex-row items-start mt-3 pt-3 border-t border-slate-100">
               <FontAwesome name="info-circle" size={13} color="#5b8c4d" style={{ marginTop: 2 }} />
               <Text className="font-ibm text-[11px] text-slate-500 ml-2 flex-1 leading-5">
-                สแกนจ่ายด้วยแอปธนาคารใดก็ได้ เงินเข้าบัญชีโรงเรียน ระบบยืนยันอัตโนมัติ
+                ระบบยืนยันการชำระเงินอัตโนมัติเมื่อธนาคารแจ้งยอด ไม่ต้องกดยืนยันเอง
+              </Text>
+            </View>
+            <View className="flex-row items-start mt-2">
+              <FontAwesome name="clock-o" size={13} color="#5b8c4d" style={{ marginTop: 2 }} />
+              <Text className="font-ibm text-[11px] text-slate-500 ml-2 flex-1 leading-5">
+                ชำระภายหลังได้ที่ประวัติการสั่งซื้อ
               </Text>
             </View>
           </View>

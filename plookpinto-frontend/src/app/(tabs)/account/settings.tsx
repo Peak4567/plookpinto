@@ -1,9 +1,10 @@
 import { FontAwesome } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React from 'react';
-import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { useCart } from '../../../context/CartContext';
+import { useAppUpdate } from '../../../lib/appUpdate';
 
 type SettingsItem = { id: string; title: string; icon: any; href?: string };
 
@@ -71,6 +72,7 @@ export default function SettingsScreen() {
 
   const { clearCart } = useCart();
   const { signOut } = useAuth();
+  const { versionLabel, checking, checkForUpdate } = useAppUpdate();
 
   // signOut() clears the session and the persisted cart; {everywhere:true} also revokes every
   // session and trusted device of the account and forgets this device's secret.
@@ -141,6 +143,33 @@ export default function SettingsScreen() {
         <SettingsGroup items={ACCOUNT_ITEMS} notReady={notReady} />
         <SettingsGroup items={PREFERENCE_ITEMS} notReady={notReady} />
         <SettingsGroup items={SUPPORT_ITEMS} notReady={notReady} />
+
+        <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <View className="flex-row items-center justify-between p-3.5 border-b border-slate-100">
+            <View className="flex-row items-center flex-1">
+              <View className="w-6 items-center">
+                <FontAwesome name="code-fork" size={16} color="#5b8c4d" />
+              </View>
+              <Text className="text-xs font-ibm-bold text-slate-800 ml-2.5">เวอร์ชันแอป</Text>
+            </View>
+            <Text className="text-xs font-ibm text-slate-500 ml-3 flex-shrink" accessibilityLabel={`เวอร์ชันแอป ${versionLabel}`}>
+              {versionLabel}
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => void checkForUpdate()}
+            disabled={checking}
+            accessibilityRole="button"
+            accessibilityLabel="ตรวจสอบอัปเดต"
+            className="flex-row items-center justify-center p-3.5 active:bg-slate-50"
+          >
+            {checking ? (
+              <ActivityIndicator size="small" color="#5b8c4d" />
+            ) : (
+              <Text className="text-xs font-ibm-bold text-[#5b8c4d]">ตรวจสอบอัปเดต</Text>
+            )}
+          </TouchableOpacity>
+        </View>
 
         <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
           <TouchableOpacity

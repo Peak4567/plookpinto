@@ -70,7 +70,7 @@ export default function EditAddressScreen() {
       return;
     }
     if (!houseNumber.trim() || !subDistrict.trim() || !district.trim() || !province.trim()) {
-      Alert.alert('แจ้งเตือน', 'กรุณากรอกที่อยู่ให้ครบทุกช่องด้วยครับ พีค');
+      Alert.alert('แจ้งเตือน', 'กรุณากรอกข้อมูลที่อยู่ให้ครบถ้วน');
       return;
     }
 

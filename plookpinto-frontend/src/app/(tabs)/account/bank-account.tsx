@@ -102,59 +102,62 @@ export default function BankAccountScreen() {
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-          <View className="bg-[#f1f5f2] rounded-xl p-3.5 flex-row items-start">
-            <FontAwesome name="info-circle" size={14} color="#5b8c4d" style={{ marginTop: 2 }} />
+          <View className="bg-plook-soft border border-plook-mint rounded-2xl p-3.5 flex-row items-start">
+            <FontAwesome name="info-circle" size={14} color="#2E7D32" style={{ marginTop: 2 }} />
             <Text className="font-ibm text-[11px] text-slate-600 ml-2 flex-1 leading-5">
               ผู้ขาย: เงินขายสินค้าจะโอนเข้าบัญชีนี้{'\n'}ผู้ซื้อ: หากคำสั่งซื้อถูกยกเลิกหรือได้รับอนุมัติคืนเงิน เงินจะโอนคืนเข้าบัญชีนี้
             </Text>
           </View>
 
-          <Text className="font-ibm-bold text-sm text-slate-800 mt-5 mb-2">ธนาคาร</Text>
-          <View className="flex-row flex-wrap">
-            {BANKS.map((bank) => {
-              const selected = bank.code === bankCode;
-              return (
-                <TouchableOpacity
-                  key={bank.code}
-                  onPress={() => setBankCode(bank.code)}
-                  className={`rounded-full border px-3.5 py-2 mr-2 mb-2 ${selected ? 'border-[#5b8c4d] bg-[#eef4ea]' : 'border-slate-200 bg-white'}`}
-                >
-                  <Text className={`text-xs ${selected ? 'font-ibm-bold text-[#365c2c]' : 'font-ibm text-slate-600'}`}>
-                    {bank.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+          <View className="bg-white rounded-3xl border border-slate-200 p-5 mt-4 shadow-sm">
+            <Text className="font-ibm-bold text-sm text-slate-800 mb-2">ธนาคาร</Text>
+            <View className="flex-row flex-wrap mb-4">
+              {BANKS.map((bank) => {
+                const selected = bank.code === bankCode;
+                return (
+                  <TouchableOpacity
+                    key={bank.code}
+                    onPress={() => setBankCode(bank.code)}
+                    className={`flex-row items-center rounded-full border px-3.5 py-2 mr-2 mb-2 ${selected ? 'border-plook-primary bg-plook-soft' : 'border-slate-200 bg-white'}`}
+                  >
+                    <View className={`w-2.5 h-2.5 rounded-full mr-2 ${selected ? 'bg-plook-primary' : 'bg-slate-300'}`} />
+                    <Text className={`text-xs ${selected ? 'font-ibm-bold text-plook-dark' : 'font-ibm text-slate-600'}`}>
+                      {bank.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text className="font-ibm-bold text-sm text-slate-800 mb-2">เลขบัญชี</Text>
+            <TextInput
+              value={accountNo}
+              onChangeText={(text) => setAccountNo(text.replace(/\D/g, '').slice(0, 15))}
+              placeholder="ตัวเลข 10–15 หลัก"
+              placeholderTextColor="#a0aec0"
+              keyboardType="number-pad"
+              maxLength={15}
+              className="bg-[#f8faf8] border border-slate-200 rounded-xl px-3.5 py-3 font-ibm-bold text-sm text-slate-800"
+            />
+
+            <Text className="font-ibm-bold text-sm text-slate-800 mt-4 mb-2">ชื่อบัญชี</Text>
+            <TextInput
+              value={accountName}
+              onChangeText={setAccountName}
+              placeholder="ชื่อ-นามสกุล ตรงกับสมุดบัญชี"
+              placeholderTextColor="#a0aec0"
+              className="bg-[#f8faf8] border border-slate-200 rounded-xl px-3.5 py-3 font-ibm-bold text-sm text-slate-800"
+            />
+
+            <Text className="font-ibm text-[11px] text-slate-400 mt-3 leading-4">
+              การเปลี่ยนบัญชีธนาคารต้องยืนยันตัวตนด้วยรหัส OTP ทางอีเมล
+            </Text>
           </View>
-
-          <Text className="font-ibm-bold text-sm text-slate-800 mt-4 mb-2">เลขบัญชี</Text>
-          <TextInput
-            value={accountNo}
-            onChangeText={(text) => setAccountNo(text.replace(/\D/g, '').slice(0, 15))}
-            placeholder="ตัวเลข 10–15 หลัก"
-            placeholderTextColor="#a0aec0"
-            keyboardType="number-pad"
-            maxLength={15}
-            className="bg-white border border-slate-200 rounded-xl px-3.5 py-3 font-ibm-bold text-sm text-slate-800"
-          />
-
-          <Text className="font-ibm-bold text-sm text-slate-800 mt-4 mb-2">ชื่อบัญชี</Text>
-          <TextInput
-            value={accountName}
-            onChangeText={setAccountName}
-            placeholder="ชื่อ-นามสกุล ตรงกับสมุดบัญชี"
-            placeholderTextColor="#a0aec0"
-            className="bg-white border border-slate-200 rounded-xl px-3.5 py-3 font-ibm-bold text-sm text-slate-800"
-          />
-
-          <Text className="font-ibm text-[11px] text-slate-400 mt-3 leading-4">
-            การเปลี่ยนบัญชีธนาคารต้องยืนยันตัวตนด้วยรหัส OTP ทางอีเมล
-          </Text>
 
           <TouchableOpacity
             onPress={handleSave}
             disabled={isSaving}
-            className={`mt-6 py-3.5 rounded-xl items-center ${isSaving ? 'bg-slate-300' : 'bg-[#5b8c4d]'}`}
+            className={`mt-6 py-3.5 rounded-2xl items-center shadow-sm ${isSaving ? 'bg-slate-300' : 'bg-plook-primary active:bg-plook-dark'}`}
           >
             {isSaving ? <ActivityIndicator size="small" color="#fff" /> : (
               <Text className="font-ibm-bold text-white text-sm">บันทึกบัญชี</Text>

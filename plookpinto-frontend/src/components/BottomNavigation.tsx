@@ -30,9 +30,9 @@ export default function BottomNavigation() {
 
   return (
     <View style={{
-      backgroundColor: '#fff',
+      backgroundColor: '#ffffff',
       borderTopWidth: 1,
-      borderTopColor: '#f0f0f0',
+      borderTopColor: '#E8F5E9',
       flexDirection: 'row',
       paddingBottom: 16,
       paddingTop: 10,
@@ -44,14 +44,14 @@ export default function BottomNavigation() {
             <FontAwesome
               name={tab.icon}
               size={22}
-              color={active ? '#5b8c4d' : '#94a3b8'}
+              color={active ? '#2E7D32' : '#7A9A7E'}
             />
             <Text
               style={{
                 fontFamily: active ? 'IBM-Bold' : 'IBM-Regular',
                 fontSize: 9,
                 marginTop: 3,
-                color: active ? '#5b8c4d' : '#94a3b8',
+                color: active ? '#2E7D32' : '#6A8B6E',
               }}
               numberOfLines={1}
             >
@@ -60,7 +60,7 @@ export default function BottomNavigation() {
             {active && (
               <View style={{
                 width: 4, height: 4, borderRadius: 2,
-                backgroundColor: '#5b8c4d', marginTop: 2,
+                backgroundColor: '#2E7D32', marginTop: 2,
               }} />
             )}
           </TouchableOpacity>

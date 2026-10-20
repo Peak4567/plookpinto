@@ -32,12 +32,12 @@ const ICON_OPTIONS: FAIcon[] = [
 ];
 
 const MOCK_CATEGORIES: Category[] = [
-  { id: '1', name: 'เสื้อผ้าและแฟชั่น', icon: 'tshirt', product_count: 342, is_active: true },
-  { id: '2', name: 'อาหารและเครื่องดื่ม', icon: 'cutlery', product_count: 218, is_active: true },
-  { id: '3', name: 'อิเล็กทรอนิกส์', icon: 'mobile', product_count: 156, is_active: true },
-  { id: '4', name: 'ของใช้ในบ้าน', icon: 'home', product_count: 290, is_active: true },
-  { id: '5', name: 'หนังสือและการศึกษา', icon: 'book', product_count: 88, is_active: false },
-  { id: '6', name: 'สัตว์เลี้ยง', icon: 'paw', product_count: 64, is_active: true },
+  { id: '1', name: 'ผักอินทรีย์และผักสด', icon: 'tshirt', product_count: 342, is_active: true },
+  { id: '2', name: 'ผลไม้ตามฤดูกาล', icon: 'cutlery', product_count: 218, is_active: true },
+  { id: '3', name: 'ธัญพืชและข้าวอินทรีย์', icon: 'mobile', product_count: 156, is_active: true },
+  { id: '4', name: 'สมุนไพรและเครื่องเทศ', icon: 'home', product_count: 290, is_active: true },
+  { id: '5', name: 'ไข่ไก่สดและผลิตภัณฑ์นม', icon: 'book', product_count: 88, is_active: false },
+  { id: '6', name: 'ต้นกล้าและเมล็ดพันธุ์', icon: 'paw', product_count: 64, is_active: true },
 ];
 
 export default function AdminCategoriesScreen() {

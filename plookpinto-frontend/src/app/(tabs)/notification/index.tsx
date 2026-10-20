@@ -44,6 +44,39 @@ const KIND_STYLE: Record<string, KindStyle> = {
 
 const DEFAULT_KIND_STYLE: KindStyle = { label: 'แจ้งเตือน', icon: 'bell-o', color: '#475569' };
 
+type CategoryKey = 'all' | 'orders' | 'benefits' | 'system';
+
+const CATEGORIES: { key: CategoryKey; label: string }[] = [
+  { key: 'all', label: 'ทั้งหมด' },
+  { key: 'orders', label: 'คำสั่งซื้อ' },
+  { key: 'benefits', label: 'สิทธิประโยชน์' },
+  { key: 'system', label: 'ระบบ' },
+];
+
+/** Client-side grouping for the category tabs; kinds not listed here (incl. announcements) fall under "ระบบ". */
+const KIND_CATEGORY: Record<string, Exclude<CategoryKey, 'all'>> = {
+  payment_confirmed: 'orders',
+  new_order: 'orders',
+  order_shipped: 'orders',
+  order_to_school: 'orders',
+  order_ready: 'orders',
+  order_unclaimed: 'orders',
+  order_completed: 'orders',
+  order_cancelled: 'orders',
+  pickup_reminder: 'orders',
+  pickup_postponed: 'orders',
+  return_decided: 'orders',
+  payout_sent: 'orders',
+  refund_sent: 'orders',
+  coupon: 'benefits',
+  promotion: 'benefits',
+  announcement: 'system',
+};
+
+function kindCategory(kind: string): Exclude<CategoryKey, 'all'> {
+  return KIND_CATEGORY[kind] ?? 'system';
+}
+
 function kindStyle(kind: string): KindStyle {
   return KIND_STYLE[kind] ?? DEFAULT_KIND_STYLE;
 }
@@ -73,6 +106,7 @@ export default function NotificationScreen() {
   const { unreadCount, refresh, setUnreadCount } = useInbox();
 
   const [filter, setFilter] = useState<FilterKey>('all');
+  const [category, setCategory] = useState<CategoryKey>('all');
   const [items, setItems] = useState<InboxItem[]>([]);
   const [nextBeforeId, setNextBeforeId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -168,7 +202,13 @@ export default function NotificationScreen() {
   };
 
   const now = Date.now();
-  const emptyText = filter === 'unread' ? 'ไม่มีรายการที่ยังไม่อ่าน' : 'ยังไม่มีการแจ้งเตือน';
+  const visibleItems = category === 'all' ? items : items.filter((i) => kindCategory(i.kind) === category);
+  const emptyText =
+    category !== 'all'
+      ? 'ไม่มีการแจ้งเตือนในหมวดนี้'
+      : filter === 'unread'
+        ? 'ไม่มีรายการที่ยังไม่อ่าน'
+        : 'ยังไม่มีการแจ้งเตือน';
 
   const renderItem = ({ item }: { item: InboxItem }) => {
     const style = kindStyle(item.kind);
@@ -242,6 +282,11 @@ export default function NotificationScreen() {
       <View className="py-16 items-center px-6">
         <FontAwesome name="bell-o" size={32} color="#cbd5e1" />
         <Text className="font-ibm-bold text-sm text-slate-500 mt-3">{emptyText}</Text>
+        {category !== 'all' && nextBeforeId !== null ? (
+          <TouchableOpacity onPress={onEndReached} accessibilityRole="button" className="mt-4 px-5 py-2.5 rounded-xl border border-[#5b8c4d]">
+            <Text className="font-ibm-bold text-xs text-[#5b8c4d]">โหลดรายการเก่ากว่า</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   };
@@ -298,6 +343,26 @@ export default function NotificationScreen() {
         })}
       </View>
 
+      {/* ─── หมวดหมู่ ─── */}
+      <View className="bg-white flex-row px-3 py-2 border-b border-slate-200">
+        {CATEGORIES.map((c) => {
+          const active = category === c.key;
+          return (
+            <TouchableOpacity
+              key={c.key}
+              onPress={() => setCategory(c.key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              className={`px-3 py-1.5 mr-2 rounded-full border ${
+                active ? 'bg-[#5b8c4d] border-[#5b8c4d]' : 'bg-white border-slate-200'
+              }`}
+            >
+              <Text className={`text-xs font-ibm-bold ${active ? 'text-white' : 'text-slate-500'}`}>{c.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       {error && items.length > 0 ? (
         <TouchableOpacity onPress={onRefresh} className="bg-red-50 px-4 py-2" accessibilityRole="button">
           <Text className="font-ibm text-xs text-red-600">{error} (แตะเพื่อลองใหม่)</Text>
@@ -306,7 +371,7 @@ export default function NotificationScreen() {
 
       {/* ─── รายการแจ้งเตือน ─── */}
       <FlatList
-        data={items}
+        data={visibleItems}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderItem}
         ListEmptyComponent={listEmpty}
@@ -320,7 +385,7 @@ export default function NotificationScreen() {
         onEndReached={onEndReached}
         onEndReachedThreshold={0.4}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#5b8c4d" colors={['#5b8c4d']} />}
-        contentContainerStyle={items.length === 0 ? { flexGrow: 1 } : { paddingBottom: 40 }}
+        contentContainerStyle={visibleItems.length === 0 ? { flexGrow: 1 } : { paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       />
     </View>

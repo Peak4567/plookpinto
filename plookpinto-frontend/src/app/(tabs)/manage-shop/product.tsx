@@ -3,7 +3,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Dimensions,
   Image,
   ScrollView,
@@ -11,15 +10,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import ProductSlideSheet from '../../../components/ProductSlideSheet';
 import { ReviewList } from '../../../components/ReviewList';
 import { StarRating } from '../../../components/StarRating';
-import { useCart } from '../../../context/CartContext';
 import { getProductReviews, type ReviewItem, type ReviewSummary } from '../../../lib/api/reviews';
 import { toThaiMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
-
-type AddToCartResult = { addedQty: number; blocked: boolean };
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
@@ -29,6 +26,7 @@ interface ProductData {
   price: number;
   image_url: string | null;
   shop_name: string | null;
+  shop_id?: number | null;
   stock?: number;
 }
 
@@ -44,7 +42,6 @@ export default function ProductDetailScreen() {
     image_url: string | string[];
     shop_name: string | string[];
   }>();
-  const { items: cartItems, addItem } = useCart();
 
   const id = firstParam(rawParams.id);
   const paramName = firstParam(rawParams.name);
@@ -63,8 +60,7 @@ export default function ProductDetailScreen() {
         }
       : null;
 
-  const [qty, setQty] = useState(1);
-  const [liked, setLiked] = useState(false);
+  const [sheetVisible, setSheetVisible] = useState(false);
   const [product, setProduct] = useState<ProductData | null>(buildParamProduct());
   const [isLoading, setIsLoading] = useState(!product);
   const [notFound, setNotFound] = useState(!product && !id);
@@ -94,7 +90,7 @@ export default function ProductDetailScreen() {
     (async () => {
       const { data, error } = await supabase
         .from('v_products_with_shop')
-        .select('id, name, price, image_url, shop_name, stock, status')
+        .select('id, name, price, image_url, shop_name, shop_id, stock, status')
         .eq('id', id)
         .maybeSingle();
 
@@ -114,6 +110,7 @@ export default function ProductDetailScreen() {
           price: Number(data.price),
           image_url: data.image_url,
           shop_name: data.shop_name,
+          shop_id: data.shop_id,
           stock: data.stock,
         });
         setNotFound(false);
@@ -182,7 +179,7 @@ export default function ProductDetailScreen() {
   if (isLoading && !product) {
     return (
       <View className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="small" color="#5b8c4d" />
+        <ActivityIndicator size="small" color="#2E7D32" />
       </View>
     );
   }
@@ -192,7 +189,7 @@ export default function ProductDetailScreen() {
       <View className="flex-1 bg-white items-center justify-center px-8">
         <FontAwesome name="exclamation-circle" size={40} color="#cbd5e1" />
         <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">ไม่พบสินค้า</Text>
-        <TouchableOpacity onPress={() => router.back()} className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl">
+        <TouchableOpacity onPress={() => router.back()} className="mt-5 bg-[#2E7D32] px-6 py-2.5 rounded-xl">
           <Text className="font-ibm-bold text-white text-sm">กลับ</Text>
         </TouchableOpacity>
       </View>
@@ -205,49 +202,10 @@ export default function ProductDetailScreen() {
   // While the fresh row hasn't loaded (still loading or last fetch failed),
   // stock/status are unknown — block adding to cart entirely.
   const actionsDisabled = !freshLoaded || isOutOfStock;
-
-  const handleAddToCart = (): AddToCartResult => {
-    if (!freshLoaded) {
-      Alert.alert('กำลังโหลดข้อมูลสินค้า', 'กรุณารอสักครู่แล้วลองใหม่');
-      return { addedQty: 0, blocked: true };
-    }
-
-    if (typeof stock === 'number' && stock <= 0) {
-      Alert.alert('สินค้าหมด', 'ขออภัย สินค้านี้หมดสต็อกแล้ว');
-      return { addedQty: 0, blocked: true };
-    }
-
-    if (typeof stock === 'number') {
-      const alreadyInCart = cartItems.find((i) => i.product_id === product.id)?.qty ?? 0;
-      const available = stock - alreadyInCart;
-      if (qty > available) {
-        Alert.alert(
-          'สินค้าในสต็อกไม่พอ',
-          available > 0
-            ? `สินค้าในสต็อกไม่พอ (เพิ่มได้อีก ${available} ชิ้น)`
-            : 'คุณเพิ่มสินค้านี้ในตะกร้าครบจำนวนสต็อกที่มีแล้ว'
-        );
-        return { addedQty: 0, blocked: true };
-      }
-    }
-
-    let addedQty = 0;
-    for (let i = 0; i < qty; i++) {
-      const ok = addItem({
-        product_id: product.id,
-        name: product.name,
-        price: product.price,
-        image_url: product.image_url,
-        maxQty: stock,
-      });
-      if (!ok) break;
-      addedQty++;
-    }
-    return { addedQty, blocked: false };
-  };
+  const shopId = typeof product.shop_id === 'number' ? product.shop_id : null;
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1 bg-[#F1F8F2]">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
 
         {/* ── Product Image ── */}
@@ -267,9 +225,10 @@ export default function ProductDetailScreen() {
               <FontAwesome name="image" size={36} color="#b1c2a3" />
             </View>
           )}
-          {/* Back */}
           <TouchableOpacity
             onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="ย้อนกลับ"
             style={{
               position: 'absolute', top: 48, left: 16,
               backgroundColor: 'rgba(0,0,0,0.3)',
@@ -279,9 +238,10 @@ export default function ProductDetailScreen() {
           >
             <FontAwesome name="arrow-left" size={15} color="#fff" />
           </TouchableOpacity>
-          {/* Like */}
           <TouchableOpacity
-            onPress={() => setLiked((l) => !l)}
+            onPress={() => router.push('/(tabs)/cart')}
+            accessibilityRole="button"
+            accessibilityLabel="ตะกร้าสินค้า"
             style={{
               position: 'absolute', top: 48, right: 16,
               backgroundColor: 'rgba(0,0,0,0.3)',
@@ -289,22 +249,16 @@ export default function ProductDetailScreen() {
               alignItems: 'center', justifyContent: 'center',
             }}
           >
-            <FontAwesome
-              name={liked ? 'heart' : 'heart-o'}
-              size={15}
-              color={liked ? '#ef4444' : '#fff'}
-            />
+            <FontAwesome name="shopping-basket" size={15} color="#fff" />
           </TouchableOpacity>
         </View>
 
-        {/* ── Product Info ── */}
-        <View className="px-4 pt-4 pb-3 bg-white">
-          <Text className="font-ibm-bold text-slate-800 text-lg leading-6">{product.name}</Text>
+        {/* ── Price & Name ── */}
+        <View className="px-4 pt-4 pb-3 bg-white mb-2">
+          <Text className="font-ibm-bold text-[#2E7D32] text-2xl">฿{price.toLocaleString()}</Text>
+          <Text className="font-ibm-bold text-[#1B5E20] text-base leading-6 mt-1">{product.name}</Text>
 
-          <View className="flex-row items-center justify-between mt-2">
-            <Text className="font-ibm-bold text-[#5b8c4d] text-2xl">
-              ฿{price.toLocaleString()}
-            </Text>
+          <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-[#F1F8F2]">
             {reviewSummary && reviewSummary.count > 0 && reviewSummary.avg_rating !== null ? (
               <View className="flex-row items-center" style={{ gap: 4 }}>
                 <StarRating value={reviewSummary.avg_rating} size={12} />
@@ -314,64 +268,41 @@ export default function ProductDetailScreen() {
             ) : (
               <Text className="font-ibm text-slate-400 text-xs">ยังไม่มีรีวิว</Text>
             )}
-          </View>
-
-          {/* Tags */}
-          <View className="flex-row mt-3" style={{ gap: 6 }}>
-            {['ออร์แกนิก', 'ส่งฟรี', 'สินค้าสด'].map((tag) => (
-              <View key={tag} className="bg-[#f5f5f5] rounded-full px-3 py-1">
-                <Text className="font-ibm text-slate-500 text-[10px]">{tag}</Text>
-              </View>
-            ))}
+            {typeof stock === 'number' && (
+              <Text className={`font-ibm text-xs ${stock > 0 ? 'text-[#2E7D32]' : 'text-red-500'}`}>
+                {stock > 0 ? `คงเหลือ ${stock} ชิ้น` : 'สินค้าหมด'}
+              </Text>
+            )}
           </View>
         </View>
-
-        <View className="h-2 bg-[#f5f5f5]" />
 
         {/* ── Shop ── */}
         <TouchableOpacity
-          onPress={() => router.back()}
-          className="bg-white px-4 py-3 flex-row items-center"
+          onPress={() =>
+            shopId !== null
+              ? router.push({ pathname: '/(tabs)/manage-shop', params: { shop_id: String(shopId) } })
+              : router.back()
+          }
+          accessibilityRole="button"
+          accessibilityLabel={`ไปที่ร้าน ${product.shop_name ?? 'ร้านค้า'}`}
+          className="bg-white px-4 py-3 flex-row items-center mb-2"
         >
-          <View className="w-9 h-9 rounded-full bg-[#eaf4e2] items-center justify-center mr-3">
-            <Text style={{ fontSize: 16 }}>🌱</Text>
+          <View className="w-10 h-10 rounded-full bg-[#E8F5E9] items-center justify-center mr-3">
+            <FontAwesome name="leaf" size={17} color="#2E7D32" />
           </View>
           <View className="flex-1">
-            <Text className="font-ibm-bold text-slate-700 text-sm">{product.shop_name ?? 'ร้านค้า'}</Text>
+            <Text className="font-ibm-bold text-[#1B5E20] text-sm">{product.shop_name ?? 'ร้านค้า'}</Text>
           </View>
-          <FontAwesome name="chevron-right" size={12} color="#94a3b8" />
+          <Text className="font-ibm text-[#2E7D32] text-xs mr-2">ไปที่ร้านค้า</Text>
+          <FontAwesome name="chevron-right" size={12} color="#2E7D32" />
         </TouchableOpacity>
 
-        <View className="h-2 bg-[#f5f5f5]" />
-
-        {/* ── Description ── */}
-        <View className="bg-white px-4 py-4">
-          <Text className="font-ibm-bold text-slate-800 text-sm mb-2">รายละเอียดสินค้า</Text>
-          <Text className="font-ibm text-slate-500 text-sm leading-6">
-            สินค้าเกษตรคุณภาพสูงจากร้านปลูกปิ่นโต คัดสรรจากเกษตรกรออร์แกนิกโดยตรง
-            ปลอดสารพิษ ปลอดภัยสำหรับทุกคนในครอบครัว ส่งตรงถึงบ้านภายใน 1–2 วัน
-          </Text>
-
-          <View className="mt-4" style={{ gap: 8 }}>
-            {[
-              { icon: 'leaf',       text: 'ปลอดสารพิษ 100%' },
-              { icon: 'truck',      text: 'จัดส่งภายใน 1–2 วัน' },
-              { icon: 'refresh',    text: 'คืนสินค้าได้ภายใน 7 วัน' },
-              { icon: 'check-circle', text: 'รับประกันความสด' },
-            ].map((item) => (
-              <View key={item.text} className="flex-row items-center">
-                <FontAwesome name={item.icon as any} size={13} color="#5b8c4d" />
-                <Text className="font-ibm text-slate-500 text-sm ml-3">{item.text}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <View className="h-2 bg-[#f5f5f5]" />
-
         {/* ── Reviews ── */}
-        <View className="bg-[#f8f9fa] px-4 py-4">
-          <Text className="font-ibm-bold text-slate-800 text-sm mb-3">รีวิวจากผู้ซื้อ</Text>
+        <View className="bg-white px-4 py-4">
+          <View className="flex-row items-center mb-3">
+            <View className="w-1 h-4 bg-[#2E7D32] rounded-sm mr-2" />
+            <Text className="font-ibm-bold text-[#1B5E20] text-sm">รีวิวจากผู้ซื้อ</Text>
+          </View>
           <ReviewList
             summary={reviewSummary}
             items={reviewItems}
@@ -388,32 +319,12 @@ export default function ProductDetailScreen() {
           />
         </View>
 
-        {/* ── Quantity ── */}
-        <View className="bg-white px-4 py-4 flex-row items-center justify-between">
-          <Text className="font-ibm-bold text-slate-700 text-sm">จำนวน</Text>
-          <View className="flex-row items-center" style={{ gap: 16 }}>
-            <TouchableOpacity
-              onPress={() => setQty((q) => Math.max(1, q - 1))}
-              className="w-8 h-8 rounded-full bg-[#f5f5f5] items-center justify-center"
-            >
-              <FontAwesome name="minus" size={11} color="#475569" />
-            </TouchableOpacity>
-            <Text className="font-ibm-bold text-slate-800 text-base w-6 text-center">{qty}</Text>
-            <TouchableOpacity
-              onPress={() => setQty((q) => q + 1)}
-              className="w-8 h-8 rounded-full bg-[#f5f5f5] items-center justify-center"
-            >
-              <FontAwesome name="plus" size={11} color="#5b8c4d" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
       </ScrollView>
 
       {/* ── Bottom Action ── */}
       <View
         className="bg-white px-4 pt-3 pb-8"
-        style={{ borderTopWidth: 1, borderTopColor: '#f0f0f0' }}
+        style={{ borderTopWidth: 1, borderTopColor: '#E8F2E8' }}
       >
         {fetchFailed && (
           <TouchableOpacity
@@ -427,30 +338,23 @@ export default function ProductDetailScreen() {
         )}
         <View className="flex-row" style={{ gap: 10 }}>
           <TouchableOpacity
-            className="flex-1 py-3 rounded-xl bg-[#f5f5f5] items-center"
+            className="flex-1 py-3 rounded-xl bg-[#E8F5E9] border border-[#2E7D32] items-center flex-row justify-center"
             disabled={actionsDisabled}
             style={actionsDisabled ? { opacity: 0.5 } : undefined}
-            onPress={() => {
-              const { addedQty } = handleAddToCart();
-              if (addedQty > 0) {
-                Alert.alert('เพิ่มลงตะกร้าแล้ว', `${product.name} x${addedQty}`);
-              }
-            }}
+            accessibilityRole="button"
+            onPress={() => setSheetVisible(true)}
           >
-            <Text className="font-ibm-bold text-[#5b8c4d] text-sm">
+            <FontAwesome name="cart-plus" size={15} color="#2E7D32" />
+            <Text className="font-ibm-bold text-[#2E7D32] text-sm ml-2">
               {isOutOfStock ? 'สินค้าหมด' : 'เพิ่มลงตะกร้า'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            className="flex-1 py-3 rounded-xl bg-[#5b8c4d] items-center"
+            className="flex-1 py-3 rounded-xl bg-[#2E7D32] items-center"
             disabled={actionsDisabled}
             style={actionsDisabled ? { opacity: 0.5 } : undefined}
-            onPress={() => {
-              const { addedQty } = handleAddToCart();
-              if (addedQty >= qty) {
-                router.push('/cart');
-              }
-            }}
+            accessibilityRole="button"
+            onPress={() => setSheetVisible(true)}
           >
             <Text className="font-ibm-bold text-white text-sm">
               {isOutOfStock ? 'สินค้าหมด' : 'ซื้อเลย'}
@@ -458,6 +362,23 @@ export default function ProductDetailScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
+      {freshLoaded && (
+        <ProductSlideSheet
+          visible={sheetVisible}
+          product={{
+            id: product.id,
+            name: product.name,
+            price: product.price,
+            image_url: product.image_url,
+            stock: product.stock,
+            shop_name: product.shop_name,
+            shop_id: product.shop_id,
+          }}
+          onClose={() => setSheetVisible(false)}
+          hideDetailLink
+        />
+      )}
     </View>
   );
 }

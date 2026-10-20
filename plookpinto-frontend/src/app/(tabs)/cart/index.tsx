@@ -56,11 +56,11 @@ function DeliveryOption({
       activeOpacity={0.8}
       accessibilityRole="radio"
       accessibilityState={{ selected, disabled }}
-      className={`flex-1 rounded-xl border p-3 ${selected ? 'border-[#5b8c4d] bg-[#f1f5f2]' : 'border-slate-200 bg-white'} ${disabled ? 'opacity-50' : ''}`}
+      className={`flex-1 rounded-xl border p-3 ${selected ? 'border-[#2E7D32] bg-[#E8F5E9]' : 'border-slate-200 bg-white'} ${disabled ? 'opacity-50' : ''}`}
     >
       <View className="flex-row items-center justify-between mb-2">
-        <FontAwesome name={method === 'home' ? 'truck' : 'graduation-cap'} size={16} color={selected ? '#5b8c4d' : '#94a3b8'} />
-        <FontAwesome name={selected ? 'dot-circle-o' : 'circle-o'} size={16} color={selected ? '#5b8c4d' : '#cbd5e1'} />
+        <FontAwesome name={method === 'home' ? 'truck' : 'graduation-cap'} size={16} color={selected ? '#2E7D32' : '#94a3b8'} />
+        <FontAwesome name={selected ? 'dot-circle-o' : 'circle-o'} size={16} color={selected ? '#2E7D32' : '#cbd5e1'} />
       </View>
       <Text className="font-ibm-bold text-xs text-slate-800">{DELIVERY_METHOD_LABEL[method]}</Text>
       <Text className="font-ibm text-[10px] text-slate-500 mt-1 leading-4">{subtitle}</Text>
@@ -398,18 +398,29 @@ export default function CartScreen() {
   };
 
   return (
-    <View className="flex-1 bg-white">
-      <View className="pt-14 pb-3 px-4 flex-row items-center bg-white border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="mr-3">
-          <FontAwesome name="arrow-left" size={18} color="#5b8c4d" />
-        </TouchableOpacity>
-        <Text className="font-ibm-bold text-slate-800 text-base">ตะกร้าสินค้า</Text>
+    <View className="flex-1 bg-[#F1F8F2]">
+      <View className="pt-12 pb-3 px-4 flex-row items-center justify-between bg-white border-b border-[#E8F5E9]">
+        <View className="flex-row items-center">
+          <TouchableOpacity onPress={() => router.back()} className="mr-3 p-1">
+            <FontAwesome name="arrow-left" size={18} color="#2E7D32" />
+          </TouchableOpacity>
+          <Text className="font-ibm-bold text-slate-800 text-base">
+            ตะกร้าสินค้า{items.length > 0 ? ` (${items.length})` : ''}
+          </Text>
+        </View>
+        {items.length > 0 && (
+          <TouchableOpacity onPress={() => router.push('/(tabs)/home')} accessibilityRole="link">
+            <Text className="font-ibm text-xs text-[#2E7D32]">เลือกสินค้าเพิ่ม</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {items.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-8">
-          <FontAwesome name="shopping-basket" size={56} color="#d1d5db" />
-          <Text className="font-ibm-bold text-slate-700 text-base mt-5 mb-2">
+        <View className="flex-1 items-center justify-center px-8 bg-white">
+          <View className="w-24 h-24 rounded-full bg-[#E8F5E9] border border-[#C8E6C9] items-center justify-center mb-5">
+            <FontAwesome name="shopping-basket" size={40} color="#2E7D32" />
+          </View>
+          <Text className="font-ibm-bold text-slate-700 text-base mb-2">
             ตะกร้าของคุณยังว่างอยู่
           </Text>
           <Text className="font-ibm text-slate-400 text-sm text-center leading-5">
@@ -417,17 +428,17 @@ export default function CartScreen() {
           </Text>
           <TouchableOpacity
             onPress={() => router.push('/(tabs)/home')}
-            className="mt-8 bg-[#5b8c4d] px-8 py-3 rounded-xl"
+            className="mt-8 bg-[#2E7D32] px-8 py-3 rounded-full"
           >
             <Text className="font-ibm-bold text-white text-sm">เลือกสินค้า</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <>
-          <ScrollView className="flex-1 bg-[#f8f9fa]" contentContainerStyle={{ padding: 16, paddingBottom: 20 }}>
+          <ScrollView className="flex-1" contentContainerStyle={{ padding: 12, paddingBottom: 20 }}>
             {items.map((item) => (
-              <View key={item.product_id} className="bg-white rounded-xl border border-slate-200 p-3 mb-3 flex-row items-center">
-                <View className="w-16 h-16 rounded-xl bg-slate-100 overflow-hidden mr-3">
+              <View key={item.product_id} className="bg-white rounded-xl border border-[#E8F2E8] p-3 mb-3 flex-row items-center">
+                <View className="w-[72px] h-[72px] rounded-lg bg-slate-100 overflow-hidden mr-3">
                   {item.image_url ? (
                     <Image source={{ uri: item.image_url }} className="w-full h-full" resizeMode="cover" />
                   ) : (
@@ -437,32 +448,34 @@ export default function CartScreen() {
                   )}
                 </View>
                 <View className="flex-1">
-                  <Text className="font-ibm-bold text-slate-800 text-xs" numberOfLines={1}>{item.name}</Text>
-                  <Text className="font-ibm-bold text-[#5b8c4d] text-sm mt-1">฿{item.price.toLocaleString()}</Text>
-                  <View className="flex-row items-center mt-2">
+                  <Text className="font-ibm-bold text-slate-800 text-xs leading-4" numberOfLines={2}>{item.name}</Text>
+                  <Text className="font-ibm-bold text-[#2E7D32] text-sm mt-1">฿{item.price.toLocaleString()}</Text>
+                  <View className="flex-row items-center mt-2 self-start border border-[#C8E6C9] rounded-lg overflow-hidden">
                     <TouchableOpacity
                       onPress={() => setQty(item.product_id, item.qty - 1)}
-                      className="w-7 h-7 items-center justify-center border border-slate-200 rounded-xl"
+                      className="w-7 h-7 items-center justify-center bg-[#F1F8F2]"
                     >
-                      <FontAwesome name="minus" size={10} color="#5b8c4d" />
+                      <FontAwesome name="minus" size={10} color="#2E7D32" />
                     </TouchableOpacity>
-                    <Text className="font-ibm-bold text-slate-800 text-xs mx-3">{item.qty}</Text>
+                    <View className="min-w-[32px] h-7 items-center justify-center bg-white border-x border-[#C8E6C9]">
+                      <Text className="font-ibm-bold text-slate-800 text-xs">{item.qty}</Text>
+                    </View>
                     <TouchableOpacity
                       onPress={() => setQty(item.product_id, item.qty + 1)}
-                      className="w-7 h-7 items-center justify-center border border-slate-200 rounded-xl"
+                      className="w-7 h-7 items-center justify-center bg-[#F1F8F2]"
                     >
-                      <FontAwesome name="plus" size={10} color="#5b8c4d" />
+                      <FontAwesome name="plus" size={10} color="#2E7D32" />
                     </TouchableOpacity>
                   </View>
                 </View>
                 <TouchableOpacity onPress={() => removeItem(item.product_id)} className="p-2">
-                  <FontAwesome name="trash-o" size={16} color="#ef4444" />
+                  <FontAwesome name="trash-o" size={16} color="#94a3b8" />
                 </TouchableOpacity>
               </View>
             ))}
 
-            <View className="bg-white rounded-xl border border-slate-200 p-3 flex-row items-center mt-1">
-              <FontAwesome name="tag" size={14} color="#d97706" />
+            <View className="bg-white rounded-xl border border-[#E8F2E8] p-3 flex-row items-center mt-1">
+              <FontAwesome name="tag" size={14} color="#2E7D32" />
               <TextInput
                 value={promoCode}
                 onChangeText={setPromoCode}
@@ -474,7 +487,7 @@ export default function CartScreen() {
               <TouchableOpacity
                 onPress={handleApplyPromo}
                 disabled={isApplyingPromo}
-                className="bg-[#5b8c4d] rounded-xl px-3 py-1.5"
+                className="bg-[#2E7D32] rounded-xl px-3 py-1.5"
               >
                 {isApplyingPromo ? <ActivityIndicator size="small" color="#fff" /> : (
                   <Text className="font-ibm-bold text-white text-xs">ใช้โค้ด</Text>
@@ -487,8 +500,8 @@ export default function CartScreen() {
               className="flex-row items-center justify-between px-1 py-2.5"
             >
               <View className="flex-row items-center">
-                <FontAwesome name="ticket" size={13} color="#5b8c4d" />
-                <Text className="font-ibm-bold text-xs text-[#5b8c4d] ml-2">คูปองของฉัน</Text>
+                <FontAwesome name="ticket" size={13} color="#2E7D32" />
+                <Text className="font-ibm-bold text-xs text-[#2E7D32] ml-2">คูปองของฉัน</Text>
               </View>
               <FontAwesome name="chevron-right" size={11} color="#cbd5e1" />
             </TouchableOpacity>
@@ -525,18 +538,18 @@ export default function CartScreen() {
             )}
 
             {deliveryMethod === 'home' && (
-              <View className="bg-white rounded-xl border border-slate-200 p-3 mt-3">
+              <View className="bg-white rounded-xl border border-[#E8F2E8] p-3 mt-3">
                 <View className="flex-row items-center justify-between mb-2">
                   <View className="flex-row items-center">
-                    <FontAwesome name="map-marker" size={14} color="#5b8c4d" />
+                    <FontAwesome name="map-marker" size={14} color="#2E7D32" />
                     <Text className="font-ibm-bold text-xs text-slate-800 ml-2">ที่อยู่จัดส่ง</Text>
                   </View>
                   <TouchableOpacity onPress={() => router.push('/account/edit-address')}>
-                    <Text className="font-ibm-bold text-[11px] text-[#5b8c4d]">แก้ไขที่อยู่</Text>
+                    <Text className="font-ibm-bold text-[11px] text-[#2E7D32]">แก้ไขที่อยู่</Text>
                   </TouchableOpacity>
                 </View>
                 {isAddressLoading ? (
-                  <ActivityIndicator size="small" color="#5b8c4d" />
+                  <ActivityIndicator size="small" color="#2E7D32" />
                 ) : shippingAddress ? (
                   <Text className="font-ibm text-xs text-slate-600 leading-5">{shippingAddress}</Text>
                 ) : (
@@ -546,7 +559,7 @@ export default function CartScreen() {
             )}
           </ScrollView>
 
-          <View className="bg-white border-t border-slate-100 px-4 pt-3 pb-8">
+          <View className="bg-white border-t border-[#E8F2E8] px-4 pt-3 pb-8">
             <View className="flex-row justify-between mb-1">
               <Text className="font-ibm text-slate-500 text-xs">ยอดรวมสินค้า</Text>
               <Text className="font-ibm-bold text-slate-700 text-xs">฿{subtotal.toLocaleString()}</Text>
@@ -573,12 +586,12 @@ export default function CartScreen() {
             </View>
             <View className="flex-row justify-between items-center mb-3 mt-1 pt-2 border-t border-slate-100">
               <Text className="font-ibm-bold text-slate-800 text-sm">ยอดชำระทั้งหมด</Text>
-              <Text className="font-ibm-bold text-[#5b8c4d] text-lg">฿{total.toLocaleString()}</Text>
+              <Text className="font-ibm-bold text-[#2E7D32] text-lg">฿{total.toLocaleString()}</Text>
             </View>
             <TouchableOpacity
               onPress={handleCheckout}
               disabled={isCheckingOut}
-              className="bg-[#5b8c4d] py-3.5 rounded-xl items-center flex-row justify-center"
+              className="bg-[#2E7D32] py-3.5 rounded-xl items-center flex-row justify-center"
             >
               {isCheckingOut ? <ActivityIndicator size="small" color="#fff" /> : (
                 <>
