@@ -15,6 +15,7 @@ import BottomNavigation from '../../../components/BottomNavigation';
 import ProductSlideSheet from '../../../components/ProductSlideSheet';
 import { StarRating } from '../../../components/StarRating';
 import { useAuth } from '../../../context/AuthContext';
+import { listProducts } from '../../../lib/api/products';
 import { getShopRatingSummary, type ReviewSummary } from '../../../lib/api/reviews';
 import { toThaiMessage } from '../../../lib/errors';
 import { openProductDetail } from '../../../lib/navigation';
@@ -50,6 +51,7 @@ export default function PlookPintoShopScreen() {
   const paramShopId = Number(firstParam(rawParams.shop_id)) || null;
 
   const [shops, setShops] = useState<Shop[]>([]);
+  const [shopsLoaded, setShopsLoaded] = useState(false);
   const [selectedShopId, setSelectedShopId] = useState<number | null>(paramShopId);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,31 +69,39 @@ export default function PlookPintoShopScreen() {
   }, [paramShopId]);
 
   useEffect(() => {
+    let active = true;
     (async () => {
-      const { data, error } = await supabase
-        .from('shops')
-        .select('id, shop_name, category, description')
-        .eq('status', 'approved')
-        .limit(100);
-      if (!error && Array.isArray(data)) setShops(data as unknown as Shop[]);
+      try {
+        const { data, error } = await supabase
+          .from('shops')
+          .select('id, shop_name, category, description')
+          .eq('status', 'approved')
+          .limit(100);
+        if (active && !error && Array.isArray(data)) setShops(data as unknown as Shop[]);
+      } finally {
+        if (active) setShopsLoaded(true);
+      }
     })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
+    // Wait for the shop list: the fallback path filters by shop_name when the
+    // database view has no shop_id yet (see lib/api/products.ts).
+    if (!shopsLoaded) return;
     const reqId = ++productsReqRef.current;
     setLoading(true);
     setLoadFailed(false);
     (async () => {
-      let query = supabase
-        .from('v_products_with_shop')
-        .select('id, name, price, image_url, sold, stock, shop_name, shop_id')
-        .eq('status', 'อนุมัติ');
-      if (selectedShopId !== null) query = query.eq('shop_id', selectedShopId);
-      const { data, error } = await query
-        .order('is_promoted', { ascending: false })
-        .order('sold', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(100);
+      const { data, error } = await listProducts({
+        columns: ['id', 'name', 'price', 'image_url', 'sold', 'stock', 'shop_name', 'shop_id'],
+        shopIds: selectedShopId !== null ? [selectedShopId] : null,
+        shops,
+        orderByPopularity: true,
+        limit: 100,
+      });
       if (reqId !== productsReqRef.current) return;
       if (error || !data) {
         setProducts([]);
@@ -101,7 +111,7 @@ export default function PlookPintoShopScreen() {
       }
       setLoading(false);
     })();
-  }, [selectedShopId, retryKey]);
+  }, [selectedShopId, retryKey, shopsLoaded]);
 
   useEffect(() => {
     setRatingSummary(null);

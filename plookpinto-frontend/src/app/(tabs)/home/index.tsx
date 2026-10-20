@@ -14,6 +14,7 @@ import {
 import BottomNavigation from '../../../components/BottomNavigation';
 import Header from '../../../components/Header';
 import ProductSlideSheet from '../../../components/ProductSlideSheet';
+import { listProducts } from '../../../lib/api/products';
 import { getShopRatings } from '../../../lib/api/reviews';
 import { openProductDetail } from '../../../lib/navigation';
 import { getPublicSettings } from '../../../lib/settings';
@@ -166,19 +167,17 @@ export default function HomeScreen() {
     setLoading(true);
     (async () => {
       try {
-        let query = supabase
-          .from('v_products_with_shop')
-          .select('id, name, price, image_url, sold, stock, shop_name, shop_id')
-          .eq('status', 'อนุมัติ');
-        if (selectedCategory !== ALL_CATEGORY) {
-          const shopIds = shops.filter((s) => s.category?.trim() === selectedCategory).map((s) => s.id);
-          query = query.in('shop_id', shopIds);
-        }
-        const { data, error } = await query
-          .order('is_promoted', { ascending: false })
-          .order('sold', { ascending: false })
-          .order('created_at', { ascending: false })
-          .limit(20);
+        const shopIds =
+          selectedCategory === ALL_CATEGORY
+            ? null
+            : shops.filter((s) => s.category?.trim() === selectedCategory).map((s) => s.id);
+        const { data, error } = await listProducts({
+          columns: ['id', 'name', 'price', 'image_url', 'sold', 'stock', 'shop_name', 'shop_id'],
+          shopIds,
+          shops,
+          orderByPopularity: true,
+          limit: 20,
+        });
         if (reqId !== productsReqRef.current) return;
         setProducts(!error && data ? (data as unknown as Product[]) : []);
       } catch {

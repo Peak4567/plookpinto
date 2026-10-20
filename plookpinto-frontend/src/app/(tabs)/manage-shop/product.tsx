@@ -13,9 +13,9 @@ import {
 import ProductSlideSheet from '../../../components/ProductSlideSheet';
 import { ReviewList } from '../../../components/ReviewList';
 import { StarRating } from '../../../components/StarRating';
+import { getProductById } from '../../../lib/api/products';
 import { getProductReviews, type ReviewItem, type ReviewSummary } from '../../../lib/api/reviews';
 import { toThaiMessage } from '../../../lib/errors';
-import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -88,11 +88,16 @@ export default function ProductDetailScreen() {
     setIsLoading(!paramProduct);
 
     (async () => {
-      const { data, error } = await supabase
-        .from('v_products_with_shop')
-        .select('id, name, price, image_url, shop_name, shop_id, stock, status')
-        .eq('id', id)
-        .maybeSingle();
+      const { data, error } = await getProductById(id, [
+        'id',
+        'name',
+        'price',
+        'image_url',
+        'shop_name',
+        'shop_id',
+        'stock',
+        'status',
+      ]);
 
       if (!isActive) return;
 
@@ -109,9 +114,9 @@ export default function ProductDetailScreen() {
           name: data.name,
           price: Number(data.price),
           image_url: data.image_url,
-          shop_name: data.shop_name,
-          shop_id: data.shop_id,
-          stock: data.stock,
+          shop_name: data.shop_name ?? null,
+          shop_id: data.shop_id ?? null,
+          stock: data.stock ?? undefined,
         });
         setNotFound(false);
         setFreshLoaded(true);
