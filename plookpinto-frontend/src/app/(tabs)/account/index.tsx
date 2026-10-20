@@ -6,6 +6,7 @@ import BottomNavigation from '../../../components/BottomNavigation';
 import { useAuth } from '../../../context/AuthContext';
 import { useInbox } from '../../../context/InboxContext';
 import { useAppUpdate } from '../../../lib/appUpdate';
+import { ORDER_STATUS_TAB } from '../../../lib/shipping';
 import { supabase } from '../../../lib/supabase';
 
 const ROLE_LABEL: Record<string, string> = {
@@ -16,18 +17,7 @@ const ROLE_LABEL: Record<string, string> = {
 
 type PurchaseTab = 'pending' | 'toShip' | 'toReceive' | 'toRate';
 
-// ต้องตรงกับแท็บใน history/index.tsx (STATUS_TO_TAB) เพื่อให้ตัวเลขเท่ากับรายการที่เห็นในแท็บนั้น
-const STATUS_TO_TAB: Record<string, string> = {
-  pending_payment: 'pending',
-  paid: 'toShip',
-  preparing: 'toShip',
-  shipped: 'toReceive',
-  to_school: 'toReceive',
-  ready_for_pickup: 'pickup',
-  unclaimed: 'pickup',
-  completed: 'toRate',
-  cancelled: 'other',
-};
+// ใช้ ORDER_STATUS_TAB ร่วมกับ history/index.tsx เพื่อให้ตัวเลขเท่ากับรายการที่เห็นในแท็บนั้น
 
 const PURCHASE_SHORTCUTS: { id: PurchaseTab; title: string; icon: any }[] = [
   { id: 'pending', title: 'ที่ต้องชำระ', icon: 'credit-card' },
@@ -64,7 +54,7 @@ export default function AccountScreen() {
         if (cancelled || error || !Array.isArray(data)) return;
         const next: Record<string, number> = {};
         for (const row of data as { status: string }[]) {
-          const tab = STATUS_TO_TAB[row.status];
+          const tab = ORDER_STATUS_TAB[row.status];
           if (tab) next[tab] = (next[tab] ?? 0) + 1;
         }
         setCounts(next);

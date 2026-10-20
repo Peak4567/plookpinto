@@ -17,6 +17,7 @@ import {
   isAwaitingHandover,
   ORDER_STATUS_COLOR,
   ORDER_STATUS_LABEL,
+  ORDER_STATUS_TAB,
   type OrderStatus,
   RETURN_STATUS_LABEL,
   type ReturnStatus,
@@ -34,18 +35,6 @@ const TABS = [
   { id: 'other', title: 'อื่นๆ' },
 ];
 
-// สถานะจริงจากระบบแมปเข้ากับแท็บฝั่งผู้ซื้อ
-const STATUS_TO_TAB: Record<string, string> = {
-  pending_payment: 'pending',
-  paid: 'toShip',
-  preparing: 'toShip',
-  shipped: 'toReceive',
-  to_school: 'toReceive',
-  ready_for_pickup: 'pickup',
-  unclaimed: 'pickup',
-  completed: 'toRate',
-  cancelled: 'other',
-};
 /** แท็บ "รอรับ" ครอบคลุมออเดอร์รับที่โรงเรียนที่พร้อมรับและค้างรับ (ดู PORT-V3-PLAN §8.2) */
 const PICKUP_TAB_STATUSES: string[] = ['ready_for_pickup', 'unclaimed'];
 const STATUS_LABEL: Record<string, string> = ORDER_STATUS_LABEL;
@@ -175,7 +164,7 @@ export default function OrderHistoryScreen() {
   const filtered = orders.filter((order) => {
     if (activeTab === 'all') return true;
     if (activeTab === 'pickup') return PICKUP_TAB_STATUSES.includes(order.status);
-    return STATUS_TO_TAB[order.status] === activeTab;
+    return ORDER_STATUS_TAB[order.status] === activeTab;
   });
 
   return (

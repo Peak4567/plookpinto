@@ -21,6 +21,22 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   cancelled: 'ยกเลิกแล้ว',
 };
 
+/** แท็บฝั่งผู้ซื้อที่ใช้จัดกลุ่มสถานะจริง (หน้าบัญชี + หน้าประวัติคำสั่งซื้อ). */
+export type OrderStatusTab = 'pending' | 'toShip' | 'toReceive' | 'pickup' | 'toRate' | 'other';
+
+/** สถานะจริง -> แท็บผู้ซื้อ. ใช้ร่วมกันทั้ง account/index.tsx และ history/index.tsx. */
+export const ORDER_STATUS_TAB: Record<string, OrderStatusTab> = {
+  pending_payment: 'pending',
+  paid: 'toShip',
+  preparing: 'toShip',
+  shipped: 'toReceive',
+  to_school: 'toReceive',
+  ready_for_pickup: 'pickup',
+  unclaimed: 'pickup',
+  completed: 'toRate',
+  cancelled: 'other',
+};
+
 export const ORDER_STATUS_COLOR: Record<OrderStatus, { color: string; bg: string }> = {
   pending_payment: { color: '#64748b', bg: '#f1f5f9' },
   paid: { color: '#2563eb', bg: '#eff6ff' },

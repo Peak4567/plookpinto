@@ -21,23 +21,23 @@ interface Category {
 }
 
 type FAIcon =
-  | 'leaf' | 'tshirt' | 'mobile' | 'home' | 'cutlery'
-  | 'book' | 'heart' | 'car' | 'gamepad' | 'music'
+  | 'leaf' | 'envira' | 'tree' | 'pagelines' | 'apple' | 'lemon-o' | 'tint' | 'cutlery'
+  | 'shopping-basket' | 'home' | 'book' | 'heart' | 'car'
   | 'camera' | 'paw' | 'star' | 'gift' | 'tag';
 
 const ICON_OPTIONS: FAIcon[] = [
-  'leaf', 'tshirt', 'mobile', 'home', 'cutlery',
-  'book', 'heart', 'car', 'gamepad', 'music',
+  'leaf', 'envira', 'tree', 'pagelines', 'apple', 'lemon-o', 'tint', 'cutlery',
+  'shopping-basket', 'home', 'book', 'heart', 'car',
   'camera', 'paw', 'star', 'gift', 'tag',
 ];
 
 const MOCK_CATEGORIES: Category[] = [
-  { id: '1', name: 'ผักอินทรีย์และผักสด', icon: 'tshirt', product_count: 342, is_active: true },
-  { id: '2', name: 'ผลไม้ตามฤดูกาล', icon: 'cutlery', product_count: 218, is_active: true },
-  { id: '3', name: 'ธัญพืชและข้าวอินทรีย์', icon: 'mobile', product_count: 156, is_active: true },
-  { id: '4', name: 'สมุนไพรและเครื่องเทศ', icon: 'home', product_count: 290, is_active: true },
-  { id: '5', name: 'ไข่ไก่สดและผลิตภัณฑ์นม', icon: 'book', product_count: 88, is_active: false },
-  { id: '6', name: 'ต้นกล้าและเมล็ดพันธุ์', icon: 'paw', product_count: 64, is_active: true },
+  { id: '1', name: 'ผักอินทรีย์และผักสด', icon: 'leaf', product_count: 342, is_active: true },
+  { id: '2', name: 'ผลไม้ตามฤดูกาล', icon: 'apple', product_count: 218, is_active: true },
+  { id: '3', name: 'ธัญพืชและข้าวอินทรีย์', icon: 'pagelines', product_count: 156, is_active: true },
+  { id: '4', name: 'สมุนไพรและเครื่องเทศ', icon: 'tree', product_count: 290, is_active: true },
+  { id: '5', name: 'ไข่ไก่สดและผลิตภัณฑ์นม', icon: 'tint', product_count: 88, is_active: false },
+  { id: '6', name: 'ต้นกล้าและเมล็ดพันธุ์', icon: 'envira', product_count: 64, is_active: true },
 ];
 
 export default function AdminCategoriesScreen() {
