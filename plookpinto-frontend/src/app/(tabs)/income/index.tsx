@@ -96,7 +96,7 @@ export default function IncomeScreen() {
     { month: 'เม.ย.', amount: 22000, height: '80%' },
     { month: 'พ.ค.', amount: 26450, height: '100%' },
     { month: 'มิ.ย.', amount: 21000, height: '72%' },
-  ];
+  ] as const;
 
   const transactions = [
     { id: 1, title: 'ออเดอร์ #10244 - แอปเปิ้ลฟูจิสด', date: 'วันนี้, 14:20', amount: '+340', type: 'income' },
