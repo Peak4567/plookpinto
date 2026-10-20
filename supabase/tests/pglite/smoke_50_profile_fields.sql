@@ -190,6 +190,13 @@ begin
   perform public.svc_step_up_grant(v_a, 'email_change', v_sid);
   perform test.as_authenticated();
 
+  -- purpose ของการเปลี่ยนอีเมลใช้เปลี่ยนเบอร์แทนไม่ได้
+  perform test.expect_fail($q$select public.change_my_phone('0899990050')$q$, 'P0001', 'STEP_UP_REQUIRED');
+
+  perform test.as_owner();
+  perform public.svc_step_up_grant(v_a, 'phone_change', v_sid);
+  perform test.as_authenticated();
+
   -- เบอร์ผิดรูปแบบ: ถูกปฏิเสธ และ grant ไม่ถูกใช้ (rollback)
   perform test.expect_fail($q$select public.change_my_phone('12345')$q$, '22023', 'VALIDATION_ERROR');
   perform test.expect_fail($q$select public.change_my_phone('08abc12345')$q$, '22023', 'VALIDATION_ERROR');
@@ -222,18 +229,21 @@ do $t$
 declare
   v_a integer := (select id from public.users where username = 'pf50_a');
   v_b integer := (select id from public.users where username = 'pf50_b');
+  v_sid_a uuid;
   v_sid_b uuid;
 begin
   v_sid_b := test.login_as('pf50_b', true);
+  v_sid_a := test.login_as('pf50_a', true);
 
   perform test.as_owner();
-  perform public.svc_step_up_grant(v_a, 'email_change', v_sid_b);   -- grant ของ A (ผูก session ของ B)
-  perform public.svc_step_up_grant(v_b, 'bank_account', v_sid_b);   -- purpose อื่นของ B
+  perform public.svc_step_up_grant(v_a, 'phone_change', v_sid_b);   -- grant ของ A (ผูก session ของ B)
+  perform public.svc_step_up_grant(v_b, 'phone_change', v_sid_a);   -- grant ของ B (ผูก session ของ A)
+  perform public.svc_step_up_grant(v_a, 'email_change', v_sid_a);   -- purpose อื่นของ A
   perform test.as_authenticated();
 
   perform test.expect_fail($q$select public.change_my_phone('0866660050')$q$, 'P0001', 'STEP_UP_REQUIRED');
   perform test.logout();
-  raise notice 'TEST6 PASSED: grant ของผู้อื่นหรือต่าง purpose เปลี่ยนเบอร์แทนไม่ได้';
+  raise notice 'TEST6 PASSED: grant ของผู้อื่น/ต่าง session/ต่าง purpose เปลี่ยนเบอร์แทนไม่ได้';
 end
 $t$;
 
@@ -286,5 +296,75 @@ begin
     end loop;
   end loop;
   raise notice 'TEST8 PASSED: RPC อยู่ในทะเบียนและเรียกได้เฉพาะ authenticated; คอลัมน์ใหม่ไม่มีสิทธิ์ตรงของ client';
+end
+$t$;
+
+-- ---------------------------------------------------------------------------
+-- TEST9: admin_set_user_phone — แอดมินเท่านั้น, ห้ามแก้ของตัวเอง, normalize/ล้างค่าได้
+--        และหลัง cutover คอลัมน์ phone แก้ตรงจาก client ไม่ได้
+-- ---------------------------------------------------------------------------
+do $t$
+declare
+  v_admin integer := (select id from public.users where username = 'pf50_admin');
+  v_b integer := (select id from public.users where username = 'pf50_b');
+  v_res jsonb;
+  v_sig text := 'public.admin_set_user_phone(integer,text)';
+begin
+  -- ผู้ใช้ทั่วไปเรียกไม่ได้
+  perform test.login_as('pf50_b', true);
+  perform test.expect_fail(
+    format($q$select public.admin_set_user_phone(%s, '0812340050')$q$, v_b),
+    '42501', 'FORBIDDEN'
+  );
+  perform test.logout();
+
+  perform test.login_as('pf50_admin', true);
+
+  -- ห้ามแก้เบอร์ของตัวเองผ่าน RPC นี้ (ต้องใช้ change_my_phone + OTP)
+  perform test.expect_fail(
+    format($q$select public.admin_set_user_phone(%s, '0812340050')$q$, v_admin),
+    'P0001', 'CANNOT_CHANGE_SELF'
+  );
+
+  perform test.expect_fail(
+    format($q$select public.admin_set_user_phone(%s, '12345')$q$, v_b),
+    'P0001', 'VALIDATION_ERROR'
+  );
+  perform test.expect_fail(
+    $q$select public.admin_set_user_phone(999999999, '0812340050')$q$,
+    'P0001', 'NOT_FOUND'
+  );
+
+  v_res := public.admin_set_user_phone(v_b, '081-234 0050');
+  if v_res ->> 'phone' <> '0812340050' then
+    raise exception 'TEST9 FAILED: เบอร์ที่คืนมาไม่ถูก normalize (%)', v_res;
+  end if;
+  if (select phone from public.users where id = v_b) <> '0812340050' then
+    raise exception 'TEST9 FAILED: เบอร์ของผู้ใช้ไม่ถูกเปลี่ยน';
+  end if;
+
+  -- ค่าว่าง = ล้างเบอร์
+  v_res := public.admin_set_user_phone(v_b, '   ');
+  if (v_res ->> 'phone') is not null
+     or (select phone from public.users where id = v_b) is not null then
+    raise exception 'TEST9 FAILED: การล้างเบอร์ไม่ทำงาน (%)', v_res;
+  end if;
+  perform test.logout();
+
+  if has_column_privilege('authenticated', 'public.users', 'phone', 'UPDATE')
+     or has_column_privilege('anon', 'public.users', 'phone', 'UPDATE') then
+    raise exception 'TEST9 FAILED: client ยังแก้ users.phone ตรง ๆ ได้';
+  end if;
+  if not exists (
+    select 1 from app.client_rpc_registry r where r.sig = v_sig and not r.anon_ok
+  ) then
+    raise exception 'TEST9 FAILED: % ไม่อยู่ในทะเบียน (หรือเปิดให้ anon)', v_sig;
+  end if;
+  if not has_function_privilege('authenticated', v_sig, 'EXECUTE')
+     or has_function_privilege('anon', v_sig, 'EXECUTE') then
+    raise exception 'TEST9 FAILED: สิทธิ์ execute ของ % ไม่ถูกต้อง', v_sig;
+  end if;
+
+  raise notice 'TEST9 PASSED: admin_set_user_phone จำกัดแอดมิน, ห้ามแก้ตัวเอง, normalize/ล้างค่าได้; client แก้ phone ตรงไม่ได้';
 end
 $t$;

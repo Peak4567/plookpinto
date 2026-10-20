@@ -5,20 +5,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
 import { useRequireAuth } from '../../../hooks/useRequireAuth';
-import { callRpc } from '../../../lib/api/core';
+import { updateMyProfileFields } from '../../../lib/api/profile';
 import { toThaiMessage } from '../../../lib/errors';
 import { supabase, uploadPublicFile } from '../../../lib/supabase';
-import type { Profile } from '../../../types/api';
+import type { ProfileGender } from '../../../types/api';
 
-type Gender = 'male' | 'female' | 'other' | 'unspecified';
+type Gender = ProfileGender;
 type Tab = 'profile' | 'address';
-
-/** `get_my_profile()` also returns the optional profile fields (migration 20261020000000_profile_fields). */
-type ProfileWithOptionalFields = Profile & {
-  gender?: Gender | null;
-  birth_date?: string | null;
-  bio?: string | null;
-};
 
 const BIO_MAX = 500;
 
@@ -120,7 +113,7 @@ export default function ManageAccountScreen() {
   const router = useRouter();
   const { ready, profile: baseProfile } = useRequireAuth();
   const { refreshProfile } = useAuth();
-  const profile = baseProfile as ProfileWithOptionalFields | null;
+  const profile = baseProfile;
 
   const [activeTab, setActiveTab] = useState<Tab>('profile');
 
@@ -223,10 +216,10 @@ export default function ManageAccountScreen() {
     setIsSaving(true);
     try {
       // Optional fields are not directly writable by clients; the RPC validates and saves them for the caller.
-      await callRpc('update_my_profile_fields', {
-        p_gender: gender === 'unspecified' ? null : gender,
-        p_birth_date: birth.iso,
-        p_bio: bio.trim() || null,
+      await updateMyProfileFields({
+        gender: gender === 'unspecified' ? null : gender,
+        birthDate: birth.iso,
+        bio: bio.trim() || null,
       });
 
       let newAvatarUrl = avatarUrl;

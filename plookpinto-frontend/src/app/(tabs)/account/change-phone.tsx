@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity
 import { useAuth } from '../../../context/AuthContext';
 import { useRequireAuth } from '../../../hooks/useRequireAuth';
 import { isStepUpCancelled, useStepUp } from '../../../hooks/useStepUp';
-import { callRpc } from '../../../lib/api/core';
+import { changeMyPhone } from '../../../lib/api/profile';
 import { toThaiMessage } from '../../../lib/errors';
 import { isValidThaiPhone } from '../../../lib/validate';
 
@@ -37,8 +37,8 @@ export default function ChangePhoneScreen() {
     setBusy(true);
     setError(null);
     try {
-      // Server enforces the step-up ('email_change' grant, single use, 10 min); the hook asks for the OTP and retries once.
-      await stepUp.runWithStepUp(() => callRpc('change_my_phone', { p_phone: phone }), 'change_email');
+      // Server enforces the step-up ('phone_change' grant, single use, 10 min); the hook asks for the OTP and retries once.
+      await stepUp.runWithStepUp(() => changeMyPhone(phone), 'change_phone');
       await refreshProfile();
       Alert.alert('สำเร็จ', 'เปลี่ยนเบอร์โทรศัพท์เรียบร้อยแล้ว', [{ text: 'ตกลง', onPress: () => router.back() }]);
     } catch (err) {

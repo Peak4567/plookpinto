@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../../../../context/AuthContext';
 import { ApiError, callRpc } from '../../../../lib/api/core';
+import { adminSetUserPhone } from '../../../../lib/api/profile';
 import { toThaiMessage } from '../../../../lib/errors';
 import { supabase, uploadPublicFile } from '../../../../lib/supabase';
 import { isValidThaiPhone } from '../../../../lib/validate';
@@ -223,12 +224,12 @@ export default function AdminUsersScreen() {
         avatarUrl = uploaded.publicUrl;
       }
 
+      // phone is not in the users UPDATE grant (cutover): admins change it through the RPC.
       const { data: updated, error } = await supabase
         .from('users')
         .update({
           first_name: formFirstName.trim(),
           last_name: formLastName.trim(),
-          phone: formPhone.trim() || null,
           address: formAddress.trim() || null,
           avatar_url: avatarUrl || null,
         })
@@ -241,6 +242,11 @@ export default function AdminUsersScreen() {
       }
       if (!updated) throw new Error('ไม่พบผู้ใช้งานนี้ ไม่สามารถบันทึกได้');
 
+      const phoneChanged = formPhone.trim() !== (editTarget.phone ?? '').trim();
+      const savedPhone = phoneChanged
+        ? (await adminSetUserPhone(Number(editTarget.id), formPhone.trim())).phone ?? ''
+        : editTarget.phone;
+
       const newName = [formFirstName.trim(), formLastName.trim()].filter(Boolean).join(' ');
 
       setUsers((prev) =>
@@ -251,7 +257,7 @@ export default function AdminUsersScreen() {
                 name: newName,
                 first_name: formFirstName.trim(),
                 last_name: formLastName.trim(),
-                phone: formPhone.trim(),
+                phone: savedPhone,
                 address: formAddress.trim(),
                 avatar_url: avatarUrl,
               }

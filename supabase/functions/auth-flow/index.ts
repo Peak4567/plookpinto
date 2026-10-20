@@ -12,7 +12,7 @@
 //
 // ต้องมี SQL จาก WP-1 (ดู docs/INTEGRATION-NOTES.md §7 และรายการ BLOCKER ใน report):
 //   - svc_2fa_session_bind method 'trusted_device' (WP-1 เพิ่มใน check แล้ว)
-//   - private.auth_challenges purpose: 'step_up_bank_account','step_up_email_change','change_email'
+//   - private.auth_challenges purpose: 'step_up_bank_account','step_up_email_change','step_up_phone_change','change_email'
 //   - public.svc_step_up_consume(p_user_id int, p_purpose text, p_session_id uuid) returns boolean (service only)
 //
 // หมายเหตุ/การตัดสินใจที่ต้อง VERIFY ก่อน go-live (ระบุไว้แต่ละจุดในโค้ด):
@@ -269,10 +269,12 @@ function escapeLike(s: string): string {
 const STEP_UP_PURPOSES = new Map<string, { challenge: string; grant: string }>([
   ["bank_account", { challenge: "step_up_bank_account", grant: "bank_account" }],
   ["change_email", { challenge: "step_up_email_change", grant: "email_change" }],
+  ["change_phone", { challenge: "step_up_phone_change", grant: "phone_change" }],
 ]);
 const STEP_UP_CHALLENGE_TO_GRANT = new Map<string, string>([
   ["step_up_bank_account", "bank_account"],
   ["step_up_email_change", "email_change"],
+  ["step_up_phone_change", "phone_change"],
 ]);
 
 // ผูก session (ที่เพิ่งยืนยัน OTP) เข้ากับ 2FA ผ่าน svc_2fa_session_bind
@@ -1102,7 +1104,7 @@ async function loadChallengeFor(
   return ch;
 }
 
-const STEP_UP_CHALLENGE_PURPOSES = ["step_up_bank_account", "step_up_email_change"];
+const STEP_UP_CHALLENGE_PURPOSES = ["step_up_bank_account", "step_up_email_change", "step_up_phone_change"];
 
 // ---------------------------------------------------------------------------
 // step_up_start (K Q6): ส่ง OTP ไปอีเมลปัจจุบัน เพื่อยืนยันก่อนทำรายการเสี่ยง

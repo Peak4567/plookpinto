@@ -37,9 +37,12 @@ export interface ProfileAddress {
   postal_code: string | null;
 }
 
+/** Optional self-reported profile fields (`update_my_profile_fields`). */
+export type ProfileGender = 'male' | 'female' | 'other' | 'unspecified';
+
 /**
  * Result of `get_my_profile()` (identity from JWT, 2FA-elevated session required).
- * Assumed shape — the server-side RPC is WP-1/WP-2; keep in sync with it.
+ * Keep in sync with `supabase/migrations/20261020000000_profile_fields.sql`.
  */
 export interface Profile {
   id: number;
@@ -52,6 +55,10 @@ export interface Profile {
   email: string | null;
   phone: string | null;
   avatar_url: string | null;
+  /** Optional self-reported fields (null = not set). Written only via `update_my_profile_fields`. */
+  gender: ProfileGender | null;
+  birth_date: string | null;
+  bio: string | null;
   address: ProfileAddress;
   /** true when the email is a synthetic legacy address and must be replaced (add-email step). */
   legacy_needs_email: boolean;
@@ -211,7 +218,7 @@ export interface AuthRecoverCompleteOutput {
  * action `step_up_start` (K Q6): sends an OTP to the user's email for a sensitive action.
  * `purpose` decides which action the resulting grant unlocks.
  */
-export type AuthStepUpPurpose = 'bank_account' | 'change_email';
+export type AuthStepUpPurpose = 'bank_account' | 'change_email' | 'change_phone';
 export interface AuthStepUpStartInput {
   purpose: AuthStepUpPurpose;
 }

@@ -120,14 +120,18 @@ end
 $t$;
 
 -- ---------------------------------------------------------------------------
--- TEST4: buyer — แก้ข้อมูลส่วนตัวของตนเองได้
+-- TEST4: buyer — แก้ข้อมูลส่วนตัวของตนเองได้ แต่แก้เบอร์ตรง ๆ ไม่ได้ (ต้องผ่าน change_my_phone + OTP)
 -- ---------------------------------------------------------------------------
 do $t$
 begin
   perform test.login_as('t23_buyer', true);
-  update public.users set phone = '0899999999' where username = 't23_buyer';
+  update public.users set first_name = 'T23' where username = 't23_buyer';
+  perform test.expect_fail(
+    $q$update public.users set phone = '0899999999' where username = 't23_buyer'$q$,
+    '42501', null
+  );
   perform test.logout();
-  raise notice 'TEST4 PASSED: buyer แก้เบอร์โทรของตนเองได้';
+  raise notice 'TEST4 PASSED: buyer แก้ข้อมูลส่วนตัวได้ แต่แก้เบอร์ตรง ๆ ไม่ได้ (ต้องใช้ OTP)';
 end
 $t$;
 
@@ -406,10 +410,11 @@ begin
   end if;
   if has_column_privilege('authenticated', 'public.users', 'auth_user_id', 'select')
      or has_column_privilege('authenticated', 'public.users', 'email', 'update')
+     or has_column_privilege('authenticated', 'public.users', 'phone', 'update')
      or has_column_privilege('anon', 'public.users', 'username', 'select') then
     raise exception 'TEST19 FAILED: คอลัมน์สิทธิ์ผิดพลาด';
   end if;
-  raise notice 'TEST19 PASSED: password_hash/auth_user_id/email(update)/anon username ไม่ได้รับสิทธิ์';
+  raise notice 'TEST19 PASSED: password_hash/auth_user_id/email(update)/phone(update)/anon username ไม่ได้รับสิทธิ์';
 end
 $t$;
 

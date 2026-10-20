@@ -190,7 +190,8 @@ select app._cutover_grant_cols('users', 'select', array[
   'email_verified_at', 'legacy_needs_email', 'updated_at'
 ], 'authenticated');
 select app._cutover_grant_cols('users', 'update', array[
-  'first_name', 'last_name', 'phone', 'avatar_url', 'address',
+  -- phone ไม่อยู่ในนี้: เปลี่ยนเบอร์ต้องผ่าน change_my_phone (step-up OTP) หรือ admin_set_user_phone
+  'first_name', 'last_name', 'avatar_url', 'address',
   'sub_district', 'district', 'province', 'house_number', 'village', 'soi', 'road', 'postal_code'
 ], 'authenticated');
 
