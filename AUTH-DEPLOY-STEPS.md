@@ -20,7 +20,7 @@
 - ⚠️ **ผู้ใช้เดิมทั้งหมดต้องยอมรับข้อกำหนดใหม่ (re-accept) ตอนเปิดใช้** แจ้งในประกาศก่อน cutover
 - **ทดสอบบน staging ก่อนทุกครั้ง** อย่าลองครั้งแรกบน production
 - ผลทดสอบในเครื่องตอนส่งงาน (PGlite, ดูรายละเอียดใน `supabase/tests/README.md`):
-  - ฐานข้อมูล (PGlite): **249 TEST PASSED** (ทุก smoke ทั้ง pre / cutover / rollback / contract ผ่าน)
+  - ฐานข้อมูล (PGlite): **283 TEST PASSED** (ทุก smoke ทั้ง pre / cutover / rollback / contract ผ่าน)
   - payment server: 55 ข้อผ่าน
   - Edge Function: ผ่าน `deno check`
   - แอป: `tsc` เหลือ error เดิมของ branch 3 จุด
@@ -36,7 +36,7 @@
    select id, username, level from public.users where auth_user_id is null;
    ```
 3. **รัน SQL ทั้งหมดรวดเดียว** ตามลำดับ:
-   - `supabase/migrations/*.sql` ทั้ง **25 ไฟล์** ตามลำดับชื่อ (รายการครบอยู่ในขั้นที่ 3)
+   - `supabase/migrations/*.sql` ทั้ง **28 ไฟล์** ตามลำดับชื่อ (รายการครบอยู่ในขั้นที่ 3)
    - `supabase/cutover/20261017000900_auth_cutover_rls.sql` — ต้องรัน **หลัง** migration ทั้งหมด เพราะ cutover อ่านทะเบียน RPC `app.client_rpc_registry` (ท้ายไฟล์ตรวจตัวเอง ถ้ามีอะไรเปิดค้างจะหยุดและแจ้ง)
    - `supabase/manual/20270101000000_auth_contract.sql` (รันได้ทันที ถ้าไม่มีบัญชีที่ยังไม่ผูก Auth เหลืออยู่ — ไม่รีบก็ข้ามไปก่อนได้)
 4. **Deploy** Edge Functions ทั้ง 7 ตัว (ขั้นที่ 4) และ payment server (ขั้นที่ 6) พร้อมตั้ง secrets และ Vault ตามขั้นที่ 4.1
@@ -113,6 +113,13 @@ npm run typecheck
 23. `20261018001200_ai_chat.sql` (ผู้ช่วย AI แชท, โควตา, คีย์เก็บใน Vault)
 24. `20261018001300_kri_tracking.sql` (KRI dashboard, แคชติดตามพัสดุ)
 25. `20261018001400_cron_v3.sql` (pg_cron เรียก push-dispatch ทุกไม่กี่นาที)
+
+### 3.3 ชุด 20 ต.ค. (โปรไฟล์, ซ่อม view สินค้า, OTP เปลี่ยนเบอร์) — 3 ไฟล์
+26. `20261020000000_profile_fields.sql` (เพศ/วันเกิด/แนะนำตัว — **แปลงคอลัมน์ `gender`/`birth_date` แบบ varchar ที่ค้างจาก SQL เก่าให้อัตโนมัติ** ค่าที่อ่านไม่ออกจะถูกล้างเป็น NULL)
+27. `20261020000100_products_view_shop_id.sql` (เติม `shop_id` ให้ `v_products_with_shop` แบบ legacy)
+28. `20261020000200_phone_step_up_purpose.sql` (เปลี่ยนเบอร์ต้องผ่าน OTP, RPC แอดมินแก้เบอร์, ถอนสิทธิ์ UPDATE(phone) ที่ค้างจาก cutover รุ่นเก่า)
+
+> สถานะฐานข้อมูลจริง (ตรวจแบบอ่านอย่างเดียวด้วย publishable key เมื่อ 20 ต.ค.): **ยังไม่ได้รัน migration ของชุดนี้เลยสักไฟล์** — ไม่มี `payments`/`payouts`/`user_bank_accounts`/`reviews`/`coupons`/`inbox_messages`, ไม่มี `orders.payment_id`, `users.auth_user_id`, RPC `create_order_v2`/`get_public_settings`; ตาราง `users` ยังอ่านได้ด้วย anon key (ยังไม่ cutover) ต้องเริ่มจากข้อ 1
 
 > ไฟล์ `supabase/cutover/*` และ `supabase/manual/*` **ไม่ใช่** ส่วนของ `migrations/` (รันเองตามขั้นที่ 8 และ 10)
 
@@ -217,7 +224,7 @@ select vault.create_secret('<ค่าเดียวกับ CRON_SECRET>', 'p
 - เพิ่ม versionCode / versionName แล้วอัปโหลดขึ้น Play Store (ให้ผ่านรีวิวก่อนถึงวัน cutover)
 
 ## ขั้นที่ 8 — สลับระบบ (Cutover)
-1. รัน `supabase/cutover/20261017000900_auth_cutover_rls.sql` **หลัง migration ทั้ง 25 ไฟล์ (ขั้นที่ 3) เสร็จแล้วเท่านั้น**
+1. รัน `supabase/cutover/20261017000900_auth_cutover_rls.sql` **หลัง migration ทั้ง 28 ไฟล์ (ขั้นที่ 3) เสร็จแล้วเท่านั้น**
    - ไฟล์นี้อยู่นอกโฟลเดอร์ `migrations/` เพื่อกันไม่ให้ `db push` รันเองโดยไม่ตั้งใจ
    - ท้ายไฟล์มีตัวตรวจตัวเอง ถ้ายังมีตารางเปิด ฟังก์ชันเก่าเรียกได้ หรือคอลัมน์ลับรั่ว ไฟล์จะ **หยุดและแจ้ง error ทันที**
    - ตัวตรวจจะ fail ถ้ามี RPC ที่ลงทะเบียนไว้แต่ไม่มีอยู่จริง หรือ anon เรียกได้โดยไม่ได้รับอนุญาต

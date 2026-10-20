@@ -238,4 +238,34 @@ select app.register_client_rpc(
   p_supersedes => null
 );
 
+-- ----------------------------------------------------------------------------
+-- 6) ฐานข้อมูลที่รัน cutover รุ่นเก่าไปแล้ว: ยังมี column grant UPDATE(phone) ค้างอยู่
+--    (การแก้ไฟล์ cutover ไม่มีผลย้อนหลัง) → ถอนออก เพื่อให้เปลี่ยนเบอร์ต้องผ่าน OTP เสมอ
+--    ก่อน cutover สิทธิ์เป็นระดับตาราง (cutover จะจัดการเอง) จึงข้าม
+-- ----------------------------------------------------------------------------
+create or replace function app.revoke_direct_phone_update()
+returns void
+language plpgsql
+as $fn$
+declare
+  v_role text;
+begin
+  foreach v_role in array array['authenticated', 'anon'] loop
+    if not exists (select 1 from pg_roles where rolname = v_role) then
+      continue;
+    end if;
+    if has_column_privilege(v_role, 'public.users', 'phone', 'UPDATE')
+       and not has_table_privilege(v_role, 'public.users', 'UPDATE') then
+      execute format('revoke update (phone) on public.users from %I', v_role);
+      raise notice 'revoke_direct_phone_update: ถอน UPDATE(phone) จาก %', v_role;
+    end if;
+  end loop;
+end;
+$fn$;
+
+comment on function app.revoke_direct_phone_update() is
+  'ถอน column grant UPDATE(phone) ที่ค้างจาก cutover รุ่นก่อน 2026-10-20 (idempotent; ข้ามถ้ายังเป็นสิทธิ์ระดับตาราง)';
+
+select app.revoke_direct_phone_update();
+
 commit;
