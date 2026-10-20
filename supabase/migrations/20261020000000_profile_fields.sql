@@ -28,17 +28,104 @@ alter table public.users
   add column if not exists birth_date date null,
   add column if not exists bio text null;
 
-alter table public.users drop constraint if exists users_gender_chk;
-alter table public.users add constraint users_gender_chk
-  check (gender in ('male', 'female', 'other', 'unspecified'));
+-- ฐานข้อมูลจริงบางชุดมีคอลัมน์เหล่านี้อยู่แล้วจาก SQL เก่า (plookpinto_db_complete.sql):
+--   gender VARCHAR(20), birth_date VARCHAR(20), bio TEXT — add column if not exists จะข้ามไป
+--   แล้ว CHECK ด้านล่างจะล้ม (เทียบ varchar กับ date / ค่าเพศที่ไม่อยู่ในรายการ)
+-- ฟังก์ชันนี้แปลงชนิด + ล้างค่าที่ใช้ไม่ได้ (เป็น NULL) แล้วสร้าง CHECK ใหม่ — รันซ้ำได้
 
-alter table public.users drop constraint if exists users_birth_date_min_chk;
-alter table public.users add constraint users_birth_date_min_chk
-  check (birth_date >= date '1900-01-01');
+-- วันเกิดแบบข้อความเก่า: รับ YYYY-MM-DD และ DD/MM/YYYY (ปี > 2400 ถือเป็น พ.ศ.) อย่างอื่น / วันที่ไม่มีจริง => NULL
+create or replace function app.parse_legacy_birth_date(p_value text)
+returns date
+language plpgsql
+immutable
+as $fn$
+declare
+  v text := btrim(p_value);
+  v_day int;
+  v_month int;
+  v_year int;
+begin
+  if v is null or v = '' then
+    return null;
+  elsif v ~ '^\d{4}-\d{1,2}-\d{1,2}$' then
+    v_year := split_part(v, '-', 1)::int;
+    v_month := split_part(v, '-', 2)::int;
+    v_day := split_part(v, '-', 3)::int;
+  elsif v ~ '^\d{1,2}/\d{1,2}/\d{4}$' then
+    v_day := split_part(v, '/', 1)::int;
+    v_month := split_part(v, '/', 2)::int;
+    v_year := split_part(v, '/', 3)::int;
+  else
+    return null;
+  end if;
+  if v_year > 2400 then
+    v_year := v_year - 543;
+  end if;
+  return make_date(v_year, v_month, v_day);
+exception when others then
+  return null;
+end;
+$fn$;
 
-alter table public.users drop constraint if exists users_bio_len_chk;
-alter table public.users add constraint users_bio_len_chk
-  check (char_length(bio) <= 500);
+create or replace function app.normalize_profile_field_columns()
+returns void
+language plpgsql
+as $fn$
+declare
+  v_type text;
+begin
+  alter table public.users drop constraint if exists users_gender_chk;
+  alter table public.users drop constraint if exists users_birth_date_min_chk;
+  alter table public.users drop constraint if exists users_bio_len_chk;
+
+  select data_type into v_type from information_schema.columns
+   where table_schema = 'public' and table_name = 'users' and column_name = 'gender';
+  if v_type is distinct from 'text' then
+    alter table public.users alter column gender type text using gender::text;
+  end if;
+  update public.users
+     set gender = case
+           when lower(btrim(gender)) in ('male', 'm', 'ชาย') then 'male'
+           when lower(btrim(gender)) in ('female', 'f', 'หญิง') then 'female'
+           when lower(btrim(gender)) in ('other', 'อื่นๆ', 'อื่น ๆ') then 'other'
+           when lower(btrim(gender)) in ('unspecified', 'ไม่ระบุ') then 'unspecified'
+           else null
+         end
+   where gender is not null
+     and gender not in ('male', 'female', 'other', 'unspecified');
+
+  select data_type into v_type from information_schema.columns
+   where table_schema = 'public' and table_name = 'users' and column_name = 'birth_date';
+  if v_type is distinct from 'date' then
+    alter table public.users alter column birth_date type date
+      using app.parse_legacy_birth_date(birth_date::text);
+  end if;
+  update public.users
+     set birth_date = null
+   where birth_date is not null
+     and (birth_date < date '1900-01-01'
+          or birth_date > (now() at time zone 'Asia/Bangkok')::date);
+
+  select data_type into v_type from information_schema.columns
+   where table_schema = 'public' and table_name = 'users' and column_name = 'bio';
+  if v_type is distinct from 'text' then
+    alter table public.users alter column bio type text using bio::text;
+  end if;
+  update public.users set bio = left(bio, 500) where char_length(bio) > 500;
+
+  alter table public.users add constraint users_gender_chk
+    check (gender in ('male', 'female', 'other', 'unspecified'));
+  alter table public.users add constraint users_birth_date_min_chk
+    check (birth_date >= date '1900-01-01');
+  alter table public.users add constraint users_bio_len_chk
+    check (char_length(bio) <= 500);
+end;
+$fn$;
+
+comment on function app.normalize_profile_field_columns() is
+  'แปลง gender/birth_date/bio ที่มาจาก SQL เก่า (varchar) เป็นชนิดที่ถูกต้อง ล้างค่าที่ใช้ไม่ได้เป็น NULL และสร้าง CHECK ใหม่ (idempotent)';
+
+select app.normalize_profile_field_columns();
 
 comment on column public.users.gender is 'เพศ (เลือกกรอก): male / female / other / unspecified — ไม่เปิดให้ client อ่านตรง ใช้ get_my_profile()';
 comment on column public.users.birth_date is 'วันเกิด (เลือกกรอก) ห้ามอยู่ในอนาคต (trigger users_profile_fields_guard) — ไม่เปิดให้ client อ่านตรง';

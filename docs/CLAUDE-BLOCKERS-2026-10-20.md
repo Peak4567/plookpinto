@@ -36,7 +36,7 @@ cd ../plookpinto-backend && npm install
 
 ### 4) รันชุดทดสอบ (บังคับก่อน commit ทุกครั้ง)
 ```bash
-node supabase/tests/pglite/run.mjs --second-pass --smoke --contract   # ต้องได้ 279 TEST PASSED
+node supabase/tests/pglite/run.mjs --second-pass --smoke --contract   # ต้องได้ 283 TEST PASSED
 cd plookpinto-backend && npm test                                     # ต้องได้ 55/55
 cd ../plookpinto-frontend && npx tsc --noEmit                         # ต้องผ่านสะอาด
 ```
@@ -64,6 +64,13 @@ cd ../plookpinto-frontend && npx tsc --noEmit                         # ต้�
 | เลิก track `.idea/` (รายการห้ามนำกลับมา) | `.gitignore`, commit `8958c6c` |
 | แก้ type error เดิม `income/index.tsx` | commit `2c5c6fd` |
 
+## 🔧 แก้เพิ่มโดย Claude (branch `fix/post-merge-hardening`, 20 ต.ค.)
+- **ตรวจฐานข้อมูลจริงแบบอ่านอย่างเดียว:** ยังไม่ได้รัน migration ชุดนี้เลยสักไฟล์ (ไม่ใช่แค่ชุด 18 ต.ค.) → ล็อกอิน Supabase Auth / สั่งซื้อ / จ่ายเงินของแอปปัจจุบันยังใช้กับฐานจริงไม่ได้ จนกว่าจะรันครบตาม `AUTH-DEPLOY-STEPS.md` (อัปเดตเป็น 28 ไฟล์แล้ว)
+- **บั๊กที่จะทำให้ migration ล้มบนฐานจริง:** ฐานจริงมี `users.gender`/`birth_date` เป็น `VARCHAR(20)` จาก SQL เก่า → `20261020000000_profile_fields.sql` เพิ่ม `app.normalize_profile_field_columns()` แปลงชนิด + ล้างค่าที่ใช้ไม่ได้ก่อนสร้าง CHECK (ทดสอบใน `smoke_52_legacy_profile_columns.sql`)
+- **ฐานที่เคยรัน cutover รุ่นเก่า:** `20261020000200` เพิ่ม `app.revoke_direct_phone_update()` ถอน column grant `UPDATE(phone)` ที่ค้าง (smoke_50 TEST10)
+- **หน้าต่างอัปเดตบนเว็บ:** `AppUpdateGate` ไม่เช็กสโตร์/OTA บนเว็บแล้ว (บนเว็บไม่มีสโตร์ และหน้าต่างเดิมบังการกดทั้งหน้าจอ)
+- ⚠️ ค่าใน `system_settings` ของฐานจริงมี `latest_version` สูงกว่าเวอร์ชันแอป (`1.0.0`) → ผู้ใช้มือถือจะเห็นหน้าต่าง "มีแอปเวอร์ชันใหม่ในสโตร์" ทุกครั้ง แก้ค่าในฐานข้อมูลก่อนปล่อยแอป
+
 ## 🔴 ติดจริง — ทำไม่ได้เพราะไม่มีสิทธิ์/ของเจ้าของ
 
 ### 1. รัน migration บน Supabase (สำคัญที่สุด — ยังไม่ได้ทำ)
@@ -76,7 +83,7 @@ cd ../plookpinto-frontend && npx tsc --noEmit                         # ต้�
 ### 2. ข้อ 1 ความปลอดภัย (เจ้าของโปรเจกต์รับไปทำเอง — agent ห้ามแตะ)
 - เปลี่ยนรหัสผ่านฐานข้อมูล Supabase
 - Revoke `sb_secret_…` ที่หลุดไปใน APK
-- ตั้ง repo เป็น Private
+- ~~ตั้ง repo เป็น Private~~ ✅ ทำแล้ว (ตรวจ 20 ต.ค.: `isPrivate=true`)
 - ลบ `download/` ออกจากประวัติ git
 
 ### 3. ข้อ 3 ทดสอบบนมือถือจริง — ควรทำเร็ว ๆ นี้

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Image, Modal, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, BackHandler, Image, Modal, Platform, Text, TouchableOpacity, View } from 'react-native';
 import { fetchOtaUpdate, openStore, reloadToNewUpdate } from '../lib/appUpdate';
 import { compareVersions, fetchVersionPolicy, getInstalledVersion, VersionPolicy } from '../lib/version';
 
@@ -106,6 +106,9 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
   const [installedVersion] = useState(() => getInstalledVersion());
 
   useEffect(() => {
+    // The web build has no app store to send people to, so store/OTA prompts don't apply there.
+    if (Platform.OS === 'web') return;
+
     const runCheck = async (force: boolean) => {
       const now = Date.now();
       if (!force && now - lastCheckRef.current < FOREGROUND_CHECK_THROTTLE_MS) return;
@@ -169,7 +172,7 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
     void reloadToNewUpdate();
   }, []);
 
-  const handleSoftDismiss =useCallback(async () => {
+  const handleSoftDismiss = useCallback(async () => {
     setSoftModalVisible(false);
     if (policy?.latest) {
       try {

@@ -368,3 +368,27 @@ begin
   raise notice 'TEST9 PASSED: admin_set_user_phone จำกัดแอดมิน, ห้ามแก้ตัวเอง, normalize/ล้างค่าได้; client แก้ phone ตรงไม่ได้';
 end
 $t$;
+
+-- ---------------------------------------------------------------------------
+-- TEST10: ฐานที่รัน cutover รุ่นเก่า (ยังมี column grant UPDATE(phone) ค้าง)
+--         app.revoke_direct_phone_update() ถอนสิทธิ์ออก และเรียกซ้ำได้ (idempotent)
+-- ---------------------------------------------------------------------------
+do $t$
+begin
+  grant update (phone) on public.users to authenticated;
+  if not has_column_privilege('authenticated', 'public.users', 'phone', 'UPDATE') then
+    raise exception 'TEST10 FAILED: จำลอง grant เก่าไม่สำเร็จ';
+  end if;
+
+  perform app.revoke_direct_phone_update();
+  if has_column_privilege('authenticated', 'public.users', 'phone', 'UPDATE') then
+    raise exception 'TEST10 FAILED: ยังมี UPDATE(phone) ค้างหลังถอนสิทธิ์';
+  end if;
+  if not has_column_privilege('authenticated', 'public.users', 'first_name', 'UPDATE') then
+    raise exception 'TEST10 FAILED: ถอนสิทธิ์คอลัมน์อื่นไปด้วย';
+  end if;
+
+  perform app.revoke_direct_phone_update();
+  raise notice 'TEST10 PASSED: ถอน UPDATE(phone) ที่ค้างจาก cutover รุ่นเก่าได้ คอลัมน์อื่นไม่กระทบ และเรียกซ้ำได้';
+end
+$t$;
