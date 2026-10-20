@@ -6,6 +6,32 @@ import { compareVersions, fetchVersionPolicy, getInstalledVersion, VersionPolicy
 
 const DISMISSED_VERSION_KEY = 'plookpinto_dismissed_update';
 const FOREGROUND_CHECK_THROTTLE_MS = 10 * 60 * 1000;
+/** After the soft prompt for a version was shown and answered (either button), stay quiet for this
+ * long. Without it "ไปที่สโตร์" left nothing behind and the prompt came back on every launch. */
+const SOFT_PROMPT_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** Stored as JSON {version, at}; older builds stored the bare version string. */
+async function wasSoftPromptAnsweredRecently(version: string): Promise<boolean> {
+  const raw = await AsyncStorage.getItem(DISMISSED_VERSION_KEY);
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw) as { version?: unknown; at?: unknown };
+    if (parsed && typeof parsed === 'object' && parsed.version === version && typeof parsed.at === 'number') {
+      return Date.now() - parsed.at < SOFT_PROMPT_SNOOZE_MS;
+    }
+    return false;
+  } catch {
+    return raw === version;
+  }
+}
+
+async function rememberSoftPromptAnswered(version: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(DISMISSED_VERSION_KEY, JSON.stringify({ version, at: Date.now() }));
+  } catch {
+    // ignore storage failures — the prompt will simply reappear next check
+  }
+}
 
 function ForceUpdateScreen({ policy, onOpenStore }: { policy: VersionPolicy; onOpenStore: () => void }) {
   useEffect(() => {
@@ -135,8 +161,7 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
 
       if (fetched.latest && compareVersions(installedVersion, fetched.latest) < 0) {
         try {
-          const dismissed = await AsyncStorage.getItem(DISMISSED_VERSION_KEY);
-          if (dismissed !== fetched.latest) {
+          if (!(await wasSoftPromptAnsweredRecently(fetched.latest))) {
             setSoftModalVisible(true);
           }
         } catch {
@@ -164,6 +189,7 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
 
   const handleSoftUpdate = useCallback(() => {
     setSoftModalVisible(false);
+    if (policy?.latest) void rememberSoftPromptAnswered(policy.latest);
     openStore(policy?.storeUrl ?? null);
   }, [policy]);
 
@@ -174,13 +200,7 @@ export function AppUpdateGate({ children }: { children: React.ReactNode }) {
 
   const handleSoftDismiss = useCallback(async () => {
     setSoftModalVisible(false);
-    if (policy?.latest) {
-      try {
-        await AsyncStorage.setItem(DISMISSED_VERSION_KEY, policy.latest);
-      } catch {
-        // ignore storage failures — the modal will simply reappear next check
-      }
-    }
+    if (policy?.latest) await rememberSoftPromptAnswered(policy.latest);
   }, [policy]);
 
   if (checked && isBlocked && policy) {

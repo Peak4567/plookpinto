@@ -60,12 +60,22 @@ export function compareVersions(a: string, b: string): number {
 /** Returns the version of the app that is actually installed on the device.
  * In Expo Go there is no native build version, so it falls back to the manifest's version. */
 export function getInstalledVersion(): string {
-  // expo-application is not installed in this branch; the app.json `version` is the version string
-  // baked into the native build, so it matches the installed build for store releases.
-  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
-    return Constants.expoConfig?.version ?? '0.0.0';
-  }
-  return Constants.expoConfig?.version ?? '0.0.0';
+  // The app.json `version` is the version string baked into the native build, so it matches the
+  // installed build for store releases (Expo Go falls back to the same manifest value).
+  const raw =
+    Constants.executionEnvironment === ExecutionEnvironment.StoreClient
+      ? Constants.expoConfig?.version
+      : Constants.expoConfig?.version;
+  return normalizeInstalledVersion(raw);
+}
+
+/** Builds have shipped with decorated versions such as "beta-v.1.0.0". Treating those as invalid
+ * made every policy look newer (and even force-blocked the app), so pull out the numeric "x.y.z". */
+export function normalizeInstalledVersion(raw: string | null | undefined): string {
+  if (typeof raw !== 'string') return '0.0.0';
+  if (isValidVersion(raw)) return raw.trim();
+  const match = raw.match(/\d+(?:\.\d+){0,2}/);
+  return match ? match[0] : '0.0.0';
 }
 
 export interface VersionPolicy {
