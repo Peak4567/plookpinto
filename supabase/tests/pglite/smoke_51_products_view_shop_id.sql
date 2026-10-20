@@ -137,6 +137,51 @@ begin
 end
 $t$;
 
+-- ---------------------------------------------------------------------------
+-- TEST4: จำลอง view แบบฐานข้อมูลจริง (มี added_by/sale_price และลำดับต่างจาก harness)
+--        ซ่อมแล้วต้องคงคอลัมน์เสริมเหล่านั้นไว้ ไม่ใช่สร้างใหม่แบบตายตัว
+-- ---------------------------------------------------------------------------
+do $t$
+declare
+  v_cols text;
+  v_shop integer;
+  v_got integer;
+  v_sale numeric;
+begin
+  perform test.as_owner();
+  select id into v_shop from public.shops where shop_name = 'pv51_shop';
+
+  drop view public.v_products_with_shop;
+  create view public.v_products_with_shop as
+  select p.id, p.name, p.price, p.stock, p.status, p.added_by, p.created_at,
+         p.image_url, p.sold, p.is_promoted, p.sale_price, s.shop_name
+    from public.products p
+    left join public.users u on u.username = p.added_by
+    left join public.shops s on s.user_id = u.id;
+  grant select on public.v_products_with_shop to anon, authenticated;
+
+  perform app.ensure_products_view_shop_id();
+
+  select string_agg(column_name, ',' order by ordinal_position) into v_cols
+    from information_schema.columns
+   where table_schema = 'public' and table_name = 'v_products_with_shop';
+  if v_cols <> 'id,name,price,stock,status,added_by,created_at,image_url,sold,is_promoted,sale_price,shop_name,shop_id' then
+    raise exception 'TEST4 FAILED: คอลัมน์หลังซ่อม view แบบฐานจริงไม่ถูกต้อง (%)', v_cols;
+  end if;
+
+  select shop_id, sale_price into v_got, v_sale
+    from public.v_products_with_shop where name = 'pv51_p1';
+  if v_got is distinct from v_shop then
+    raise exception 'TEST4 FAILED: shop_id = % (คาดว่า %)', v_got, v_shop;
+  end if;
+  if v_sale is not null then
+    raise exception 'TEST4 FAILED: sale_price ถูกเปลี่ยน (%)', v_sale;
+  end if;
+
+  raise notice 'TEST4 PASSED: ซ่อม view แบบฐานจริงโดยคง added_by/sale_price และลำดับเดิม';
+end
+$t$;
+
 -- ทำความสะอาดข้อมูลทดสอบ (ไม่ใช่ TESTn)
 delete from public.products where added_by = 'pv51_seller';
 delete from public.shops where shop_name = 'pv51_shop';
