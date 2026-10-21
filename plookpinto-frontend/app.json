@@ -3,9 +3,7 @@
     "name": "plookpinto",
     "slug": "plookpinto",
     "version": "1.0.0",
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.0.0",
     "updates": {
       "enabled": true,
       "checkAutomatically": "ON_LOAD",
@@ -21,11 +19,6 @@
     "icon": "./src/assets/images/icon.png",
     "scheme": "plookpinto",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./src/assets/images/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#fbf9ec"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.peak.plookpinto"
@@ -47,7 +40,14 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-font",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./src/assets/images/icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#fbf9ec"
+        }
+      ],
       "expo-updates",
       [
         "expo-image-picker",
