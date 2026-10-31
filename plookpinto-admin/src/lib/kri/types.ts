@@ -1,0 +1,95 @@
+export interface ColdChainRules {
+  leafy_temp_min: number;
+  leafy_temp_max: number;
+  tropical_temp_min: number;
+  tropical_temp_max: number;
+  alert_duration_minutes: number;
+}
+
+export interface FreshnessRules {
+  min_brix: number;
+  max_bruise_percent: number;
+  max_harvest_age_hours: number;
+}
+
+export interface ReturnPolicyRules {
+  claim_window_hours: number;
+  compensation_trigger: string;
+  farm_penalty_percent: number;
+}
+
+export interface KriRuleset {
+  coldChain: ColdChainRules;
+  freshness: FreshnessRules;
+  returnPolicy: ReturnPolicyRules;
+}
+
+export const DEFAULT_KRI_RULESET: KriRuleset = {
+  coldChain: {
+    leafy_temp_min: 2,
+    leafy_temp_max: 4,
+    tropical_temp_min: 10,
+    tropical_temp_max: 13,
+    alert_duration_minutes: 15,
+  },
+  freshness: {
+    min_brix: 12.0,
+    max_bruise_percent: 5,
+    max_harvest_age_hours: 48,
+  },
+  returnPolicy: {
+    claim_window_hours: 24,
+    compensation_trigger: "ไม่ผ่าน QC",
+    farm_penalty_percent: 3,
+  },
+};
+
+export function validateKriRules(rules: KriRuleset): {
+  valid: boolean;
+  errors: string[];
+} {
+  const errors: string[] = [];
+
+  if (rules.coldChain.leafy_temp_min >= rules.coldChain.leafy_temp_max) {
+    errors.push("อุณหภูมิผักใบขั้นต่ำต้องน้อยกว่าอุณหภูมิสูงสุด");
+  }
+
+  if (rules.coldChain.tropical_temp_min >= rules.coldChain.tropical_temp_max) {
+    errors.push("อุณหภูมิผลไม้เมืองร้อนขั้นต่ำต้องน้อยกว่าอุณหภูมิสูงสุด");
+  }
+
+  if (rules.coldChain.alert_duration_minutes <= 0) {
+    errors.push("ระยะเวลาแจ้งเตือนต้องมากกว่า 0 นาที");
+  }
+
+  if (rules.freshness.min_brix < 0 || rules.freshness.min_brix > 35) {
+    errors.push("ค่าความหวาน Brix ต้องอยู่ระหว่าง 0 ถึง 35");
+  }
+
+  if (
+    rules.freshness.max_bruise_percent < 0 ||
+    rules.freshness.max_bruise_percent > 100
+  ) {
+    errors.push("เปอร์เซ็นต์รอยช้ำต้องอยู่ระหว่าง 0% ถึง 100%");
+  }
+
+  if (rules.freshness.max_harvest_age_hours <= 0) {
+    errors.push("อายุหลังเก็บเกี่ยวต้องมากกว่า 0 ชั่วโมง");
+  }
+
+  if (rules.returnPolicy.claim_window_hours <= 0) {
+    errors.push("ระยะเวลาแจ้งคืนต้องมากกว่า 0 ชั่วโมง");
+  }
+
+  if (
+    rules.returnPolicy.farm_penalty_percent < 0 ||
+    rules.returnPolicy.farm_penalty_percent > 50
+  ) {
+    errors.push("ค่าปรับฟาร์มต้องอยู่ระหว่าง 0% ถึง 50%");
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
+}

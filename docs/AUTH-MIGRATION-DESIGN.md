@@ -1,4 +1,28 @@
+---
+title: "AUTH-MIGRATION-DESIGN — Supabase Auth + Email OTP 2FA + RLS"
+type: spec
+status: active
+tags:
+  - spec
+  - auth
+  - rls
+  - security
+created: 2026-10-20
+updated: 2026-10-30
+related:
+  - "[[MOC]]"
+  - "[[GLOSSARY]]"
+  - "[[0003-admin-auth-and-interface-standards]]"
+  - "[[AUTH-DEPLOY-STEPS]]"
+  - "[[OTP]]"
+---
+
+[← กลับสู่หน้าสารบัญหลัก ([[MOC|Knowledge Hub / MOC]])]
+
 # AUTH-MIGRATION-DESIGN — พอร์ต Supabase Auth + Email OTP 2FA + RLS เข้า branch escrow
+**Decided in:** [[0003-admin-auth-and-interface-standards|ADR 0003: Admin Auth Credentials]]  
+**Deployment Runbook:** [[AUTH-DEPLOY-STEPS|AUTH-DEPLOY-STEPS.md]] · **OTP Guide:** [[OTP|OTP.md]]  
+
 
 Branch: `feature/bank-payment-escrow` (worktree `E:\PlookPinto\plookpinto-escrow`) · เอกสารนี้เป็น **design เท่านั้น** (ไม่มีโค้ดถูกแก้)
 แหล่งพอร์ต (read-only): `E:\PlookPinto\plookpinto` branch `feature/school-ops-v3` (V2 auth; V3 มี consent ซึ่งเป็นงานแยกพอร์ตทีหลัง)

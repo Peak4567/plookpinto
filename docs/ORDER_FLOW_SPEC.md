@@ -1,3 +1,23 @@
+---
+title: "PlookPinto — Order Fulfillment & Escrow Spec"
+type: spec
+status: active
+tags:
+  - spec
+  - orders
+  - escrow
+  - fulfillment
+created: 2026-10-18
+updated: 2026-10-30
+related:
+  - "[[MOC]]"
+  - "[[GLOSSARY]]"
+  - "[[PAYMENT_SPEC]]"
+  - "[[PORT-V3-PLAN]]"
+---
+
+[← กลับสู่หน้าสารบัญหลัก ([[MOC|Knowledge Hub / MOC]])]
+
 # PlookPinto — Order fulfillment & escrow spec (shared contract for all agents)
 
 Repo: C:\Users\STEAM\plookpinto

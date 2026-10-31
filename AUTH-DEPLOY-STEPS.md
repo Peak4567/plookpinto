@@ -1,3 +1,23 @@
+---
+title: "ขั้นตอนติดตั้งระบบ (Supabase Auth + OTP + RLS + ระบบ V3)"
+type: plan
+status: active
+tags:
+  - plan
+  - deployment
+  - auth
+  - supabase
+created: 2026-10-20
+updated: 2026-10-30
+related:
+  - "[[MOC]]"
+  - "[[GLOSSARY]]"
+  - "[[AUTH-MIGRATION-DESIGN]]"
+  - "[[PORT-V3-PLAN]]"
+---
+
+[← กลับสู่หน้าสารบัญหลัก ([[MOC|Knowledge Hub / MOC]])]
+
 # ขั้นตอนติดตั้งระบบ (Supabase Auth + OTP + RLS + ระบบ V3 ที่ย้ายมาแล้ว) บน branch escrow
 
 ไฟล์นี้สรุปสิ่งที่ต้องทำต่อตามลำดับ สำหรับผู้ดูแลหลังบ้าน (Peak4567) รายละเอียดเชิงเทคนิคอยู่ในเอกสารที่ลิงก์ไว้แต่ละข้อ

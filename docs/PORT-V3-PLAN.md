@@ -1,3 +1,23 @@
+---
+title: "PORT-V3-PLAN — แผนพอร์ตฟีเจอร์ V3 เข้า escrow + auth"
+type: plan
+status: active
+tags:
+  - plan
+  - v3
+  - escrow
+  - auth
+created: 2026-10-20
+updated: 2026-10-30
+related:
+  - "[[MOC]]"
+  - "[[GLOSSARY]]"
+  - "[[AUTH-MIGRATION-DESIGN]]"
+  - "[[ORDER_FLOW_SPEC]]"
+---
+
+[← กลับสู่หน้าสารบัญหลัก ([[MOC|Knowledge Hub / MOC]])]
+
 # PORT-V3-PLAN — แผนพอร์ตฟีเจอร์ V3 เข้า escrow + auth
 
 Branch: `feature/bank-payment-escrow` (worktree `E:\PlookPinto\plookpinto-escrow`, หลัง commit ac4161f) · เอกสารนี้เป็นแผน (ไม่มีโค้ด)

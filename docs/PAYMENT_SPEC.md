@@ -1,3 +1,23 @@
+---
+title: "PlookPinto — Bank Payment, Escrow & Payout Spec"
+type: spec
+status: active
+tags:
+  - spec
+  - payments
+  - escrow
+  - banking
+created: 2026-10-18
+updated: 2026-10-30
+related:
+  - "[[MOC]]"
+  - "[[GLOSSARY]]"
+  - "[[ORDER_FLOW_SPEC]]"
+  - "[[PORT-V3-PLAN]]"
+---
+
+[← กลับสู่หน้าสารบัญหลัก ([[MOC|Knowledge Hub / MOC]])]
+
 # PlookPinto — Bank payment, escrow & payout spec (v2, replaces the wallet design)
 
 Read together with docs/ORDER_FLOW_SPEC.md (statuses, delivery methods, staff role) and docs/PAYMENT_GATEWAY_RESEARCH.md (bank API facts; anything marked UNCONFIRMED must stay configurable).

@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   Pinto Agri-Hub Design System Tokens & Surface Elevation Layers (ADR 0008)
+   ========================================================================== */
+
+:root {
+  /* Default dark-first palette tokens */
+  --layer-0: #101010; /* Main Background */
+  --layer-1: #151515; /* Sidebar / Header */
+  --layer-2: #191919; /* Card Background */
+  --layer-3: #202020; /* Elevated Surface / Recessed */
+  --layer-4: #303030; /* Hover / Active Surface */
+
+  /* Borders & Dividers */
+  --border-subtle: #2A2A2A;
+  --card-border: #2A2A2A;
+
+  /* Typography */
+  --text-primary: #F5F5F5;
+  --text-secondary: #B8B8B8;
+  --text-muted: #858585;
+  --background: var(--layer-0);
+  --foreground: var(--text-primary);
+
+  /* Interactive Elements */
+  --btn-primary-bg: #E5E5E5;
+  --btn-primary-text: #101010;
+
+  /* Component mappings */
+  --sidebar-bg: var(--layer-1);
+  --sidebar-text: var(--text-secondary);
+  --sidebar-active: var(--text-primary);
+  --sidebar-hover: var(--layer-4);
+  --card-bg: var(--layer-2);
+
+  /* Accent Colors (Graphs & Status) */
+  --accent-blue: #5B8DEF;
+  --accent-green: #45B887;
+  --accent-mint: #70C8B0;
+  --accent-gray: #A7A7A7;
+  --accent-rose: #fb7185;
+}
+
+.dark {
+  /* Strict Dark Mode Palette (Single-Theme Darklock) */
+  --layer-0: #101010; /* Main Background */
+  --layer-1: #151515; /* Sidebar / Header */
+  --layer-2: #191919; /* Card Background */
+  --layer-3: #202020; /* Elevated Surface / Recessed */
+  --layer-4: #303030; /* Hover / Active Surface */
+
+  /* Borders & Dividers */
+  --border-subtle: #2A2A2A;
+  --card-border: #2A2A2A;
+
+  /* Typography */
+  --text-primary: #F5F5F5;
+  --text-secondary: #B8B8B8;
+  --text-muted: #858585;
+  --background: var(--layer-0);
+  --foreground: var(--text-primary);
+
+  /* Interactive Elements */
+  --btn-primary-bg: #E5E5E5;
+  --btn-primary-text: #101010;
+
+  /* Component mappings */
+  --sidebar-bg: var(--layer-1);
+  --sidebar-text: var(--text-secondary);
+  --sidebar-active: var(--text-primary);
+  --sidebar-hover: var(--layer-4);
+  --card-bg: var(--layer-2);
+
+  /* Accent Colors (Graphs & Status) */
+  --accent-blue: #5B8DEF;
+  --accent-green: #45B887;
+  --accent-mint: #70C8B0;
+  --accent-gray: #A7A7A7;
+  --accent-rose: #fb7185;
+}
+
+/* ==========================================================================
+   Flat Zero-Shadow Override (Strict Dark Mode Constraint)
+   All drop shadows and text shadows are eliminated.
+   ========================================================================== */
+.dark,
+.dark *,
+* {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+@theme {
+  --color-layer-0: var(--layer-0);
+  --color-layer-1: var(--layer-1);
+  --color-layer-2: var(--layer-2);
+  --color-layer-3: var(--layer-3);
+  --color-layer-4: var(--layer-4);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card-bg: var(--card-bg);
+  --color-card-border: var(--card-border);
+  --color-border-subtle: var(--border-subtle);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   Flat Utility Classes & Surface Layers
+   ========================================================================== */
+.bg-layer-0 { background-color: var(--layer-0); }
+.bg-layer-1 { background-color: var(--layer-1); }
+.bg-layer-2 { background-color: var(--layer-2); }
+.bg-layer-3 { background-color: var(--layer-3); }
+.bg-layer-4 { background-color: var(--layer-4); }
+
+.border-subtle-flat { border-color: var(--border-subtle); }
+.border-card-flat { border-color: var(--card-border); }
+.text-primary-flat { color: var(--text-primary); }
+.text-secondary-flat { color: var(--text-secondary); }
+.text-muted-flat { color: var(--text-muted); }
+
+/* Semantic flat badge helpers with new accents */
+.badge-flat-green {
+  color: #45B887;
+  background-color: rgba(69, 184, 135, 0.15);
+  border: 1px solid rgba(69, 184, 135, 0.3);
+}
+
+.badge-flat-blue {
+  color: #5B8DEF;
+  background-color: rgba(91, 141, 239, 0.15);
+  border: 1px solid rgba(91, 141, 239, 0.3);
+}
+
+.badge-flat-mint {
+  color: #70C8B0;
+  background-color: rgba(112, 200, 176, 0.15);
+  border: 1px solid rgba(112, 200, 176, 0.3);
+}
+
+.badge-flat-gray {
+  color: #A7A7A7;
+  background-color: rgba(167, 167, 167, 0.15);
+  border: 1px solid rgba(167, 167, 167, 0.3);
+}
+
+.badge-flat-rose {
+  color: #fb7185;
+  background-color: rgba(244, 63, 94, 0.15);
+  border: 1px solid rgba(244, 63, 94, 0.3);
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2A2A2A;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #303030;
+}

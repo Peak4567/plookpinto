@@ -2,7 +2,12 @@
   "name": "plook-pinto-app-monorepo",
   "version": "1.0.0",
   "scripts": {
-    "dev": "concurrently \"cd plookpinto-frontend && npx expo start\" \"npm run dev --prefix plookpinto-backend\""
+    "dev": "concurrently \"cd plookpinto-frontend && npx expo start\" \"npm run dev --prefix plookpinto-backend\" \"npm run dev --prefix plookpinto-admin\"",
+    "dev:admin": "npm run dev --prefix plookpinto-admin",
+    "dev:backend": "npm run dev --prefix plookpinto-backend",
+    "dev:app": "cd plookpinto-frontend && npx expo start",
+    "build:admin": "npm run build --prefix plookpinto-admin",
+    "typecheck:admin": "npm run typecheck --prefix plookpinto-admin"
   },
   "devDependencies": {
     "@types/multer": "^2.1.0",

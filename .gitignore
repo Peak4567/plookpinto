@@ -32,6 +32,17 @@ yarn-error.*
 
 # local env files
 .env*.local
+!.env*.example
+
+# Obsidian workspace state
+.obsidian/workspace*.json
+
+# Next.js build
+.next/
+out/
+
+# Scratch notes
+.scratch/
 
 # IDE
 .idea/
