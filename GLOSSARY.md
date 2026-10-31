@@ -178,3 +178,7 @@ _Avoid_: Synthetic fixture mocking, dummy in-memory stubs
 **KRI Timeframe Selector**:
 The localized 3-option segmented pill control (`รายสัปดาห์`, `รายเดือน`, `รายปี`) embedded directly within the KRI Produce Receiving Chart header on the Overview screen (`/`), allowing instant switching between weekly, monthly, and yearly receiving trends without cluttering the global page header. (Defined in [[0014-overview-chart-timeframe-granularity|ADR 0014]])
 _Avoid_: Global period dropdown, page-header date filter, multi-level date picker
+
+**Sparse Bucket Padding**:
+The chart data preparation pattern where complete chronological intervals (e.g., all 12 calendar months or 7 rolling weeks) are strictly initialized with zero tonnage, allowing unpopulated periods to render as flat, empty baselines ("ปล่อยโล่ง") while maintaining complete, evenly spaced X-axis scale labels. (Defined in [[0015-live-kri-chart-aggregation-and-sparse-bucket-padding|ADR 0015]])
+_Avoid_: Missing bucket compression, irregular axis truncation, synthetic fill-in

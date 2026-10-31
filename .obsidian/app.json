@@ -4,5 +4,24 @@
   "foldHeading": true,
   "foldIndent": true,
   "autoConvertHtml": true,
-  "alwaysUpdateLinks": true
+  "alwaysUpdateLinks": true,
+  "userIgnoreFilters": [
+    "node_modules",
+    "node_modules/",
+    "**/node_modules",
+    "**/node_modules/",
+    "plookpinto-admin/node_modules/",
+    "plookpinto-frontend/node_modules/",
+    "plookpinto-backend/node_modules/",
+    "refweb/node_modules/",
+    "refweb20/node_modules/",
+    "supabase/tests/pglite/node_modules/",
+    "docs/.archive/",
+    "**/.archive/",
+    ".next/",
+    ".expo/",
+    ".scratch/",
+    "refweb/",
+    "refweb20/"
+  ]
 }

@@ -2,12 +2,14 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { getDashboardOverviewStats } from "@/app/actions/dashboard";
 import { 
-  getDashboardOverviewStats, 
   type DashboardOverviewStats,
   type ChartTimeframe,
-  DEFAULT_MULTI_CHART_DATA
-} from "@/app/actions/dashboard";
+  DEFAULT_MULTI_CHART_DATA,
+  EMPTY_SPARSE_CHART_DATA,
+  CHART_TITLES,
+} from "@/lib/dashboard/types";
 import { 
   Home,
   TrendingUp, 
@@ -40,12 +42,7 @@ import {
 } from "recharts";
 
 const chartData = DEFAULT_MULTI_CHART_DATA;
-
-const chartTitles: Record<ChartTimeframe, string> = {
-  weekly: "สถิติผลผลิตรับเข้าคลัง KRI รายสัปดาห์ (ตัน)",
-  monthly: "สถิติผลผลิตรับเข้าคลัง KRI รายเดือน (ตัน)",
-  yearly: "สถิติผลผลิตรับเข้าคลัง KRI รายปี (ตัน)",
-};
+const chartTitles = CHART_TITLES;
 
 interface InboundItem {
   id: string;
@@ -118,11 +115,10 @@ export default function DashboardPage() {
     });
   }, []);
 
-  const activeChartData = liveStats?.chartData
-    ? Array.isArray(liveStats.chartData)
-      ? liveStats.chartData
-      : (liveStats.chartData[timeframe] || chartData[timeframe])
-    : chartData[timeframe];
+  const activeChartData = 
+    (liveStats?.chartData && !Array.isArray(liveStats.chartData) && liveStats.chartData[timeframe]) ||
+    (Array.isArray(liveStats?.chartData) && liveStats.chartData) ||
+    EMPTY_SPARSE_CHART_DATA[timeframe];
 
   return (
     <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto pb-8">
@@ -372,11 +368,19 @@ export default function DashboardPage() {
                     tickLine={false} 
                   />
                   <YAxis 
+                    domain={[0, (dataMax: number) => (dataMax > 0 ? Number((dataMax * 1.2).toFixed(3)) : 1)]}
+                    allowDecimals={true}
                     tick={{ fontSize: 11, fill: "#858585" }} 
                     axisLine={{ stroke: "#2A2A2A" }} 
                     tickLine={false} 
                   />
                   <Tooltip 
+                    formatter={(value: any, name: any) => {
+                      const num = Number(value) || 0;
+                      const formatted = num === 0 ? "0 ตัน" : num < 1 ? `${num.toFixed(3)} ตัน` : `${num.toFixed(1)} ตัน`;
+                      const label = name === "organic" ? "ออร์แกนิก & GAP" : "ผลผลิตตามฤดูกาล";
+                      return [formatted, label];
+                    }}
                     contentStyle={{ 
                       backgroundColor: "#202020", 
                       borderRadius: "12px", 

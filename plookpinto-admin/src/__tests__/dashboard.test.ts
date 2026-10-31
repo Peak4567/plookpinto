@@ -2,6 +2,13 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import {
+  classifyProduceType,
+  createSparseWeeklyBuckets,
+  createSparseMonthlyBuckets,
+  createSparseYearlyBuckets,
+  aggregateOrderItemsToMultiTimeframe,
+} from "../lib/dashboard/aggregation.ts";
 
 describe("Dashboard Overview Screen (/) Flat Transformation (TICK-UI-04, ADR 0008, ADR 0009)", () => {
   const dashboardPagePath = fileURLToPath(
@@ -10,8 +17,12 @@ describe("Dashboard Overview Screen (/) Flat Transformation (TICK-UI-04, ADR 000
   const dashboardActionPath = fileURLToPath(
     new URL("../app/actions/dashboard.ts", import.meta.url)
   );
+  const dashboardTypesPath = fileURLToPath(
+    new URL("../lib/dashboard/types.ts", import.meta.url)
+  );
   const fileContent = fs.readFileSync(dashboardPagePath, "utf-8");
   const actionContent = fs.readFileSync(dashboardActionPath, "utf-8");
+  const typesContent = fs.readFileSync(dashboardTypesPath, "utf-8");
 
   describe("Breadcrumb & Page Header Specifications", () => {
     it("renders breadcrumb matching Home vector icon > Dashboard format and eliminates emoji", () => {
@@ -257,15 +268,15 @@ describe("Dashboard Overview Screen (/) Flat Transformation (TICK-UI-04, ADR 000
 
     it("supports dynamic title mapping for weekly, monthly, and yearly intervals", () => {
       assert.ok(
-        fileContent.includes("chartTitles") || fileContent.includes("รายสัปดาห์ (ตัน)"),
+        fileContent.includes("chartTitles"),
         "Must support dynamic chart titles"
       );
       assert.ok(
-        fileContent.includes("รายเดือน (ตัน)"),
+        typesContent.includes("รายเดือน (ตัน)"),
         "Must include Monthly chart title variant"
       );
       assert.ok(
-        fileContent.includes("รายปี (ตัน)"),
+        typesContent.includes("รายปี (ตัน)"),
         "Must include Yearly chart title variant"
       );
     });
@@ -296,33 +307,44 @@ describe("Dashboard Overview Screen (/) Flat Transformation (TICK-UI-04, ADR 000
       );
     });
 
-    it("provides complete multi-timeframe datasets and types in dashboard server action (TICK-CHART-01)", () => {
+    it("enforces that dashboard server action exports only async functions per Next.js server actions rule (TICK-CHART-01)", () => {
       assert.ok(
-        actionContent.includes("DEFAULT_MULTI_CHART_DATA"),
-        "Action must define DEFAULT_MULTI_CHART_DATA"
+        !actionContent.includes("export const DEFAULT_MULTI_CHART_DATA"),
+        "Must not export non-function constants from use server file"
       );
       assert.ok(
-        actionContent.includes("MultiTimeframeChartData"),
-        "Action must define MultiTimeframeChartData interface"
+        actionContent.includes("export async function getDashboardOverviewStats"),
+        "Must export async getDashboardOverviewStats function"
+      );
+    });
+
+    it("provides complete multi-timeframe datasets and types in dashboard types (TICK-CHART-01)", () => {
+      assert.ok(
+        typesContent.includes("DEFAULT_MULTI_CHART_DATA"),
+        "Types must define DEFAULT_MULTI_CHART_DATA"
       );
       assert.ok(
-        actionContent.includes("ChartTimeframe"),
-        "Action must define ChartTimeframe type"
+        typesContent.includes("MultiTimeframeChartData"),
+        "Types must define MultiTimeframeChartData interface"
       );
       assert.ok(
-        actionContent.includes("weekly:") && actionContent.includes("monthly:") && actionContent.includes("yearly:"),
-        "Action must contain weekly, monthly, and yearly collections"
+        typesContent.includes("ChartTimeframe"),
+        "Types must define ChartTimeframe type"
       );
       assert.ok(
-        actionContent.includes("สัปดาห์ 1") && actionContent.includes("สัปดาห์ 7"),
+        typesContent.includes("weekly:") && typesContent.includes("monthly:") && typesContent.includes("yearly:"),
+        "Types must contain weekly, monthly, and yearly collections"
+      );
+      assert.ok(
+        typesContent.includes("สัปดาห์ 1") && typesContent.includes("สัปดาห์ 7"),
         "Weekly data must span 7 weeks"
       );
       assert.ok(
-        actionContent.includes("ม.ค.") && actionContent.includes("ธ.ค."),
+        typesContent.includes("ม.ค.") && typesContent.includes("ธ.ค."),
         "Monthly data must span 12 months"
       );
       assert.ok(
-        actionContent.includes("2022") && actionContent.includes("2026"),
+        typesContent.includes("2022") && typesContent.includes("2026"),
         "Yearly data must span 5 years"
       );
     });
@@ -381,6 +403,135 @@ describe("Dashboard Overview Screen (/) Flat Transformation (TICK-UI-04, ADR 000
       assert.ok(
         !fileContent.includes("rounded-3xl"),
         "Must eliminate oversized rounded-3xl hero container"
+      );
+    });
+  });
+
+  describe("Live KRI Inbound Chart Aggregation & Sparse Bucket Padding (TICK-LIVE-01 to TICK-LIVE-04, ADR 0015)", () => {
+    it("classifies produce items into 'organic' vs 'seasonal' based on domain keywords (TICK-LIVE-01)", () => {
+      assert.equal(classifyProduceType("ไข่ไก่ออร์แกนิก แผง 30 ฟอง"), "organic");
+      assert.equal(classifyProduceType("ผักเคลไดโนเสาร์ GAP"), "organic");
+      assert.equal(classifyProduceType("เมลอนญี่ปุ่นปลอดสาร"), "organic");
+      assert.equal(classifyProduceType("มะเขือเทศราชินีอินทรีย์"), "organic");
+      assert.equal(classifyProduceType("ผักสลัดไฮโดรโปนิกส์"), "organic");
+      assert.equal(classifyProduceType("แอปเปิ้ลแดงนำเข้า แพ็ค 1 กก."), "seasonal");
+      assert.equal(classifyProduceType("มะม่วงน้ำดอกไม้สีทอง"), "seasonal");
+      assert.equal(classifyProduceType("อะโวคาโดพันธุ์แฮสส์"), "seasonal");
+    });
+
+    it("generates sparse buckets with zero tonnage for all chronological intervals (TICK-LIVE-01)", () => {
+      const weekly = createSparseWeeklyBuckets();
+      assert.equal(weekly.length, 7, "Weekly buckets must contain exactly 7 weeks");
+      assert.equal(weekly[0].period, "สัปดาห์ 1");
+      assert.equal(weekly[6].period, "สัปดาห์ 7");
+      assert.ok(weekly.every((w) => w.organic === 0 && w.seasonal === 0));
+
+      const monthly = createSparseMonthlyBuckets();
+      assert.equal(monthly.length, 12, "Monthly buckets must contain exactly 12 calendar months");
+      assert.equal(monthly[0].period, "ม.ค.");
+      assert.equal(monthly[11].period, "ธ.ค.");
+      assert.ok(monthly.every((m) => m.organic === 0 && m.seasonal === 0));
+
+      const yearly = createSparseYearlyBuckets(2026);
+      assert.equal(yearly.length, 5, "Yearly buckets must contain exactly 5 years");
+      assert.equal(yearly[0].period, "2022");
+      assert.equal(yearly[4].period, "2026");
+      assert.ok(yearly.every((y) => y.organic === 0 && y.seasonal === 0));
+    });
+
+    it("aggregates live order items into active buckets and leaves unpopulated periods at zero (ปล่อยโล่ง) (TICK-LIVE-01, TICK-LIVE-03)", () => {
+      const sampleItems = [
+        {
+          id: 1,
+          qty: 2, // 2 kg -> 0.002 ton
+          product_name: "แอปเปิ้ลแดงนำเข้า แพ็ค 1 กก.",
+          orders: {
+            created_at: "2026-10-29T17:00:21.448458+00:00",
+            status: "pending_payment",
+          },
+        },
+        {
+          id: 2,
+          qty: 2, // 2 packs -> 0.002 ton
+          product_name: "ไข่ไก่ออร์แกนิก แผง 30 ฟอง",
+          orders: {
+            created_at: "2026-10-29T15:00:21.448458+00:00",
+            status: "completed",
+          },
+        },
+      ];
+
+      const refDate = new Date("2026-10-31T12:00:00Z");
+      const result = aggregateOrderItemsToMultiTimeframe(sampleItems, refDate);
+
+      // Verify Monthly: Only October (index 9) has tonnage; months 0-8 and 10-11 remain strictly 0
+      const octBucket = result.monthly[9];
+      assert.equal(octBucket.period, "ต.ค.");
+      assert.equal(octBucket.seasonal, 0.002, "Seasonal produce must be 0.002 tons");
+      assert.equal(octBucket.organic, 0.002, "Organic produce must be 0.002 tons");
+
+      const emptyMonths = result.monthly.filter((_, idx) => idx !== 9);
+      assert.equal(emptyMonths.length, 11);
+      assert.ok(
+        emptyMonths.every((m) => m.organic === 0 && m.seasonal === 0),
+        "All 11 inactive months must have 0 tonnage for clean unpopulated display (ปล่อยโล่ง)"
+      );
+
+      // Verify Weekly: Latest week 7 (index 6) has 0.002 each; weeks 1-6 are 0
+      assert.equal(result.weekly[6].period, "สัปดาห์ 7");
+      assert.equal(result.weekly[6].organic, 0.002);
+      assert.equal(result.weekly[6].seasonal, 0.002);
+      assert.ok(result.weekly.slice(0, 6).every((w) => w.organic === 0 && w.seasonal === 0));
+
+      // Verify Yearly: 2026 has 0.002 each; 2022-2025 are 0
+      assert.equal(result.yearly[4].period, "2026");
+      assert.equal(result.yearly[4].organic, 0.002);
+      assert.equal(result.yearly[4].seasonal, 0.002);
+      assert.ok(result.yearly.slice(0, 4).every((y) => y.organic === 0 && y.seasonal === 0));
+    });
+
+    it("excludes cancelled orders from live tonnage accumulation (TICK-LIVE-01)", () => {
+      const itemsWithCancelled = [
+        {
+          id: 3,
+          qty: 5000,
+          product_name: "แตงโมอินทรีย์",
+          orders: {
+            created_at: "2026-10-25T10:00:00Z",
+            status: "cancelled",
+          },
+        },
+      ];
+      const result = aggregateOrderItemsToMultiTimeframe(
+        itemsWithCancelled,
+        new Date("2026-10-31T12:00:00Z")
+      );
+      assert.ok(result.monthly.every((m) => m.organic === 0 && m.seasonal === 0));
+    });
+
+    it("connects dashboard server action to live order_items and orders tables (TICK-LIVE-02)", () => {
+      assert.ok(
+        actionContent.includes('supabase.from("order_items")'),
+        "Server action must query order_items table"
+      );
+      assert.ok(
+        actionContent.includes('supabase.from("orders")'),
+        "Server action must query orders table"
+      );
+      assert.ok(
+        actionContent.includes("aggregateOrderItemsToMultiTimeframe"),
+        "Server action must aggregate items via aggregateOrderItemsToMultiTimeframe"
+      );
+    });
+
+    it("initializes frontend chart state with EMPTY_SPARSE_CHART_DATA before live telemetry arrives (TICK-LIVE-03)", () => {
+      assert.ok(
+        typesContent.includes("EMPTY_SPARSE_CHART_DATA"),
+        "types.ts must define EMPTY_SPARSE_CHART_DATA"
+      );
+      assert.ok(
+        fileContent.includes("EMPTY_SPARSE_CHART_DATA"),
+        "page.tsx must import and utilize EMPTY_SPARSE_CHART_DATA"
       );
     });
   });
