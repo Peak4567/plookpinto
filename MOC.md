@@ -28,7 +28,7 @@ graph TD
     MOC --> GLOSSARY
 
     %% ADR Clusters
-    subgraph ADRs ["🏛️ Architecture Decision Records (0001 - 0013)"]
+    subgraph ADRs ["🏛️ Architecture Decision Records (0001 - 0014)"]
         ADR01["[[0001-web-admin-architecture|0001: Web Admin Tech Stack]]"]
         ADR02["[[0002-web-admin-scope-and-auth|0002: Scope & Review Standards]]"]
         ADR03["[[0003-admin-auth-and-interface-standards|0003: Auth & Inspector Standards]]"]
@@ -42,6 +42,7 @@ graph TD
         ADR11["[[0011-supabase-health-monitor-and-diagnostic-engine|0011: Supabase Health Engine]]"]
         ADR12["[[0012-sidebar-exclusive-route-matching-and-live-telemetry-badges|0012: Exclusive Routing & Badges]]"]
         ADR13["[[0013-supabase-permission-remediation-and-service-role-governance|0013: Permission Remediation & RLS]]"]
+        ADR14["[[0014-overview-chart-timeframe-granularity|0014: Overview Chart Timeframe Granularity]]"]
     end
 
     MOC --> ADRs
@@ -56,6 +57,7 @@ graph TD
         SPEC_HEALTH["[[DATABASE-HEALTH-SPEC|Database Health Monitor Spec]]"]
         SPEC_TELEMETRY["[[SIDEBAR-TELEMETRY-SPEC|Sidebar Telemetry Spec]]"]
         SPEC_FLAT["[[ANIQ-UI-FLAT-SPEC|Aniq Flat UI Design Spec]]"]
+        SPEC_CHART["[[OVERVIEW-CHART-TIMEFRAME-SPEC|Overview Chart Timeframe Spec]]"]
         SPEC_ORDER["[[ORDER_FLOW_SPEC|Order Flow Spec]]"]
         SPEC_PAYMENT["[[PAYMENT_SPEC|Payment Escrow Spec]]"]
     end
@@ -80,6 +82,7 @@ graph TD
     ADR11 -.-> SPEC_HEALTH
     ADR12 -.-> SPEC_TELEMETRY
     ADR13 -.-> SPEC_SUPREM
+    ADR14 -.-> SPEC_CHART
     SPEC_MASTER -.-> ADR01
     SPEC_MASTER -.-> ADR04
 ```
@@ -90,7 +93,7 @@ graph TD
 ระบบ PlookPinto ยึดถือคำศัพท์มาตรฐานที่นิยามไว้อย่างเป็นทางการใน [[GLOSSARY|Domain Glossary]]:
 - **Platform Identity**: [[GLOSSARY#Pinto Agri-Hub|Pinto Agri-Hub]] (ระบบบริหารจัดการ & ตรวจสอบผลผลิตการเกษตร)
 - **Security & Roles**: [[GLOSSARY#Admin|Admin]], [[GLOSSARY#Staff|Staff]], [[GLOSSARY#Granular Matrix RBAC|Granular Matrix RBAC]], [[GLOSSARY#Privileged Admin Client|Privileged Admin Client]]
-- **Operations & Logistics**: [[GLOSSARY#Produce Catalog|Produce Catalog]], [[GLOSSARY#Cold Chain Logistics|Cold Chain Logistics]], [[GLOSSARY#KRI (Key Risk Indicator)|KRI]], [[GLOSSARY#Payout Batch|Payout Batch]], [[GLOSSARY#Produce Claim|Produce Claim]]
+- **Operations & Logistics**: [[GLOSSARY#Produce Catalog|Produce Catalog]], [[GLOSSARY#Cold Chain Logistics|Cold Chain Logistics]], [[GLOSSARY#KRI (Key Risk Indicator)|KRI]], [[GLOSSARY#KRI Timeframe Selector|KRI Timeframe Selector]], [[GLOSSARY#Payout Batch|Payout Batch]], [[GLOSSARY#Produce Claim|Produce Claim]]
 - **UI & Flat Design**: [[GLOSSARY#Flat Depth|Flat Depth]], [[GLOSSARY#Saturation Bounding (200–500)|Saturation Bounding]], [[GLOSSARY#Pure White Typography|Pure White Typography]], [[GLOSSARY#Single-Theme Darklock|Single-Theme Darklock]]
 - **Data & Supabase**: [[GLOSSARY#Live Database Integration|Live Database Integration]], [[GLOSSARY#Mock Decoupling|Mock Decoupling]], [[GLOSSARY#Supabase & Database Health Monitor|Database Health Monitor]]
 
@@ -113,6 +116,7 @@ graph TD
 | [[0011-supabase-health-monitor-and-diagnostic-engine\|ADR 0011]] | Supabase & Database Diagnostic Health Engine | `Accepted` | Diagnostics, DevOps | [[DATABASE-HEALTH-SPEC]] |
 | [[0012-sidebar-exclusive-route-matching-and-live-telemetry-badges\|ADR 0012]] | Exclusive Route Matching & Dynamic Badges | `Accepted` | Sidebar, Telemetry | [[SIDEBAR-TELEMETRY-SPEC]] |
 | [[0013-supabase-permission-remediation-and-service-role-governance\|ADR 0013]] | Permission Remediation & Service Role Governance | `Accepted` | PostgreSQL, Permissions | [[SUPABASE-REMEDIATION-SPEC]] |
+| [[0014-overview-chart-timeframe-granularity\|ADR 0014]] | Overview Chart Timeframe Granularity (Weekly, Monthly, Yearly) | `Accepted` | Overview, Charts, Flat UI | [[OVERVIEW-CHART-TIMEFRAME-SPEC]] |
 
 ---
 
@@ -127,6 +131,7 @@ graph TD
   - [[DATABASE-HEALTH-SPEC|Database Diagnostic Engine & Realtime Latency Monitor]]
   - [[SIDEBAR-TELEMETRY-SPEC|Exclusive Route Matching & Live Badge Calculation]]
   - [[ANIQ-UI-FLAT-SPEC|Aniq-ui 5-Layer Flat Surface & Saturation Bounding Guide]]
+  - [[OVERVIEW-CHART-TIMEFRAME-SPEC|Overview KRI Inbound Chart Timeframe Granularity Specification]]
   - [[ORDER_FLOW_SPEC|Agricultural Order & Delivery Flow Specification]]
   - [[PAYMENT_SPEC|Escrow Payment Reconciliation Specification]]
 

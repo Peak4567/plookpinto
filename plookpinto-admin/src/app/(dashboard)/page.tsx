@@ -2,7 +2,12 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { getDashboardOverviewStats, type DashboardOverviewStats } from "@/app/actions/dashboard";
+import { 
+  getDashboardOverviewStats, 
+  type DashboardOverviewStats,
+  type ChartTimeframe,
+  DEFAULT_MULTI_CHART_DATA
+} from "@/app/actions/dashboard";
 import { 
   Home,
   TrendingUp, 
@@ -34,15 +39,13 @@ import {
   CartesianGrid,
 } from "recharts";
 
-const chartData = [
-  { week: "สัปดาห์ 1", organic: 3.2, seasonal: 4.8 },
-  { week: "สัปดาห์ 2", organic: 4.5, seasonal: 5.2 },
-  { week: "สัปดาห์ 3", organic: 5.1, seasonal: 6.0 },
-  { week: "สัปดาห์ 4", organic: 4.8, seasonal: 5.8 },
-  { week: "สัปดาห์ 5", organic: 6.2, seasonal: 7.1 },
-  { week: "สัปดาห์ 6", organic: 7.0, seasonal: 8.3 },
-  { week: "สัปดาห์ 7", organic: 8.4, seasonal: 10.2 },
-];
+const chartData = DEFAULT_MULTI_CHART_DATA;
+
+const chartTitles: Record<ChartTimeframe, string> = {
+  weekly: "สถิติผลผลิตรับเข้าคลัง KRI รายสัปดาห์ (ตัน)",
+  monthly: "สถิติผลผลิตรับเข้าคลัง KRI รายเดือน (ตัน)",
+  yearly: "สถิติผลผลิตรับเข้าคลัง KRI รายปี (ตัน)",
+};
 
 interface InboundItem {
   id: string;
@@ -106,6 +109,7 @@ const inboundFeed: InboundItem[] = [
 export default function DashboardPage() {
   const [mounted, setMounted] = useState(false);
   const [liveStats, setLiveStats] = useState<DashboardOverviewStats | null>(null);
+  const [timeframe, setTimeframe] = useState<ChartTimeframe>("weekly");
 
   useEffect(() => {
     setMounted(true);
@@ -113,6 +117,12 @@ export default function DashboardPage() {
       if (res.data) setLiveStats(res.data);
     });
   }, []);
+
+  const activeChartData = liveStats?.chartData
+    ? Array.isArray(liveStats.chartData)
+      ? liveStats.chartData
+      : (liveStats.chartData[timeframe] || chartData[timeframe])
+    : chartData[timeframe];
 
   return (
     <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto pb-8">
@@ -309,24 +319,54 @@ export default function DashboardPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
             <div>
               <h3 className="text-base font-bold text-[#F5F5F5]">
-                สถิติผลผลิตรับเข้าคลัง KRI รายสัปดาห์ (ตัน)
+                {chartTitles[timeframe]}
               </h3>
               <p className="text-xs text-[#858585] mt-0.5">
                 เปรียบเทียบผลผลิตสดออร์แกนิกและผลผลิตตามฤดูกาล
               </p>
             </div>
-            <span className="text-xs font-semibold bg-[#202020] text-[#B8B8B8] px-3 py-1 rounded-full border border-[#2A2A2A] w-fit">
-              7 สัปดาห์ล่าสุด
-            </span>
+
+            {/* KRI Timeframe Selector Segmented Pill Group (ADR 0014) */}
+            <div
+              role="tablist"
+              aria-label="เลือกช่วงเวลาสถิติผลผลิตรับเข้าคลัง KRI"
+              className="inline-flex items-center p-1 rounded-lg bg-[#202020] border border-[#2A2A2A] shadow-none w-fit"
+            >
+              {(
+                [
+                  { key: "weekly", label: "รายสัปดาห์" },
+                  { key: "monthly", label: "รายเดือน" },
+                  { key: "yearly", label: "รายปี" },
+                ] as const
+              ).map((tab) => {
+                const isActive = timeframe === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setTimeframe(tab.key)}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md transition select-none shadow-none ${
+                      isActive
+                        ? "bg-[#45B887]/15 text-[#45B887] border border-[#45B887]/30"
+                        : "text-[#858585] hover:text-[#F5F5F5] hover:bg-[#252525] border border-transparent"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="h-72 w-full">
             {mounted ? (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={liveStats?.chartData || chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <BarChart data={activeChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid stroke="#2A2A2A" strokeDasharray="3 3" vertical={false} />
                   <XAxis 
-                    dataKey="week" 
+                    dataKey="period" 
                     tick={{ fontSize: 11, fill: "#858585" }} 
                     axisLine={{ stroke: "#2A2A2A" }} 
                     tickLine={false} 

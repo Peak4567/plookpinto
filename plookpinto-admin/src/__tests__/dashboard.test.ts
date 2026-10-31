@@ -7,7 +7,11 @@ describe("Dashboard Overview Screen (/) Flat Transformation (TICK-UI-04, ADR 000
   const dashboardPagePath = fileURLToPath(
     new URL("../app/(dashboard)/page.tsx", import.meta.url)
   );
+  const dashboardActionPath = fileURLToPath(
+    new URL("../app/actions/dashboard.ts", import.meta.url)
+  );
   const fileContent = fs.readFileSync(dashboardPagePath, "utf-8");
+  const actionContent = fs.readFileSync(dashboardActionPath, "utf-8");
 
   describe("Breadcrumb & Page Header Specifications", () => {
     it("renders breadcrumb matching Home vector icon > Dashboard format and eliminates emoji", () => {
@@ -227,6 +231,99 @@ describe("Dashboard Overview Screen (/) Flat Transformation (TICK-UI-04, ADR 000
       assert.ok(
         fileContent.includes("#858585"),
         "Chart axis ticks must use #858585"
+      );
+    });
+  });
+
+  describe("KRI Inbound Chart Timeframe Granularity (TICK-CHART-01 to TICK-CHART-04, ADR 0014)", () => {
+    it("renders segmented pill timeframe buttons (รายสัปดาห์, รายเดือน, รายปี) in chart card header", () => {
+      assert.ok(
+        fileContent.includes("รายสัปดาห์"),
+        "Must render 'รายสัปดาห์' (Weekly) timeframe option"
+      );
+      assert.ok(
+        fileContent.includes("รายเดือน"),
+        "Must render 'รายเดือน' (Monthly) timeframe option"
+      );
+      assert.ok(
+        fileContent.includes("รายปี"),
+        "Must render 'รายปี' (Yearly) timeframe option"
+      );
+      assert.ok(
+        fileContent.includes('role="tablist"') || fileContent.includes('role="tab"'),
+        "Timeframe selector must use accessible tablist or tab roles"
+      );
+    });
+
+    it("supports dynamic title mapping for weekly, monthly, and yearly intervals", () => {
+      assert.ok(
+        fileContent.includes("chartTitles") || fileContent.includes("รายสัปดาห์ (ตัน)"),
+        "Must support dynamic chart titles"
+      );
+      assert.ok(
+        fileContent.includes("รายเดือน (ตัน)"),
+        "Must include Monthly chart title variant"
+      );
+      assert.ok(
+        fileContent.includes("รายปี (ตัน)"),
+        "Must include Yearly chart title variant"
+      );
+    });
+
+    it("styles timeframe selector with Layer 3 surface (#202020), 1px border (#2A2A2A), and emerald active state (#45B887)", () => {
+      assert.ok(
+        fileContent.includes("bg-[#202020]"),
+        "Selector container must use Layer 3 #202020 surface"
+      );
+      assert.ok(
+        fileContent.includes("border-[#2A2A2A]"),
+        "Selector container must use 1px border #2A2A2A"
+      );
+      assert.ok(
+        fileContent.includes("text-[#45B887]") || fileContent.includes("bg-[#45B887]/15"),
+        "Active timeframe button must use agricultural emerald accent"
+      );
+    });
+
+    it("binds Recharts BarChart to active multi-timeframe dataset with period dataKey", () => {
+      assert.ok(
+        fileContent.includes("activeChartData"),
+        "BarChart must bind to dynamic activeChartData"
+      );
+      assert.ok(
+        fileContent.includes('dataKey="period"'),
+        "XAxis must bind to period dataKey"
+      );
+    });
+
+    it("provides complete multi-timeframe datasets and types in dashboard server action (TICK-CHART-01)", () => {
+      assert.ok(
+        actionContent.includes("DEFAULT_MULTI_CHART_DATA"),
+        "Action must define DEFAULT_MULTI_CHART_DATA"
+      );
+      assert.ok(
+        actionContent.includes("MultiTimeframeChartData"),
+        "Action must define MultiTimeframeChartData interface"
+      );
+      assert.ok(
+        actionContent.includes("ChartTimeframe"),
+        "Action must define ChartTimeframe type"
+      );
+      assert.ok(
+        actionContent.includes("weekly:") && actionContent.includes("monthly:") && actionContent.includes("yearly:"),
+        "Action must contain weekly, monthly, and yearly collections"
+      );
+      assert.ok(
+        actionContent.includes("สัปดาห์ 1") && actionContent.includes("สัปดาห์ 7"),
+        "Weekly data must span 7 weeks"
+      );
+      assert.ok(
+        actionContent.includes("ม.ค.") && actionContent.includes("ธ.ค."),
+        "Monthly data must span 12 months"
+      );
+      assert.ok(
+        actionContent.includes("2022") && actionContent.includes("2026"),
+        "Yearly data must span 5 years"
       );
     });
   });

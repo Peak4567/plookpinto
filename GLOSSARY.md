@@ -174,3 +174,7 @@ _Avoid_: Strict Auth dependency, manual SQL user creation
 **Seed Transaction Baseline**:
 The realistic, minimum viable dataset of orders, payment transactions, payout cycles, and dispute tickets provisioned in the database to enable immediate end-to-end operational verification across admin approval workflows without waiting for external buyer activity. (Defined in [[0013-supabase-permission-remediation-and-service-role-governance|ADR 0013]])
 _Avoid_: Synthetic fixture mocking, dummy in-memory stubs
+
+**KRI Timeframe Selector**:
+The localized 3-option segmented pill control (`รายสัปดาห์`, `รายเดือน`, `รายปี`) embedded directly within the KRI Produce Receiving Chart header on the Overview screen (`/`), allowing instant switching between weekly, monthly, and yearly receiving trends without cluttering the global page header. (Defined in [[0014-overview-chart-timeframe-granularity|ADR 0014]])
+_Avoid_: Global period dropdown, page-header date filter, multi-level date picker

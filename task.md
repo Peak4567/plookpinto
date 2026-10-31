@@ -37,10 +37,15 @@
   - [x] `TICK-REM-03`: Hybrid User Provisioning in User Actions (`src/app/actions/users.ts`)
   - [x] `TICK-REM-04`: Live Sync for Finance, AI Settings & Legal Documents (`src/app/actions/finance.ts`, `settings.ts`)
   - [x] `TICK-REM-05`: Health Diagnostics Table Expansion & Verification (`src/app/actions/health.ts`, `src/__tests__/health.test.ts`)
+- [x] **Phase 8: Overview KRI Inbound Chart Timeframe Granularity (P0)**
+  - [x] `TICK-CHART-01`: Multi-Timeframe Data Model & Server Action Payload (`src/app/actions/dashboard.ts`)
+  - [x] `TICK-CHART-02`: Segmented Pill Timeframe Selector UI Component (`src/app/(dashboard)/page.tsx`)
+  - [x] `TICK-CHART-03`: Dynamic Title & Recharts Multi-Timeframe Binding (`src/app/(dashboard)/page.tsx`)
+  - [x] `TICK-CHART-04`: Unit Test Suite & Flat Design Compliance Verification (`src/__tests__/dashboard.test.ts`)
 
 ---
 
 ## Verification Summary
-- **Unit & Consistency Tests**: 220 passed across 45 test suites (`npm test` in `plookpinto-admin`).
+- **Unit & Consistency Tests**: 225 passed across 46 test suites (`npm test` in `plookpinto-admin`).
 - **Type Checking**: 0 TypeScript errors (`npx tsc --noEmit` in `plookpinto-admin`).
 - **Production Build**: 19/19 static routes generated successfully (`npm run build` in `plookpinto-admin`).
