@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { Link, useFocusEffect, useRouter, type Href } from 'expo-router';
+import { Link, useFocusEffect, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
@@ -112,7 +112,6 @@ function getRoleDisplay(level: string) {
 }
 
 export default function ManageAccountScreen() {
-  const router = useRouter();
   const { ready, profile: baseProfile } = useRequireAuth();
   const { refreshProfile } = useAuth();
   const profile = baseProfile;

@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Link } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { sellerListPayoutAdjustments, type PayoutAdjustment } from '../../../lib/api/payouts';

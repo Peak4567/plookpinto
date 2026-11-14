@@ -1,5 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import * as Device from 'expo-device';
@@ -20,7 +18,6 @@ function formatDate(iso: string | null): string {
 
 /** Trusted devices of the account (K Q2): list and revoke. Revoking forces OTP on that device. */
 export default function TrustedDevicesScreen() {
-  const router = useRouter();
   const { ready } = useRequireAuth();
 
   const [devices, setDevices] = useState<TrustedDevice[]>([]);

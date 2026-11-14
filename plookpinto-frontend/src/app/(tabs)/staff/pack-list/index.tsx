@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { staffPackList, type StaffPackListOutput } from '../../../../lib/api/staff';
@@ -21,7 +21,6 @@ function formatThaiDate(iso: string): string {
 
 /** Pack list for a pickup day: totals per product and per shop. Buyer data is never returned. */
 export default function StaffPackListScreen() {
-  const router = useRouter();
   const [date, setDate] = useState<string | null>(null);
   const [data, setData] = useState<StaffPackListOutput | null>(null);
   const [loading, setLoading] = useState(false);

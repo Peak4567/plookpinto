@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRequireAuth } from '../../../../hooks/useRequireAuth';
@@ -19,7 +19,6 @@ interface Member {
 }
 
 export default function ShopMembersScreen() {
-  const router = useRouter();
   const { ready } = useRequireAuth();
   const [shopId, setShopId] = useState<number | null>(null);
   const [members, setMembers] = useState<Member[]>([]);

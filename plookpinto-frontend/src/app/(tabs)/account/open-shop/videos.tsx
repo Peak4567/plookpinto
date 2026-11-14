@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -19,7 +19,6 @@ interface ShopVideo {
 }
 
 export default function ShopVideosScreen() {
-  const router = useRouter();
   const { ready } = useRequireAuth();
   const [shopId, setShopId] = useState<number | null>(null);
   const [videos, setVideos] = useState<ShopVideo[]>([]);

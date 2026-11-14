@@ -4,7 +4,6 @@
  * (`seller_reply_review`, empty reply removes it) and filter to reviews still awaiting a reply.
  */
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -33,7 +32,6 @@ import { ScreenHeader } from '../../../components/ui';
 const PAGE_SIZE = 20;
 
 export default function ShopRatingScreen() {
-  const router = useRouter();
 
   const [summary, setSummary] = useState<ReviewSummary | null>(null);
   const [items, setItems] = useState<SellerReviewItem[]>([]);

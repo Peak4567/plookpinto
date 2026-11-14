@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -74,7 +74,6 @@ const EMPTY_FORM: FormState = {
 const countsAsActive = (c: Coupon) => c.is_active && c.status !== 'expired' && c.status !== 'voided';
 
 export default function SellerCouponsScreen() {
-  const router = useRouter();
   const { ready, profile } = useRequireAuth();
   const [limits, setLimits] = useState<SellerLimits>(DEFAULT_LIMITS);
   const [coupons, setCoupons] = useState<Coupon[]>([]);

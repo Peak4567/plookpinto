@@ -115,7 +115,7 @@ export default function SearchResultsScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 12, paddingBottom: 32 }}>
         {!!q && !isLoading && !hasError && (
           <Text className="text-small text-ink-3 mb-2">
-            ผลการค้นหา "{q}" {sortedProducts.length.toLocaleString('th-TH')} รายการ
+            ผลการค้นหา “{q}” {sortedProducts.length.toLocaleString('th-TH')} รายการ
           </Text>
         )}
         {isLoading ? (

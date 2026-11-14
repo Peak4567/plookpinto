@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, type ViewStyle } from 'react-native';
 
 export interface SkeletonProps {
@@ -10,7 +10,8 @@ export interface SkeletonProps {
 
 /** Gray placeholder box with a soft pulsing opacity animation, for loading states. */
 export function Skeleton({ width = '100%', height = 16, borderRadius = 8, style }: SkeletonProps) {
-  const opacity = useRef(new Animated.Value(0.4)).current;
+  // useState (not useRef().current) keeps one Animated.Value per mount without reading a ref during render.
+  const [opacity] = useState(() => new Animated.Value(0.4));
 
   useEffect(() => {
     const loop = Animated.loop(

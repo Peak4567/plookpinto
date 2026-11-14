@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -44,7 +44,6 @@ const TABS: { id: TabId; title: string; statuses: OrderStatus[] }[] = [
 ];
 
 export default function StaffPickupScreen() {
-  const router = useRouter();
   const { status: authStatus, profile } = useAuth();
   const allowed = authStatus === 'signedIn' && (profile?.level === 'staff' || profile?.level === 'admin');
   const [orders, setOrders] = useState<PickupOrder[]>([]);

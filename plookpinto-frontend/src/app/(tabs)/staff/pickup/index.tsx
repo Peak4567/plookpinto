@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -106,7 +106,6 @@ function isHandoverNotDue(order: StaffPickupOrder): boolean {
 }
 
 export default function StaffPickupScreen() {
-  const router = useRouter();
 
   // Filters. `date` = null means "server's Bangkok today".
   const [date, setDate] = useState<string | null>(null);

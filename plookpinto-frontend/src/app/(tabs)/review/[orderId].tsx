@@ -5,7 +5,7 @@
  */
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -72,7 +72,6 @@ function draftFromItem(item: ReviewableItem): LineDraft {
 const lineKey = (productId: number) => String(productId);
 
 export default function ReviewOrderScreen() {
-  const router = useRouter();
   const params = useLocalSearchParams<{ orderId: string | string[] }>();
   const orderId = parseIntStrict(firstParam(params.orderId));
 

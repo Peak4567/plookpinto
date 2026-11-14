@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useRequireAuth } from '../../../../hooks/useRequireAuth';
@@ -23,7 +22,6 @@ interface MyShop {
 }
 
 export default function ShopFollowersScreen() {
-  const router = useRouter();
   const { ready } = useRequireAuth();
   const [shopId, setShopId] = useState<number | null>(null);
   const [followers, setFollowers] = useState<FollowerRow[]>([]);

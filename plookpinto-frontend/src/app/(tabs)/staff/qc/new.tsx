@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -51,7 +50,6 @@ function toQty(text: string): number {
 
 /** Staff QC form: pick a product, record accepted/rejected quantities, evidence photos when rejecting. */
 export default function StaffQcNewScreen() {
-  const router = useRouter();
 
   // Product search
   const [searchText, setSearchText] = useState('');
