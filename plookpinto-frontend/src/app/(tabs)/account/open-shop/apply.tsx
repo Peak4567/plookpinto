@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -455,7 +455,7 @@ export default function ApplyShopScreen() {
                   <Text className="text-small font-kanit-medium text-ink-2 flex-1 pr-2">
                     {mou.title} (เวอร์ชัน {mou.version} · เผยแพร่ {formatDate(mou.published_at)})
                   </Text>
-                  <FontAwesome name={mouExpanded ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
+                  <Ionicons name={mouExpanded ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
                 </TouchableOpacity>
                 {mouExpanded && (
                   <View className="border border-line rounded-card p-3 mt-1 mb-3">
@@ -469,8 +469,8 @@ export default function ApplyShopScreen() {
                   accessibilityState={{ checked: mouTicked, disabled: isSubmitting }}
                   className="flex-row items-start mt-2"
                 >
-                  <FontAwesome
-                    name={mouTicked ? 'check-square' : 'square-o'}
+                  <Ionicons
+                    name={mouTicked ? 'checkbox' : 'square-outline'}
                     size={20}
                     color={mouTicked ? colors.brand : colors.ink4}
                     style={{ marginTop: 1 }}

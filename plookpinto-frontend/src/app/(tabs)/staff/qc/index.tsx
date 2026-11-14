@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -159,7 +159,7 @@ function QcRecordCard({
             {record.shop_name ?? 'ไม่ระบุร้าน'} · {formatThaiDateShort(record.recorded_at)} {formatTimeHM(record.recorded_at)}
           </Text>
         </View>
-        <FontAwesome name={expanded ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
+        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
       </View>
 
       <View className="flex-row items-center mt-3" style={{ gap: 8 }}>

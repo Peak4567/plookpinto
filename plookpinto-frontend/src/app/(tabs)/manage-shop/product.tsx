@@ -2,14 +2,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Dimensions,
-  Image,
   ScrollView,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, EmptyState, Price, ScreenHeader, SectionHeader, Skeleton } from '../../../components/ui';
 import ProductSlideSheet from '../../../components/ProductSlideSheet';
 import { ReviewList } from '../../../components/ReviewList';
 import { StarRating } from '../../../components/StarRating';
@@ -36,6 +37,7 @@ const REVIEW_PAGE_SIZE = 10;
 
 export default function ProductDetailScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const rawParams = useLocalSearchParams<{
     id: string | string[];
     name: string | string[];
@@ -184,20 +186,28 @@ export default function ProductDetailScreen() {
 
   if (isLoading && !product) {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="small" color={colors.brand} />
+      <View className="flex-1 bg-page">
+        <Skeleton width={SCREEN_WIDTH} height={SCREEN_WIDTH} borderRadius={0} />
+        <View className="bg-card p-4" style={{ gap: 10 }}>
+          <Skeleton width={120} height={28} />
+          <Skeleton height={18} />
+          <Skeleton width="60%" height={18} />
+        </View>
       </View>
     );
   }
 
   if (notFound || !product) {
     return (
-      <View className="flex-1 bg-white items-center justify-center px-8">
-        <Ionicons name="alert-circle-outline" size={40} color={colors.ink4} />
-        <Text className="font-kanit-medium text-ink-3 text-body mt-4 text-center">ไม่พบสินค้า</Text>
-        <TouchableOpacity onPress={() => router.back()} className="mt-5 bg-brand px-6 py-2.5 rounded-card">
-          <Text className="font-kanit-medium text-white text-body">กลับ</Text>
-        </TouchableOpacity>
+      <View className="flex-1 bg-page">
+        <ScreenHeader title="สินค้า" />
+        <EmptyState
+          icon="alert-circle-outline"
+          title="ไม่พบสินค้า"
+          description="สินค้านี้อาจถูกลบหรือปิดการขายแล้ว"
+          actionLabel="กลับ"
+          onAction={() => router.back()}
+        />
       </View>
     );
   }
@@ -211,7 +221,7 @@ export default function ProductDetailScreen() {
   const shopId = typeof product.shop_id === 'number' ? product.shop_id : null;
 
   return (
-    <View className="flex-1 bg-brand-soft">
+    <View className="flex-1 bg-page">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
 
         {/* ── Product Image ── */}
@@ -219,9 +229,9 @@ export default function ProductDetailScreen() {
           {product.image_url ? (
             <Image
               source={{ uri: product.image_url }}
-              style={{ width: SCREEN_WIDTH, height: SCREEN_WIDTH }}
-              resizeMode="cover"
-              className="bg-page"
+              style={{ width: SCREEN_WIDTH, height: SCREEN_WIDTH, backgroundColor: colors.line }}
+              contentFit="cover"
+              transition={150}
             />
           ) : (
             <View
@@ -236,35 +246,35 @@ export default function ProductDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="ย้อนกลับ"
             style={{
-              position: 'absolute', top: 48, left: 16,
-              backgroundColor: 'rgba(0,0,0,0.3)',
-              width: 34, height: 34, borderRadius: 17,
+              position: 'absolute', top: insets.top + 8, left: 12,
+              backgroundColor: 'rgba(0,0,0,0.35)',
+              width: 40, height: 40, borderRadius: 20,
               alignItems: 'center', justifyContent: 'center',
             }}
           >
-            <Ionicons name="arrow-back" size={15} color={colors.card} />
+            <Ionicons name="chevron-back" size={22} color={colors.card} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push('/(tabs)/cart')}
             accessibilityRole="button"
             accessibilityLabel="ตะกร้าสินค้า"
             style={{
-              position: 'absolute', top: 48, right: 16,
-              backgroundColor: 'rgba(0,0,0,0.3)',
-              width: 34, height: 34, borderRadius: 17,
+              position: 'absolute', top: insets.top + 8, right: 12,
+              backgroundColor: 'rgba(0,0,0,0.35)',
+              width: 40, height: 40, borderRadius: 20,
               alignItems: 'center', justifyContent: 'center',
             }}
           >
-            <Ionicons name="basket-outline" size={15} color={colors.card} />
+            <Ionicons name="cart-outline" size={20} color={colors.card} />
           </TouchableOpacity>
         </View>
 
         {/* ── Price & Name ── */}
-        <View className="px-4 pt-4 pb-3 bg-white mb-2">
-          <Text className="font-kanit-medium text-brand text-h1">฿{price.toLocaleString()}</Text>
-          <Text className="font-kanit-medium text-brand-dark text-title leading-6 mt-1">{product.name}</Text>
+        <View className="px-4 pt-3 pb-3 bg-card mb-2">
+          <Price price={price} size="lg" />
+          <Text className="text-title text-ink mt-1">{product.name}</Text>
 
-          <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-brand-soft">
+          <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-line">
             {reviewSummary && reviewSummary.count > 0 && reviewSummary.avg_rating !== null ? (
               <View className="flex-row items-center" style={{ gap: 4 }}>
                 <StarRating value={reviewSummary.avg_rating} size={12} />
@@ -291,24 +301,22 @@ export default function ProductDetailScreen() {
           }
           accessibilityRole="button"
           accessibilityLabel={`ไปที่ร้าน ${product.shop_name ?? 'ร้านค้า'}`}
-          className="bg-white px-4 py-3 flex-row items-center mb-2"
+          className="bg-card px-4 py-3 flex-row items-center mb-2"
         >
           <View className="w-10 h-10 rounded-full bg-brand-soft items-center justify-center mr-3">
             <Ionicons name="leaf-outline" size={17} color={colors.brand} />
           </View>
           <View className="flex-1">
-            <Text className="font-kanit-medium text-brand-dark text-body">{product.shop_name ?? 'ร้านค้า'}</Text>
+            <Text className="font-kanit-medium text-ink text-body">{product.shop_name ?? 'ร้านค้า'}</Text>
           </View>
-          <Text className="font-kanit text-brand text-small mr-2">ไปที่ร้านค้า</Text>
-          <Ionicons name="chevron-forward" size={12} color={colors.brand} />
+          <View className="border border-brand rounded-full px-3 py-1">
+            <Text className="font-kanit-medium text-brand text-small">ดูร้าน</Text>
+          </View>
         </TouchableOpacity>
 
         {/* ── Reviews ── */}
-        <View className="bg-white px-4 py-4">
-          <View className="flex-row items-center mb-3">
-            <View className="w-1 h-4 bg-brand rounded-sm mr-2" />
-            <Text className="font-kanit-medium text-brand-dark text-body">รีวิวจากผู้ซื้อ</Text>
-          </View>
+        <View className="bg-card px-4 py-4">
+          <SectionHeader title="รีวิวจากผู้ซื้อ" />
           <ReviewList
             summary={reviewSummary}
             items={reviewItems}
@@ -329,8 +337,8 @@ export default function ProductDetailScreen() {
 
       {/* ── Bottom Action ── */}
       <View
-        className="bg-white px-4 pt-3 pb-8"
-        style={{ borderTopWidth: 1, borderTopColor: colors.brandSoft }}
+        className="bg-card px-3 pt-2 border-t border-line"
+        style={{ paddingBottom: insets.bottom + 8 }}
       >
         {fetchFailed && (
           <TouchableOpacity
@@ -342,30 +350,42 @@ export default function ProductDetailScreen() {
             </Text>
           </TouchableOpacity>
         )}
-        <View className="flex-row" style={{ gap: 10 }}>
+        <View className="flex-row items-center" style={{ gap: 8 }}>
           <TouchableOpacity
-            className="flex-1 py-3 rounded-card bg-brand-soft border border-brand items-center flex-row justify-center"
-            disabled={actionsDisabled}
-            style={actionsDisabled ? { opacity: 0.5 } : undefined}
+            onPress={() =>
+              shopId !== null
+                ? router.push({ pathname: '/(tabs)/manage-shop', params: { shop_id: String(shopId) } })
+                : router.back()
+            }
             accessibilityRole="button"
-            onPress={() => setSheetVisible(true)}
+            accessibilityLabel="ไปที่ร้านค้า"
+            className="items-center justify-center"
+            style={{ width: 52, height: 44 }}
           >
-            <Ionicons name="cart-outline" size={15} color={colors.brand} />
-            <Text className="font-kanit-medium text-brand text-body ml-2">
-              {isOutOfStock ? 'สินค้าหมด' : 'เพิ่มลงตะกร้า'}
-            </Text>
+            <Ionicons name="storefront-outline" size={20} color={colors.ink2} />
+            <Text className="text-caption text-ink-2">ร้านค้า</Text>
           </TouchableOpacity>
-          <TouchableOpacity
-            className="flex-1 py-3 rounded-card bg-brand items-center"
-            disabled={actionsDisabled}
-            style={actionsDisabled ? { opacity: 0.5 } : undefined}
-            accessibilityRole="button"
-            onPress={() => setSheetVisible(true)}
-          >
-            <Text className="font-kanit-medium text-white text-body">
-              {isOutOfStock ? 'สินค้าหมด' : 'ซื้อเลย'}
-            </Text>
-          </TouchableOpacity>
+          <View className="flex-1">
+            <Button
+              variant="secondary"
+              size="lg"
+              fullWidth
+              disabled={actionsDisabled}
+              label={isOutOfStock ? 'สินค้าหมด' : 'ใส่ตะกร้า'}
+              icon={<Ionicons name="cart-outline" size={18} color={colors.brand} />}
+              onPress={() => setSheetVisible(true)}
+            />
+          </View>
+          <View className="flex-1">
+            <Button
+              variant="danger"
+              size="lg"
+              fullWidth
+              disabled={actionsDisabled}
+              label={isOutOfStock ? 'สินค้าหมด' : 'ซื้อเลย'}
+              onPress={() => setSheetVisible(true)}
+            />
+          </View>
         </View>
       </View>
 

@@ -2,10 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Dimensions,
-  Image,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -14,6 +12,7 @@ import {
 import BottomNavigation from '../../../components/BottomNavigation';
 import ProductSlideSheet from '../../../components/ProductSlideSheet';
 import { StarRating } from '../../../components/StarRating';
+import { EmptyState, GradientHeader, ProductCard, SectionHeader, Skeleton } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
 import { listProducts } from '../../../lib/api/products';
 import { getShopRatingSummary, type ReviewSummary } from '../../../lib/api/reviews';
@@ -24,7 +23,7 @@ import { firstParam } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const CARD_WIDTH = (SCREEN_WIDTH - 16 * 2 - 10) / 2;
+const CARD_WIDTH = (SCREEN_WIDTH - 12 * 2 - 8) / 2;
 
 interface Product {
   id: number;
@@ -187,46 +186,45 @@ export default function PlookPintoShopScreen() {
   const title = currentShop?.shop_name ?? 'ร้านค้าทั้งหมด';
 
   return (
-    <View className="flex-1 bg-brand-soft">
+    <View className="flex-1 bg-page">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
         {/* ── Header ── */}
-        <View className="bg-brand pt-12 pb-4 px-4">
+        <GradientHeader>
+        <View className="pt-2 pb-4 px-4">
           <View className="flex-row items-center justify-between mb-3.5">
             <TouchableOpacity
               onPress={() => router.push('/(tabs)/home')}
               accessibilityRole="button"
               accessibilityLabel="กลับหน้าแรก"
-              className="w-8 h-8 rounded-full items-center justify-center"
-              style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
+              className="w-10 h-10 rounded-full items-center justify-center"
             >
-              <Ionicons name="arrow-back" size={14} color={colors.card} />
+              <Ionicons name="chevron-back" size={22} color={colors.ink} />
             </TouchableOpacity>
-            <Text className="font-kanit-medium text-white text-title flex-1 text-center mx-3" numberOfLines={1}>
+            <Text className="font-kanit-medium text-ink text-title flex-1 text-center mx-3" numberOfLines={1}>
               {title}
             </Text>
             <TouchableOpacity
               onPress={() => router.push('/(tabs)/cart')}
               accessibilityRole="button"
               accessibilityLabel="ตะกร้าสินค้า"
-              className="w-8 h-8 rounded-full items-center justify-center"
-              style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
+              className="w-10 h-10 rounded-full items-center justify-center"
             >
-              <Ionicons name="basket-outline" size={14} color={colors.card} />
+              <Ionicons name="cart-outline" size={22} color={colors.ink} />
             </TouchableOpacity>
           </View>
 
           {currentShop ? (
             <>
               <View className="flex-row items-center">
-                <View className="w-14 h-14 rounded-full bg-brand-soft border-2 border-white items-center justify-center mr-3">
+                <View className="w-14 h-14 rounded-full bg-card border border-line items-center justify-center mr-3">
                   <Ionicons name="leaf-outline" size={22} color={colors.brand} />
                 </View>
                 <View className="flex-1">
-                  <Text className="font-kanit-medium text-white text-title" numberOfLines={1}>
+                  <Text className="font-kanit-bold text-ink text-title" numberOfLines={1}>
                     {currentShop.shop_name}
                   </Text>
                   {!!currentShop.category && (
-                    <Text className="font-kanit text-white/80 text-small mt-0.5" numberOfLines={1}>
+                    <Text className="font-kanit text-ink-3 text-small mt-0.5" numberOfLines={1}>
                       {currentShop.category}
                     </Text>
                   )}
@@ -237,10 +235,10 @@ export default function PlookPintoShopScreen() {
                     disabled={followBusy}
                     accessibilityRole="button"
                     accessibilityLabel={followed ? 'เลิกติดตามร้าน' : 'ติดตามร้าน'}
-                    className="px-3 py-1.5 rounded-card"
-                    style={{ backgroundColor: followed ? 'rgba(255,255,255,0.2)' : colors.card, opacity: followBusy ? 0.6 : 1 }}
+                    className={`px-3.5 py-1.5 rounded-full border ${followed ? 'bg-card border-line' : 'bg-brand border-brand'}`}
+                    style={{ opacity: followBusy ? 0.6 : 1 }}
                   >
-                    <Text className={`font-kanit text-small ${followed ? 'text-white' : 'text-brand'}`}>
+                    <Text className={`font-kanit-medium text-small ${followed ? 'text-ink-2' : 'text-card'}`}>
                       {followed ? 'ติดตามแล้ว' : '+ ติดตาม'}
                     </Text>
                   </TouchableOpacity>
@@ -248,32 +246,33 @@ export default function PlookPintoShopScreen() {
               </View>
 
               {!!currentShop.description && (
-                <Text className="font-kanit text-white/90 text-small leading-[17px] mt-3">{currentShop.description}</Text>
+                <Text className="font-kanit text-ink-2 text-small mt-3">{currentShop.description}</Text>
               )}
 
               <View className="flex-row items-center mt-3" style={{ gap: 14 }}>
                 {hasRating ? (
                   <View className="flex-row items-center" style={{ gap: 4 }}>
                     <StarRating value={ratingSummary!.avg_rating!} size={12} />
-                    <Text className="font-kanit-medium text-white text-small">{ratingSummary!.avg_rating!.toFixed(1)}</Text>
-                    <Text className="font-kanit text-white/80 text-small">({ratingSummary!.count} รีวิว)</Text>
+                    <Text className="font-kanit-medium text-ink text-small">{ratingSummary!.avg_rating!.toFixed(1)}</Text>
+                    <Text className="font-kanit text-ink-3 text-small">({ratingSummary!.count} รีวิว)</Text>
                   </View>
                 ) : (
-                  <Text className="font-kanit text-white/80 text-small">ยังไม่มีรีวิว</Text>
+                  <Text className="font-kanit text-ink-3 text-small">ยังไม่มีรีวิว</Text>
                 )}
                 {soldTotal > 0 && (
-                  <Text className="font-kanit text-white/80 text-small">ขายแล้ว {soldTotal.toLocaleString()} ชิ้น</Text>
+                  <Text className="font-kanit text-ink-3 text-small">ขายแล้ว {soldTotal.toLocaleString()} ชิ้น</Text>
                 )}
               </View>
             </>
           ) : (
-            <Text className="font-kanit text-white/90 text-small">เลือกชมสินค้าจากร้านเกษตรทั้งหมดในระบบ</Text>
+            <Text className="font-kanit text-ink-2 text-small">เลือกชมสินค้าจากร้านเกษตรทั้งหมดในระบบ</Text>
           )}
         </View>
+        </GradientHeader>
 
         {/* ── Shop switcher ── */}
         {shops.length > 0 && (
-          <View className="bg-white py-2.5 border-b border-brand-soft">
+          <View className="bg-card py-2.5 border-b border-line">
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -288,10 +287,10 @@ export default function PlookPintoShopScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
                     className={`px-3.5 py-1.5 rounded-full border ${
-                      isSelected ? 'bg-brand-soft border-brand' : 'bg-brand-soft border-brand-line'
+                      isSelected ? 'bg-brand-soft border-brand' : 'bg-page border-page'
                     }`}
                   >
-                    <Text className={`font-kanit text-small ${isSelected ? 'text-brand' : 'text-ink-2'}`}>
+                    <Text className={`text-small ${isSelected ? 'font-kanit-medium text-brand' : 'font-kanit text-ink-2'}`}>
                       {s.shop_name}
                     </Text>
                   </TouchableOpacity>
@@ -302,108 +301,50 @@ export default function PlookPintoShopScreen() {
         )}
 
         {/* ── Product grid ── */}
-        <View className="px-4 mt-3">
-          <View className="flex-row items-center justify-between mb-2.5">
-            <View className="flex-row items-center">
-              <View className="w-1 h-4 bg-brand rounded-sm mr-2" />
-              <Text className="font-kanit-medium text-brand-dark text-body">สินค้าทั้งหมด</Text>
-            </View>
-            <Text className="font-kanit text-ink-3 text-small">{products.length} รายการ</Text>
-          </View>
+        <View className="px-3 mt-3">
+          <SectionHeader
+            title="สินค้าทั้งหมด"
+            right={<Text className="font-kanit text-ink-3 text-small">{products.length} รายการ</Text>}
+          />
 
           {loading ? (
-            <View className="py-12 items-center">
-              <ActivityIndicator size="small" color={colors.brand} />
+            <View className="flex-row flex-wrap justify-between">
+              {[0, 1, 2, 3].map((i) => (
+                <View key={i} style={{ width: CARD_WIDTH, marginBottom: 8 }}>
+                  <Skeleton width={CARD_WIDTH} height={CARD_WIDTH + 70} borderRadius={8} />
+                </View>
+              ))}
             </View>
           ) : loadFailed ? (
-            <View className="py-12 items-center">
-              <Text className="font-kanit text-ink-3 text-body">โหลดสินค้าไม่สำเร็จ</Text>
-              <TouchableOpacity
-                onPress={() => setRetryKey((k) => k + 1)}
-                accessibilityRole="button"
-                className="mt-3 bg-brand px-5 py-2 rounded-card"
-              >
-                <Text className="font-kanit-medium text-white text-small">ลองใหม่</Text>
-              </TouchableOpacity>
-            </View>
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="โหลดสินค้าไม่สำเร็จ"
+              actionLabel="ลองใหม่"
+              onAction={() => setRetryKey((k) => k + 1)}
+            />
           ) : products.length === 0 ? (
-            <View className="py-16 items-center">
-              <Text className="font-kanit text-ink-3 text-body">ยังไม่มีสินค้าในร้าน</Text>
-            </View>
+            <EmptyState icon="basket-outline" title="ยังไม่มีสินค้าในร้าน" />
           ) : (
             <View className="flex-row flex-wrap justify-between">
-              {products.map((item) => {
-                const outOfStock = typeof item.stock === 'number' && item.stock <= 0;
-                return (
-                  <View
-                    key={item.id}
-                    className="bg-white rounded-card overflow-hidden border border-brand-soft"
-                    style={{ width: CARD_WIDTH, marginBottom: 10 }}
-                  >
-                    <TouchableOpacity
-                      activeOpacity={0.9}
-                      onPress={() => openProductDetail(router, item)}
-                      accessibilityRole="button"
-                      accessibilityLabel={item.name}
-                    >
-                      {item.image_url ? (
-                        <Image
-                          source={{ uri: item.image_url }}
-                          style={{ width: '100%', height: CARD_WIDTH }}
-                          resizeMode="cover"
-                          className="bg-page"
-                        />
-                      ) : (
-                        <View
-                          style={{ width: '100%', height: CARD_WIDTH }}
-                          className="bg-page items-center justify-center"
-                        >
-                          <Ionicons name="image-outline" size={24} color={colors.ink4} />
-                        </View>
-                      )}
-                      {typeof item.stock === 'number' && (
-                        <View
-                          className="absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5"
-                          style={{ backgroundColor: item.stock > 5 ? 'rgba(27,94,32,0.85)' : colors.sale }}
-                        >
-                          <Text className="font-kanit text-white text-caption">
-                            {item.stock <= 0 ? 'สินค้าหมด' : `คงเหลือ ${item.stock} ชิ้น`}
-                          </Text>
-                        </View>
-                      )}
-                    </TouchableOpacity>
-
-                    <View className="p-2.5">
-                      <Text className="font-kanit-medium text-brand-dark text-small leading-4" numberOfLines={2} style={{ minHeight: 32 }}>
-                        {item.name}
-                      </Text>
-                      {selectedShopId === null && (
-                        <Text className="font-kanit text-ink-3 text-caption mt-1" numberOfLines={1}>
-                          {item.shop_name}
-                        </Text>
-                      )}
-                      <View className="flex-row items-center justify-between mt-1.5">
-                        <Text className="font-kanit-medium text-brand text-title">
-                          ฿{Number(item.price).toLocaleString()}
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() => {
-                            setSheetProduct(item);
-                            setSheetVisible(true);
-                          }}
-                          disabled={outOfStock}
-                          accessibilityRole="button"
-                          accessibilityLabel={`เลือกซื้อ ${item.name}`}
-                          className="bg-brand-soft w-7 h-7 rounded-full border border-brand items-center justify-center"
-                          style={outOfStock ? { opacity: 0.4 } : undefined}
-                        >
-                          <Ionicons name="cart-outline" size={13} color={colors.brand} />
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  </View>
-                );
-              })}
+              {products.map((item) => (
+                <View key={item.id} style={{ width: CARD_WIDTH, marginBottom: 8 }}>
+                  <ProductCard
+                    variant="grid"
+                    width={CARD_WIDTH}
+                    name={item.name}
+                    imageUrl={item.image_url}
+                    price={Number(item.price)}
+                    shopName={selectedShopId === null ? item.shop_name : null}
+                    sold={item.sold}
+                    stock={item.stock}
+                    onPress={() => openProductDetail(router, item)}
+                    onAddToCart={() => {
+                      setSheetProduct(item);
+                      setSheetVisible(true);
+                    }}
+                  />
+                </View>
+              ))}
             </View>
           )}
         </View>

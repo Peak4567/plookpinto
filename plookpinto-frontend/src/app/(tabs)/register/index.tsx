@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Link, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -243,8 +243,8 @@ export default function RegisterScreen() {
                 accessibilityState={{ checked: consentTicked, disabled: loading }}
                 className="flex-row items-start"
               >
-                <FontAwesome
-                  name={consentTicked ? 'check-square' : 'square-o'}
+                <Ionicons
+                  name={consentTicked ? 'checkbox' : 'square-outline'}
                   size={20}
                   color={consentTicked ? colors.brand : colors.ink4}
                   style={{ marginTop: 1 }}

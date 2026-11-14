@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -170,7 +170,7 @@ export default function IncomeScreen() {
                 <View className={`w-9 h-9 rounded-full items-center justify-center ${
                   tx.type === 'income' ? 'bg-brand-soft' : 'bg-rose-50'
                 }`}>
-                  <FontAwesome 
+                  <Ionicons 
                     name={tx.type === 'income' ? 'arrow-down' : 'arrow-up'} 
                     size={13} 
                     color={tx.type === 'income' ? colors.brand : colors.sale} 

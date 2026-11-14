@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { Link, useFocusEffect, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -331,8 +331,8 @@ export default function ManageAccountScreen() {
           <View className="flex-row mx-4 mt-4 bg-slate-200/60 p-1 rounded-sheet">
             {(
               [
-                { key: 'profile', label: 'ข้อมูลส่วนตัว', icon: 'user' },
-                { key: 'address', label: 'ที่อยู่จัดส่ง', icon: 'map-marker' },
+                { key: 'profile', label: 'ข้อมูลส่วนตัว', icon: 'person-outline' },
+                { key: 'address', label: 'ที่อยู่จัดส่ง', icon: 'location-outline' },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.key;
@@ -345,7 +345,7 @@ export default function ManageAccountScreen() {
                   accessibilityLabel={tab.label}
                   className={`flex-1 py-2.5 rounded-card items-center flex-row justify-center ${active ? 'bg-white' : ''}`}
                 >
-                  <FontAwesome name={tab.icon} size={14} color={active ? colors.brand : colors.ink3} />
+                  <Ionicons name={tab.icon} size={14} color={active ? colors.brand : colors.ink3} />
                   <Text className={`text-small ml-1.5 ${active ? 'font-kanit-medium text-brand' : 'font-kanit text-ink-2'}`}>
                     {tab.label}
                   </Text>

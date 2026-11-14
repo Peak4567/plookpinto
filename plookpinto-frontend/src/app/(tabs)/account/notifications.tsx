@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useState } from 'react';
@@ -8,13 +8,13 @@ import { disablePush, enablePush, getPushState, type PushState } from '../../../
 import { colors } from '../../../theme/tokens';
 import { ScreenHeader } from '../../../components/ui';
 /** Notification kinds a user can receive (DESIGN-V3 C.4 producer table). */
-const NOTIFICATION_TYPES: { title: string; desc: string; icon: string }[] = [
-  { title: 'ชำระเงินสำเร็จ', desc: 'เมื่อการชำระเงินของคำสั่งซื้อได้รับการยืนยัน', icon: 'check-circle-o' },
-  { title: 'สถานะคำสั่งซื้อ', desc: 'เมื่อร้านจัดส่ง ส่งถึงโรงเรียน หรือพร้อมรับสินค้า', icon: 'shopping-bag' },
-  { title: 'เตือนก่อนหมดเวลารับสินค้า', desc: 'ก่อนปิดรับสินค้าในวันรับของคำสั่งซื้อ', icon: 'clock-o' },
-  { title: 'เลื่อนวันรับสินค้า', desc: 'เมื่อคำสั่งซื้อถูกเลื่อนไปรับในวันอื่น', icon: 'calendar' },
-  { title: 'ผลการคืนเงิน / โอนเงิน', desc: 'เมื่อคำขอคืนเงินได้รับการพิจารณา หรือโอนเงินแล้ว', icon: 'undo' },
-  { title: 'ประกาศจากทีมงาน', desc: 'ข่าวสารและประกาศสำคัญจากผู้ดูแลระบบ', icon: 'bullhorn' },
+const NOTIFICATION_TYPES: { title: string; desc: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+  { title: 'ชำระเงินสำเร็จ', desc: 'เมื่อการชำระเงินของคำสั่งซื้อได้รับการยืนยัน', icon: 'checkmark-circle-outline' },
+  { title: 'สถานะคำสั่งซื้อ', desc: 'เมื่อร้านจัดส่ง ส่งถึงโรงเรียน หรือพร้อมรับสินค้า', icon: 'bag-handle-outline' },
+  { title: 'เตือนก่อนหมดเวลารับสินค้า', desc: 'ก่อนปิดรับสินค้าในวันรับของคำสั่งซื้อ', icon: 'time-outline' },
+  { title: 'เลื่อนวันรับสินค้า', desc: 'เมื่อคำสั่งซื้อถูกเลื่อนไปรับในวันอื่น', icon: 'calendar-outline' },
+  { title: 'ผลการคืนเงิน / โอนเงิน', desc: 'เมื่อคำขอคืนเงินได้รับการพิจารณา หรือโอนเงินแล้ว', icon: 'arrow-undo-outline' },
+  { title: 'ประกาศจากทีมงาน', desc: 'ข่าวสารและประกาศสำคัญจากผู้ดูแลระบบ', icon: 'megaphone-outline' },
 ];
 
 export default function NotificationsScreen() {
@@ -142,7 +142,7 @@ export default function NotificationsScreen() {
                 className={`flex-row items-center p-3.5 ${index !== 0 ? 'border-t border-line' : ''}`}
               >
                 <View className="w-6 items-center">
-                  <FontAwesome name={item.icon as any} size={16} color={colors.brand} />
+                  <Ionicons name={item.icon} size={16} color={colors.brand} />
                 </View>
                 <View className="flex-1 ml-2.5">
                   <Text className="text-small font-kanit-medium text-ink">{item.title}</Text>

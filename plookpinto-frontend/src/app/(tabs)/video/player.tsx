@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
@@ -78,8 +78,8 @@ export default function VideoPlayerScreen() {
               onPress={() => setLiked((l) => !l)}
               className="flex-row items-center"
             >
-              <FontAwesome
-                name={liked ? 'thumbs-up' : 'thumbs-o-up'}
+              <Ionicons
+                name={liked ? 'thumbs-up' : 'thumbs-up-outline'}
                 size={18}
                 color={liked ? colors.brand : colors.ink4}
               />
@@ -97,7 +97,7 @@ export default function VideoPlayerScreen() {
               onPress={() => setPlaying((p) => !p)}
               className="flex-row items-center"
             >
-              <FontAwesome
+              <Ionicons
                 name={playing ? 'pause' : 'play'}
                 size={16}
                 color={colors.ink4}

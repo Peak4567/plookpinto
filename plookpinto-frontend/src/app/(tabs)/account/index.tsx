@@ -1,8 +1,10 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Link, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
+import { Badge, GradientHeader } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useInbox } from '../../../context/InboxContext';
 import { useAppUpdate } from '../../../lib/appUpdate';
@@ -16,15 +18,17 @@ const ROLE_LABEL: Record<string, string> = {
   admin: 'แอดมินผู้ดูแลระบบ',
 };
 
+type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
+
 type PurchaseTab = 'pending' | 'toShip' | 'toReceive' | 'toRate';
 
 // ใช้ ORDER_STATUS_TAB ร่วมกับ history/index.tsx เพื่อให้ตัวเลขเท่ากับรายการที่เห็นในแท็บนั้น
 
-const PURCHASE_SHORTCUTS: { id: PurchaseTab; title: string; icon: any }[] = [
-  { id: 'pending', title: 'ที่ต้องชำระ', icon: 'credit-card' },
-  { id: 'toShip', title: 'ที่ต้องจัดส่ง', icon: 'archive' },
-  { id: 'toReceive', title: 'ที่ต้องได้รับ', icon: 'truck' },
-  { id: 'toRate', title: 'ให้คะแนน', icon: 'star-o' },
+const PURCHASE_SHORTCUTS: { id: PurchaseTab; title: string; icon: IoniconName }[] = [
+  { id: 'pending', title: 'ที่ต้องชำระ', icon: 'wallet-outline' as const },
+  { id: 'toShip', title: 'ที่ต้องจัดส่ง', icon: 'cube-outline' as const },
+  { id: 'toReceive', title: 'ที่ต้องได้รับ', icon: 'bicycle-outline' as const },
+  { id: 'toRate', title: 'ให้คะแนน', icon: 'star-outline' as const },
 ];
 
 export default function AccountScreen() {
@@ -66,81 +70,83 @@ export default function AccountScreen() {
     }, [isLoggedIn, profileId])
   );
 
-  const menuItems: { id: number; title: string; icon: any; href: string; badge?: number }[] = [
-    { id: 1, title: 'เปิดร้านค้า', icon: 'shopping-bag', href: '/account/open-shop' },
-    { id: 2, title: 'ไลฟ์ และวิดีโอ', icon: 'video-camera', href: '/video' },
+  const menuItems: { id: number; title: string; icon: IoniconName; href: string; badge?: number }[] = [
+    { id: 1, title: 'เปิดร้านค้า', icon: 'storefront-outline' as const, href: '/account/open-shop' },
+    { id: 2, title: 'ไลฟ์ และวิดีโอ', icon: 'videocam-outline' as const, href: '/video' },
     ...(isLoggedIn
       ? [
-          { id: 5, title: 'การแจ้งเตือน', icon: 'bell-o', href: '/notification', badge: unreadCount },
-          { id: 6, title: 'คูปองของฉัน', icon: 'ticket', href: '/coupons' },
-          { id: 7, title: 'ความเป็นส่วนตัวและการยินยอม', icon: 'lock', href: '/account/privacy' },
-          { id: 8, title: 'ข้อกำหนดการใช้งาน', icon: 'gavel', href: '/legal/terms' },
+          { id: 5, title: 'การแจ้งเตือน', icon: 'notifications-outline' as const, href: '/notification', badge: unreadCount },
+          { id: 6, title: 'คูปองของฉัน', icon: 'ticket-outline' as const, href: '/coupons' },
+          { id: 7, title: 'ความเป็นส่วนตัวและการยินยอม', icon: 'lock-closed-outline' as const, href: '/account/privacy' },
+          { id: 8, title: 'ข้อกำหนดการใช้งาน', icon: 'document-text-outline' as const, href: '/legal/terms' },
         ]
       : []),
-    { id: 3, title: 'ศูนย์ช่วยเหลือ', icon: 'support', href: '/help-center' },
-    { id: 4, title: 'แชทกับเรา', icon: 'comments', href: '/chat' },
+    { id: 3, title: 'ศูนย์ช่วยเหลือ', icon: 'help-circle-outline' as const, href: '/help-center' },
+    { id: 4, title: 'แชทกับเรา', icon: 'chatbubbles-outline' as const, href: '/chat' },
   ];
 
   return (
     <View className="flex-1 bg-page">
-      <View className="bg-brand px-4 pt-14 pb-5">
-        <View className="flex-row items-center justify-between">
-          <Text className="text-h2 font-kanit-medium text-white">บัญชีของฉัน</Text>
+      <GradientHeader>
+        <View className="px-4 pt-2 pb-5">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-h2 font-kanit-bold text-ink">บัญชีของฉัน</Text>
 
-          <View className="flex-row items-center" style={{ gap: 18 }}>
-            <Link href="/chat" asChild>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="แชท">
-                <Ionicons name="chatbubble-outline" size={21} color={colors.card} />
-              </TouchableOpacity>
-            </Link>
-            <Link href="/cart" asChild>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="ตะกร้าสินค้า">
-                <Ionicons name="bag-handle-outline" size={21} color={colors.card} />
-              </TouchableOpacity>
-            </Link>
-            <Link href="/account/settings" asChild>
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel="ตั้งค่า">
-                <Ionicons name="settings-outline" size={23} color={colors.card} />
-              </TouchableOpacity>
-            </Link>
+            <View className="flex-row items-center" style={{ gap: 18 }}>
+              <Link href="/chat" asChild>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="แชท" hitSlop={8}>
+                  <Ionicons name="chatbubble-outline" size={22} color={colors.ink} />
+                </TouchableOpacity>
+              </Link>
+              <Link href="/cart" asChild>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="ตะกร้าสินค้า" hitSlop={8}>
+                  <Ionicons name="cart-outline" size={22} color={colors.ink} />
+                </TouchableOpacity>
+              </Link>
+              <Link href="/account/settings" asChild>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="ตั้งค่า" hitSlop={8}>
+                  <Ionicons name="settings-outline" size={22} color={colors.ink} />
+                </TouchableOpacity>
+              </Link>
+            </View>
           </View>
-        </View>
 
-        {isLoggedIn ? (
-          <Link href="/account/manage-account" asChild>
-            <TouchableOpacity className="mt-4 flex-row items-center active:opacity-80">
-              <View className="w-16 h-16 rounded-full bg-white/20 items-center justify-center border-2 border-white/40 overflow-hidden">
-                {avatarUrl ? (
-                  <Image source={{ uri: avatarUrl }} className="w-full h-full" resizeMode="cover" />
-                ) : (
-                  <Ionicons name="person-outline" size={30} color={colors.card} />
-                )}
+          {isLoggedIn ? (
+            <Link href="/account/manage-account" asChild>
+              <TouchableOpacity className="mt-4 flex-row items-center active:opacity-80" accessibilityRole="button">
+                <View className="w-16 h-16 rounded-full bg-card items-center justify-center border border-line overflow-hidden">
+                  {avatarUrl ? (
+                    <Image source={{ uri: avatarUrl }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                  ) : (
+                    <Ionicons name="person-outline" size={30} color={colors.ink4} />
+                  )}
+                </View>
+                <View className="ml-3 flex-1">
+                  <Text className="text-title font-kanit-bold text-ink" numberOfLines={1}>{displayName}</Text>
+                  <Text className="text-small font-kanit text-ink-3 mt-0.5" numberOfLines={1}>@{currentUsername}</Text>
+                  <View className="self-start mt-1.5">
+                    <Badge variant="soft" text={ROLE_LABEL[userLevel] ?? ROLE_LABEL.user} />
+                  </View>
+                </View>
+                <View className="flex-row items-center">
+                  <Text className="text-small font-kanit text-ink-3 mr-0.5">โปรไฟล์</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.ink4} />
+                </View>
+              </TouchableOpacity>
+            </Link>
+          ) : (
+            <View className="mt-4 flex-row items-center">
+              <View className="w-16 h-16 rounded-full bg-card items-center justify-center border border-line">
+                <Ionicons name="person-outline" size={30} color={colors.ink4} />
               </View>
               <View className="ml-3 flex-1">
-                <Text className="text-title font-kanit-medium text-white" numberOfLines={1}>{displayName}</Text>
-                <Text className="text-small font-kanit text-white/80 mt-0.5" numberOfLines={1}>@{currentUsername}</Text>
-                <View className="self-start mt-1.5 px-2 py-0.5 rounded-full bg-white/20 border border-white/30">
-                  <Text className="text-caption font-kanit-medium text-white">{ROLE_LABEL[userLevel] ?? ROLE_LABEL.user}</Text>
-                </View>
+                <Text className="text-title font-kanit-bold text-ink">ยังไม่ได้เข้าสู่ระบบ</Text>
+                <Text className="text-small font-kanit text-ink-3 mt-0.5">เข้าสู่ระบบเพื่อดูคำสั่งซื้อและโปรไฟล์</Text>
               </View>
-              <View className="items-end">
-                <Text className="text-caption font-kanit text-white/80 mb-0.5">โปรไฟล์</Text>
-                <Ionicons name="chevron-forward" size={14} color={colors.card} />
-              </View>
-            </TouchableOpacity>
-          </Link>
-        ) : (
-          <View className="mt-4 flex-row items-center">
-            <View className="w-16 h-16 rounded-full bg-white/20 items-center justify-center border-2 border-white/40">
-              <Ionicons name="person-outline" size={30} color={colors.card} />
             </View>
-            <View className="ml-3 flex-1">
-              <Text className="text-title font-kanit-medium text-white">ยังไม่ได้เข้าสู่ระบบ</Text>
-              <Text className="text-small font-kanit text-white/80 mt-0.5">เข้าสู่ระบบเพื่อดูคำสั่งซื้อและโปรไฟล์</Text>
-            </View>
-          </View>
-        )}
-      </View>
+          )}
+        </View>
+      </GradientHeader>
 
       <ScrollView
         className="flex-1"
@@ -216,7 +222,7 @@ export default function AccountScreen() {
                   accessibilityLabel={count > 0 ? `${item.title} ${count} รายการ` : item.title}
                 >
                   <View className="w-10 h-10 rounded-full bg-brand-soft items-center justify-center mb-1">
-                    <FontAwesome name={item.icon} size={17} color={colors.brand} />
+                    <Ionicons name={item.icon} size={20} color={colors.brand} />
                   </View>
                   {count > 0 && (
                     <View className="absolute top-0 right-1 bg-sale rounded-full min-w-4 h-4 px-1 items-center justify-center border border-white">
@@ -236,22 +242,22 @@ export default function AccountScreen() {
             const Content = (
               <TouchableOpacity
                 key={item.id}
-                className={`flex-row items-center justify-between p-3.5 active:bg-page ${
+                className={`flex-row items-center justify-between px-4 py-3.5 active:bg-page ${
                   index !== menuItems.length - 1 ? 'border-b border-line' : ''
                 }`}
               >
                 <View className="flex-row items-center">
                   <View className="w-6 items-center">
-                    <FontAwesome name={item.icon as any} size={16} color={colors.brand} />
+                    <Ionicons name={item.icon} size={18} color={colors.brand} />
                   </View>
-                  <Text className="text-small font-kanit-medium text-ink ml-2">
+                  <Text className="text-body font-kanit text-ink ml-2">
                     {item.title}
                   </Text>
                 </View>
                 <View className="flex-row items-center">
                   {item.badge ? (
-                    <View className="bg-sale rounded-full min-w-4 h-4 px-1 items-center justify-center mr-2">
-                      <Text className="text-caption font-kanit-medium text-white">{item.badge > 99 ? '99+' : item.badge}</Text>
+                    <View className="mr-2">
+                      <Badge variant="count" value={item.badge} />
                     </View>
                   ) : null}
                   <Ionicons name="chevron-forward" size={12} color={colors.ink4} />

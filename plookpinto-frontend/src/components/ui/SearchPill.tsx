@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { colors } from '../../theme/tokens';
 
 export interface SearchPillProps {
@@ -12,6 +12,8 @@ export interface SearchPillProps {
   onChangeText?: (text: string) => void;
   onSubmit?: () => void;
   autoFocus?: boolean;
+  /** Draw a hairline border; use on white backgrounds where the white capsule would vanish. */
+  bordered?: boolean;
 }
 
 /** White search capsule with a red "ค้นหา" pill button, used in the home/search headers. */
@@ -22,11 +24,15 @@ export function SearchPill({
   onChangeText,
   onSubmit,
   autoFocus,
+  bordered = false,
 }: SearchPillProps) {
   const typeable = !!onChangeText;
 
   const content = (
-    <View className="flex-1 flex-row items-center bg-card rounded-full pl-4 pr-1 py-1" style={{ height: 44 }}>
+    <View
+      className={`flex-1 flex-row items-center bg-card rounded-full pl-4 pr-1 py-1 ${bordered ? 'border border-line' : ''}`}
+      style={{ height: 44 }}
+    >
       <Ionicons name="search-outline" size={18} color={colors.ink4} />
       {typeable ? (
         <TextInput
@@ -59,13 +65,27 @@ export function SearchPill({
           />
         </TouchableOpacity>
       )}
+      {typeable && !!value && (
+        <TouchableOpacity
+          onPress={() => onChangeText?.('')}
+          accessibilityRole="button"
+          accessibilityLabel="ล้างคำค้น"
+          hitSlop={8}
+          className="px-2"
+        >
+          <Ionicons name="close-circle" size={18} color={colors.ink4} />
+        </TouchableOpacity>
+      )}
       <TouchableOpacity
         onPress={typeable ? onSubmit : onPress}
         accessibilityRole="button"
         accessibilityLabel="ค้นหา"
-        className="bg-sale rounded-full px-4 py-2"
+        className="bg-sale rounded-full px-4 justify-center"
+        style={{ height: 36 }}
       >
-        <Ionicons name="search" size={14} color={colors.card} />
+        <Text className="text-small text-card" style={{ fontFamily: 'Kanit-Medium' }}>
+          ค้นหา
+        </Text>
       </TouchableOpacity>
     </View>
   );

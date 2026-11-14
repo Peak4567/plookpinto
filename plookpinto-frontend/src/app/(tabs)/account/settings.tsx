@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -11,27 +11,27 @@ import { ScreenHeader } from '../../../components/ui';
 type SettingsItem = { id: string; title: string; icon: any; href?: string };
 
 const ACCOUNT_ITEMS: SettingsItem[] = [
-  { id: 'security', title: 'บัญชี & ความปลอดภัย', icon: 'user-circle-o', href: '/account/manage-account' },
-  { id: 'address', title: 'ที่อยู่ของฉัน', icon: 'map-marker', href: '/account/edit-address' },
-  { id: 'bank', title: 'ข้อมูลบัญชีธนาคาร/บัตร', icon: 'credit-card', href: '/account/bank-account' },
-  { id: 'email', title: 'เปลี่ยนอีเมล', icon: 'envelope-o', href: '/account/change-email' },
-  { id: 'devices', title: 'อุปกรณ์ที่เชื่อถือ', icon: 'mobile', href: '/account/trusted-devices' },
+  { id: 'security', title: 'บัญชี & ความปลอดภัย', icon: 'person-circle-outline', href: '/account/manage-account' },
+  { id: 'address', title: 'ที่อยู่ของฉัน', icon: 'location-outline', href: '/account/edit-address' },
+  { id: 'bank', title: 'ข้อมูลบัญชีธนาคาร/บัตร', icon: 'card-outline', href: '/account/bank-account' },
+  { id: 'email', title: 'เปลี่ยนอีเมล', icon: 'mail-outline', href: '/account/change-email' },
+  { id: 'devices', title: 'อุปกรณ์ที่เชื่อถือ', icon: 'phone-portrait-outline', href: '/account/trusted-devices' },
 ];
 
 const PREFERENCE_ITEMS: SettingsItem[] = [
-  { id: 'chat-settings', title: 'การตั้งค่าแชท', icon: 'comment-o' },
-  { id: 'order-settings', title: 'การตั้งค่าคำสั่งซื้อ', icon: 'list-alt' },
-  { id: 'notifications', title: 'การแจ้งเตือน', icon: 'bell-o', href: '/account/notifications' },
-  { id: 'privacy', title: 'ความเป็นส่วนตัว', icon: 'lock', href: '/account/privacy' },
-  { id: 'language', title: 'ภาษา', icon: 'globe' },
+  { id: 'chat-settings', title: 'การตั้งค่าแชท', icon: 'chatbubble-outline' },
+  { id: 'order-settings', title: 'การตั้งค่าคำสั่งซื้อ', icon: 'list-outline' },
+  { id: 'notifications', title: 'การแจ้งเตือน', icon: 'notifications-outline', href: '/account/notifications' },
+  { id: 'privacy', title: 'ความเป็นส่วนตัว', icon: 'lock-closed-outline', href: '/account/privacy' },
+  { id: 'language', title: 'ภาษา', icon: 'globe-outline' },
 ];
 
 const SUPPORT_ITEMS: SettingsItem[] = [
-  { id: 'help', title: 'ศูนย์ช่วยเหลือ', icon: 'support', href: '/help-center' },
-  { id: 'rules', title: 'ข้อกำหนดการใช้งาน', icon: 'gavel', href: '/legal/terms' },
-  { id: 'policy', title: 'นโยบาย PlookPinto', icon: 'file-text-o', href: '/legal/privacy' },
-  { id: 'rate', title: 'ให้คะแนนแอพ', icon: 'star-o' },
-  { id: 'about', title: 'เกี่ยวกับ', icon: 'info-circle' },
+  { id: 'help', title: 'ศูนย์ช่วยเหลือ', icon: 'help-circle-outline', href: '/help-center' },
+  { id: 'rules', title: 'ข้อกำหนดการใช้งาน', icon: 'document-text-outline', href: '/legal/terms' },
+  { id: 'policy', title: 'นโยบาย PlookPinto', icon: 'document-text-outline', href: '/legal/privacy' },
+  { id: 'rate', title: 'ให้คะแนนแอพ', icon: 'star-outline' },
+  { id: 'about', title: 'เกี่ยวกับ', icon: 'information-circle-outline' },
 ];
 
 function SettingsGroup({ items, notReady }: { items: SettingsItem[]; notReady: (title: string) => void }) {
@@ -47,7 +47,7 @@ function SettingsGroup({ items, notReady }: { items: SettingsItem[]; notReady: (
           >
             <View className="flex-row items-center">
               <View className="w-6 items-center">
-                <FontAwesome name={item.icon} size={16} color={colors.brand} />
+                <Ionicons name={item.icon} size={16} color={colors.brand} />
               </View>
               <Text className="text-small font-kanit-medium text-ink ml-2.5">{item.title}</Text>
             </View>

@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
@@ -484,7 +484,7 @@ export default function StaffQcNewScreen() {
           className="mt-6 bg-white rounded-card border border-line px-4 py-3.5 flex-row items-center justify-between"
         >
           <Text className="font-kanit-medium text-body text-ink-2">เกณฑ์การคัดทิ้ง</Text>
-          <FontAwesome name={showCriteria ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
+          <Ionicons name={showCriteria ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
         </TouchableOpacity>
         {showCriteria && (
           <View className="bg-white rounded-b-xl border border-t-0 border-line px-4 pb-4 -mt-1">

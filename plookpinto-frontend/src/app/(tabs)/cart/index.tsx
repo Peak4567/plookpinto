@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -61,8 +61,8 @@ function DeliveryOption({
       className={`flex-1 rounded-card border p-3 ${selected ? 'border-brand bg-brand-soft' : 'border-line bg-white'} ${disabled ? 'opacity-50' : ''}`}
     >
       <View className="flex-row items-center justify-between mb-2">
-        <FontAwesome name={method === 'home' ? 'truck' : 'graduation-cap'} size={16} color={selected ? colors.brand : colors.ink4} />
-        <FontAwesome name={selected ? 'dot-circle-o' : 'circle-o'} size={16} color={selected ? colors.brand : colors.ink4} />
+        <Ionicons name={method === 'home' ? 'car-outline' : 'school-outline'} size={16} color={selected ? colors.brand : colors.ink4} />
+        <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={16} color={selected ? colors.brand : colors.ink4} />
       </View>
       <Text className="font-kanit-medium text-small text-ink">{DELIVERY_METHOD_LABEL[method]}</Text>
       <Text className="font-kanit text-caption text-ink-3 mt-1 leading-4">{subtitle}</Text>

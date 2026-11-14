@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
@@ -270,7 +270,7 @@ export default function SellerCouponsScreen() {
               accessibilityRole="button"
               className={`flex-row items-center justify-center py-3 rounded-card mb-3 ${!showForm && atCap ? 'bg-slate-200' : 'bg-brand'}`}
             >
-              <FontAwesome name={showForm ? 'times' : 'plus'} size={12} color={colors.card} />
+              <Ionicons name={showForm ? 'close' : 'add'} size={12} color={colors.card} />
               <Text className="font-kanit-medium text-body text-white ml-2">
                 {showForm ? 'ยกเลิกการสร้าง' : atCap ? `ครบ ${limits.maxActive} ใบแล้ว` : 'สร้างคูปองใหม่'}
               </Text>

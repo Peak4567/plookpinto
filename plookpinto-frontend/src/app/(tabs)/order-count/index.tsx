@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -7,11 +7,11 @@ import { colors } from '../../../theme/tokens';
 import { ScreenHeader } from '../../../components/ui';
 export default function OrderCountScreen() {
   const orderStats = [
-    { id: 1, title: 'คำสั่งซื้อที่รอชำระเงิน', count: 2, icon: 'credit-card' as const, color: colors.star },
-    { id: 2, title: 'คำสั่งซื้อที่ต้องจัดส่ง', count: 5, icon: 'truck' as const, color: colors.info },
-    { id: 3, title: 'คำสั่งซื้อที่จัดส่งแล้ว', count: 14, icon: 'send' as const, color: colors.info },
-    { id: 4, title: 'คำสั่งซื้อสำเร็จแล้ว', count: 128, icon: 'check-circle' as const, color: colors.brand },
-    { id: 5, title: 'คำสั่งซื้อที่ถูกยกเลิก', count: 3, icon: 'times-circle' as const, color: colors.sale },
+    { id: 1, title: 'คำสั่งซื้อที่รอชำระเงิน', count: 2, icon: 'card-outline' as const, color: colors.star },
+    { id: 2, title: 'คำสั่งซื้อที่ต้องจัดส่ง', count: 5, icon: 'car-outline' as const, color: colors.info },
+    { id: 3, title: 'คำสั่งซื้อที่จัดส่งแล้ว', count: 14, icon: 'send-outline' as const, color: colors.info },
+    { id: 4, title: 'คำสั่งซื้อสำเร็จแล้ว', count: 128, icon: 'checkmark-circle' as const, color: colors.brand },
+    { id: 5, title: 'คำสั่งซื้อที่ถูกยกเลิก', count: 3, icon: 'close-circle-outline' as const, color: colors.sale },
   ];
 
   return (
@@ -30,7 +30,7 @@ export default function OrderCountScreen() {
             <View key={stat.id} className={`flex-row items-center justify-between p-4 ${index !== orderStats.length - 1 ? 'border-b border-line' : ''}`}>
               <View className="flex-row items-center">
                 <View className="w-8 items-center">
-                  <FontAwesome name={stat.icon} size={16} color={stat.color} />
+                  <Ionicons name={stat.icon} size={16} color={stat.color} />
                 </View>
                 <Text className="text-small font-kanit-medium text-ink-2 ml-2">{stat.title}</Text>
               </View>

@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
@@ -21,30 +21,30 @@ const FILTERS: { key: FilterKey; label: string }[] = [
 
 interface KindStyle {
   label: string;
-  icon: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
   color: string;
 }
 
 /** Visual per outbox kind (DESIGN-NOTIFICATIONS C/F). Unknown kinds fall back to a generic bell. */
 /** Kinds produced by the BE-7 triggers (`20261018000650`) and admin announcements. */
 const KIND_STYLE: Record<string, KindStyle> = {
-  payment_confirmed: { label: 'การชำระเงิน', icon: 'check-circle', color: colors.brand },
-  new_order: { label: 'คำสั่งซื้อ', icon: 'shopping-bag', color: colors.brand },
-  order_shipped: { label: 'การจัดส่ง', icon: 'truck', color: colors.info },
-  order_to_school: { label: 'รับสินค้า', icon: 'truck', color: colors.info },
-  order_ready: { label: 'รับสินค้า', icon: 'shopping-bag', color: colors.brand },
-  order_unclaimed: { label: 'รับสินค้า', icon: 'exclamation-circle', color: colors.warn },
-  order_completed: { label: 'คำสั่งซื้อ', icon: 'check-circle', color: colors.brand },
-  order_cancelled: { label: 'คำสั่งซื้อ', icon: 'times-circle', color: colors.sale },
-  pickup_reminder: { label: 'รับสินค้า', icon: 'clock-o', color: colors.warn },
-  pickup_postponed: { label: 'รับสินค้า', icon: 'calendar', color: colors.warn },
-  return_decided: { label: 'คืนเงิน', icon: 'undo', color: colors.sale },
-  payout_sent: { label: 'การโอนเงิน', icon: 'bank', color: colors.brand },
-  refund_sent: { label: 'คืนเงิน', icon: 'undo', color: colors.sale },
-  announcement: { label: 'ประกาศ', icon: 'bullhorn', color: colors.info },
+  payment_confirmed: { label: 'การชำระเงิน', icon: 'checkmark-circle', color: colors.brand },
+  new_order: { label: 'คำสั่งซื้อ', icon: 'bag-handle-outline', color: colors.brand },
+  order_shipped: { label: 'การจัดส่ง', icon: 'car-outline', color: colors.info },
+  order_to_school: { label: 'รับสินค้า', icon: 'car-outline', color: colors.info },
+  order_ready: { label: 'รับสินค้า', icon: 'bag-handle-outline', color: colors.brand },
+  order_unclaimed: { label: 'รับสินค้า', icon: 'alert-circle-outline', color: colors.warn },
+  order_completed: { label: 'คำสั่งซื้อ', icon: 'checkmark-circle', color: colors.brand },
+  order_cancelled: { label: 'คำสั่งซื้อ', icon: 'close-circle-outline', color: colors.sale },
+  pickup_reminder: { label: 'รับสินค้า', icon: 'time-outline', color: colors.warn },
+  pickup_postponed: { label: 'รับสินค้า', icon: 'calendar-outline', color: colors.warn },
+  return_decided: { label: 'คืนเงิน', icon: 'arrow-undo-outline', color: colors.sale },
+  payout_sent: { label: 'การโอนเงิน', icon: 'business-outline', color: colors.brand },
+  refund_sent: { label: 'คืนเงิน', icon: 'arrow-undo-outline', color: colors.sale },
+  announcement: { label: 'ประกาศ', icon: 'megaphone-outline', color: colors.info },
 };
 
-const DEFAULT_KIND_STYLE: KindStyle = { label: 'แจ้งเตือน', icon: 'bell-o', color: colors.ink2 };
+const DEFAULT_KIND_STYLE: KindStyle = { label: 'แจ้งเตือน', icon: 'notifications-outline', color: colors.ink2 };
 
 type CategoryKey = 'all' | 'orders' | 'benefits' | 'system';
 
@@ -229,7 +229,7 @@ export default function NotificationScreen() {
           style={{ backgroundColor: `${style.color}15` }}
           className="w-11 h-11 rounded-card items-center justify-center mt-0.5"
         >
-          <FontAwesome name={style.icon as any} size={18} color={style.color} />
+          <Ionicons name={style.icon} size={18} color={style.color} />
         </View>
 
         <View className="flex-1 ml-3.5 pr-2">

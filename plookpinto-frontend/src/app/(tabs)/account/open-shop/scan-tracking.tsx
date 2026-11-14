@@ -7,6 +7,7 @@ import { extractTrackingNumber } from '../../../../lib/shipping';
 import { supabase } from '../../../../lib/supabase';
 
 import { colors } from '../../../../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 async function readFunctionError(error: any): Promise<string> {
   try {
     const body = await error?.context?.json();
@@ -17,6 +18,7 @@ async function readFunctionError(error: any): Promise<string> {
 
 export default function ScanTrackingScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { orderId, orderNo, deliveryMethod } = useLocalSearchParams<{ orderId: string; orderNo: string; deliveryMethod?: string }>();
   const [permission, requestPermission] = useCameraPermissions();
   const [isVerifying, setIsVerifying] = useState(false);
@@ -78,13 +80,13 @@ export default function ScanTrackingScreen() {
 
   return (
     <View className="flex-1 bg-black">
-      <View className="px-4 pt-14 pb-4 flex-row items-center bg-black">
-        <TouchableOpacity onPress={() => router.back()} className="pr-3">
-          <Ionicons name="chevron-back" size={16} color={colors.card} />
+      <View className="px-4 pb-4 flex-row items-center bg-black" style={{ paddingTop: insets.top + 12 }}>
+        <TouchableOpacity onPress={() => router.back()} className="pr-3" accessibilityRole="button" accessibilityLabel="ย้อนกลับ" hitSlop={8}>
+          <Ionicons name="chevron-back" size={22} color={colors.card} />
         </TouchableOpacity>
         <View>
           <Text className="text-title font-kanit-medium text-white">สแกนเลขพัสดุ</Text>
-          <Text className="text-caption font-kanit text-ink-4">คำสั่งซื้อ {orderNo}</Text>
+          <Text className="text-caption font-kanit text-line">คำสั่งซื้อ {orderNo}</Text>
         </View>
       </View>
 

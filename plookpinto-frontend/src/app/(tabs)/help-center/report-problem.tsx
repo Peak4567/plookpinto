@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -9,12 +9,12 @@ import { toThaiMessage } from '../../../lib/errors';
 import { colors } from '../../../theme/tokens';
 import { ScreenHeader } from '../../../components/ui';
 const TYPES: { key: string; label: string; icon: any }[] = [
-  { key: 'payment', label: 'การชำระเงิน', icon: 'credit-card' },
-  { key: 'shipping', label: 'การจัดส่ง', icon: 'truck' },
-  { key: 'product', label: 'สินค้า', icon: 'cube' },
-  { key: 'shop', label: 'ร้านค้า', icon: 'building' },
-  { key: 'account', label: 'บัญชีผู้ใช้', icon: 'user' },
-  { key: 'other', label: 'อื่นๆ', icon: 'ellipsis-h' },
+  { key: 'payment', label: 'การชำระเงิน', icon: 'card-outline' },
+  { key: 'shipping', label: 'การจัดส่ง', icon: 'car-outline' },
+  { key: 'product', label: 'สินค้า', icon: 'cube-outline' },
+  { key: 'shop', label: 'ร้านค้า', icon: 'business-outline' },
+  { key: 'account', label: 'บัญชีผู้ใช้', icon: 'person-outline' },
+  { key: 'other', label: 'อื่นๆ', icon: 'ellipsis-horizontal' },
 ];
 
 export default function ReportProblemScreen() {
@@ -71,7 +71,7 @@ export default function ReportProblemScreen() {
                   type === t.key ? 'bg-brand border-brand' : 'border-line'
                 }`}
               >
-                <FontAwesome name={t.icon} size={12} color={type === t.key ? colors.card : colors.ink3} />
+                <Ionicons name={t.icon} size={12} color={type === t.key ? colors.card : colors.ink3} />
                 <Text className={`text-small font-kanit-medium ml-1.5 ${type === t.key ? 'text-white' : 'text-ink-2'}`}>
                   {t.label}
                 </Text>

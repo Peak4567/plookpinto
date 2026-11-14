@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -32,18 +32,18 @@ const STATUS_STYLE: Record<string, { bg: string; text: string }> = {
 };
 
 const QUICK_LINKS: { title: string; icon: any; href: string }[] = [
-  { title: 'รายได้ต่อเดือน', icon: 'credit-card', href: '/income' },
-  { title: 'จำนวนคำสั่งซื้อ', icon: 'list-alt', href: '/order-count' },
+  { title: 'รายได้ต่อเดือน', icon: 'card-outline', href: '/income' },
+  { title: 'จำนวนคำสั่งซื้อ', icon: 'list-outline', href: '/order-count' },
   { title: 'คะแนนร้านค้า', icon: 'star', href: '/shop-rating' },
-  { title: 'สินค้าคงเหลือ', icon: 'cubes', href: '/product-stock' },
+  { title: 'สินค้าคงเหลือ', icon: 'cube-outline', href: '/product-stock' },
 ];
 
 const SHOP_MANAGEMENT_LINKS: { title: string; icon: any; href: string }[] = [
-  { title: 'คำสั่งซื้อของร้าน', icon: 'truck', href: '/account/open-shop/orders' },
-  { title: 'สมาชิกในร้าน', icon: 'users', href: '/account/open-shop/members' },
-  { title: 'ผู้ติดตามร้าน', icon: 'heart', href: '/account/open-shop/followers' },
-  { title: 'ช่องวิดีโอร้าน', icon: 'video-camera', href: '/account/open-shop/videos' },
-  { title: 'คูปองส่วนลดร้าน', icon: 'ticket', href: '/account/open-shop/coupons' },
+  { title: 'คำสั่งซื้อของร้าน', icon: 'car-outline', href: '/account/open-shop/orders' },
+  { title: 'สมาชิกในร้าน', icon: 'people-outline', href: '/account/open-shop/members' },
+  { title: 'ผู้ติดตามร้าน', icon: 'heart-outline', href: '/account/open-shop/followers' },
+  { title: 'ช่องวิดีโอร้าน', icon: 'videocam-outline', href: '/account/open-shop/videos' },
+  { title: 'คูปองส่วนลดร้าน', icon: 'ticket-outline', href: '/account/open-shop/coupons' },
 ];
 
 export default function ManageShopScreen() {
@@ -161,7 +161,7 @@ export default function ManageShopScreen() {
             {QUICK_LINKS.map((item) => (
               <Link key={item.title} href={item.href as any} asChild>
                 <TouchableOpacity className="w-1/4 items-center py-2 active:opacity-70">
-                  <FontAwesome name={item.icon} size={16} color={colors.brand} />
+                  <Ionicons name={item.icon} size={16} color={colors.brand} />
                   <Text className="text-caption font-kanit-medium text-ink-2 mt-1.5 text-center">{item.title}</Text>
                 </TouchableOpacity>
               </Link>
@@ -173,7 +173,7 @@ export default function ManageShopScreen() {
             {SHOP_MANAGEMENT_LINKS.map((item) => (
               <Link key={item.title} href={item.href as any} asChild>
                 <TouchableOpacity className="flex-1 items-center py-2 active:opacity-70">
-                  <FontAwesome name={item.icon} size={17} color={colors.brand} />
+                  <Ionicons name={item.icon} size={17} color={colors.brand} />
                   <Text className="text-caption font-kanit-medium text-ink-2 mt-1.5 text-center">{item.title}</Text>
                 </TouchableOpacity>
               </Link>

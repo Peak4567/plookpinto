@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -176,7 +176,7 @@ export default function AcceptLegalScreen() {
                       เวอร์ชัน {doc.version} · เผยแพร่ {formatDate(doc.published_at)}
                     </Text>
                   </View>
-                  <FontAwesome name={isExpanded ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
+                  <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
                 </TouchableOpacity>
                 {isExpanded && (
                   <View className="px-4 pb-4 border-t border-line pt-3">
@@ -196,8 +196,8 @@ export default function AcceptLegalScreen() {
               accessibilityState={{ checked: ticked, disabled: submitting }}
               className="flex-row items-start"
             >
-              <FontAwesome
-                name={ticked ? 'check-square' : 'square-o'}
+              <Ionicons
+                name={ticked ? 'checkbox' : 'square-outline'}
                 size={20}
                 color={ticked ? colors.brand : colors.ink4}
                 style={{ marginTop: 1 }}

@@ -1,21 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Dimensions,
-  Image,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Dimensions, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EmptyState, Price, ProductCard, SearchPill, SectionHeader, Skeleton } from '../../../components/ui';
 import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
 
 import { colors } from '../../../theme/tokens';
-const CARD_WIDTH = (Dimensions.get('window').width - 16 * 2 - 10) / 2;
+const CARD_WIDTH = (Dimensions.get('window').width - 12 * 2 - 8) / 2;
 
 interface Product {
   id: number;
@@ -23,10 +16,12 @@ interface Product {
   shop_name: string;
   price: number;
   image_url: string | null;
+  sold?: number | null;
 }
 
 export default function SearchScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,139 +70,110 @@ export default function SearchScreen() {
   };
 
   return (
-    <View className="flex-1 bg-white">
-      {/* Header */}
-      <View className="pt-14 pb-4 px-4 bg-white border-b border-line flex-row items-center">
-        <TouchableOpacity onPress={() => router.back()} className="mr-3">
-          <Ionicons name="arrow-back" size={20} color={colors.brand} />
+    <View className="flex-1 bg-page">
+      <View className="bg-card border-b border-line px-3 pb-3 flex-row items-center" style={{ paddingTop: insets.top + 8 }}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="ย้อนกลับ"
+          hitSlop={8}
+          style={{ width: 36, height: 44, justifyContent: 'center' }}
+        >
+          <Ionicons name="chevron-back" size={22} color={colors.ink} />
         </TouchableOpacity>
-        <View className="flex-1 flex-row items-center bg-page rounded-card px-4 py-2 border border-line">
-          <Ionicons name="search-outline" size={16} color={colors.ink4} />
-          <TextInput
-            autoFocus
-            className="flex-1 ml-3 font-kanit text-ink"
-            placeholder="ค้นหาสินค้า..."
-            value={query}
-            onChangeText={setQuery}
-            onSubmitEditing={() => handleSearch(query)}
-            returnKeyType="search"
-          />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery('')}>
-              <Ionicons name="close-circle-outline" size={16} color={colors.ink4} />
-            </TouchableOpacity>
-          )}
-        </View>
+        <SearchPill
+          bordered
+          autoFocus
+          placeholder="ค้นหาสินค้า..."
+          value={query}
+          onChangeText={setQuery}
+          onSubmit={() => handleSearch(query)}
+        />
       </View>
 
-      <ScrollView className="flex-1 bg-page" showsVerticalScrollIndicator={false}>
+      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {query.trim() === '' ? (
           <>
-            {/* ยอดนิยม — ดึงชื่อสินค้าจาก DB */}
-            <View className="px-4 pt-4 pb-2">
-              <Text className="text-body font-kanit-medium text-ink mb-3">ยอดนิยม</Text>
-
+            <View className="bg-card px-4 pt-4 pb-2 mb-2">
+              <Text className="text-body font-kanit-medium text-ink mb-3">ค้นหายอดนิยม</Text>
               {loading ? (
-                <ActivityIndicator size="small" color={colors.brand} />
+                <View className="flex-row flex-wrap" style={{ gap: 8 }}>
+                  {[72, 96, 64, 88, 80].map((w, i) => (
+                    <Skeleton key={i} width={w} height={32} borderRadius={16} />
+                  ))}
+                </View>
               ) : (
                 <View className="flex-row flex-wrap">
                   {popularKeywords.map((keyword, index) => (
                     <TouchableOpacity
                       key={index}
                       onPress={() => handleSearch(keyword)}
-                      className="bg-white border border-line rounded-full px-4 py-2 mr-2 mb-2"
+                      accessibilityRole="button"
+                      className="bg-page rounded-full px-3.5 py-1.5 mr-2 mb-2"
                     >
-                      <Text className="text-small font-kanit text-ink-2">{keyword}</Text>
+                      <Text className="text-small text-ink-2" numberOfLines={1}>{keyword}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
               )}
             </View>
 
-            {/* Divider */}
-            <View className="h-1.5 bg-page my-2" />
-
-            {/* สินค้าแนะนำ — grid 2 คอลัมน์ */}
-            <View className="px-4 pt-3 pb-8">
-              <Text className="text-body font-kanit-medium text-ink mb-3">สินค้าแนะนำ</Text>
-
+            <View className="pt-3 pb-8">
+              <View className="px-3">
+                <SectionHeader title="สินค้าแนะนำ" />
+              </View>
               {loading ? (
-                <View className="items-center py-10">
-                  <ActivityIndicator size="small" color={colors.brand} />
+                <View className="flex-row flex-wrap justify-between px-3">
+                  {[0, 1, 2, 3].map((i) => (
+                    <View key={i} style={{ width: CARD_WIDTH, marginBottom: 8 }}>
+                      <Skeleton width={CARD_WIDTH} height={CARD_WIDTH + 70} borderRadius={8} />
+                    </View>
+                  ))}
                 </View>
               ) : loadFailed ? (
-                <View className="items-center py-10">
-                  <Text className="text-ink-3 font-kanit text-body">โหลดสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</Text>
-                </View>
+                <EmptyState icon="cloud-offline-outline" title="โหลดสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" />
               ) : products.length === 0 ? (
-                <View className="items-center py-10">
-                  <Text className="text-ink-3 font-kanit text-body">ยังไม่มีสินค้าในระบบ</Text>
-                </View>
+                <EmptyState icon="basket-outline" title="ยังไม่มีสินค้าในระบบ" />
               ) : (
-                <View className="flex-row flex-wrap justify-between">
+                <View className="flex-row flex-wrap justify-between px-3">
                   {products.map((item) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      activeOpacity={0.85}
-                      style={{ width: CARD_WIDTH, marginBottom: 10 }}
-                      className="bg-white rounded-card border border-line overflow-hidden"
-                      onPress={() => openProductDetail(router, item)}
-                    >
-                      {item.image_url ? (
-                        <Image
-                          source={{ uri: item.image_url }}
-                          style={{ width: CARD_WIDTH, height: CARD_WIDTH }}
-                          resizeMode="cover"
-                          className="bg-page"
-                        />
-                      ) : (
-                        <View
-                          style={{ width: CARD_WIDTH, height: CARD_WIDTH }}
-                          className="bg-page items-center justify-center"
-                        >
-                          <Ionicons name="image-outline" size={24} color={colors.ink4} />
-                        </View>
-                      )}
-                      <View className="p-2">
-                        <Text className="text-small font-kanit-medium text-ink leading-4" numberOfLines={2}>
-                          {item.name}
-                        </Text>
-                        <Text className="text-caption font-kanit text-ink-3 mt-0.5" numberOfLines={1}>
-                          {item.shop_name}
-                        </Text>
-                        <Text className="text-body font-kanit-medium text-brand mt-1">
-                          ฿{Number(item.price).toLocaleString()}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
+                    <View key={item.id} style={{ width: CARD_WIDTH, marginBottom: 8 }}>
+                      <ProductCard
+                        variant="grid"
+                        width={CARD_WIDTH}
+                        name={item.name}
+                        imageUrl={item.image_url}
+                        price={Number(item.price)}
+                        shopName={item.shop_name}
+                        sold={item.sold}
+                        onPress={() => openProductDetail(router, item)}
+                      />
+                    </View>
                   ))}
                 </View>
               )}
             </View>
           </>
         ) : (
-          /* Autocomplete จากชื่อสินค้าใน DB */
-          <View className="bg-white">
+          <View className="bg-card">
             {suggestions.length > 0 ? (
               suggestions.map((item) => (
                 <TouchableOpacity
                   key={item.id}
                   onPress={() => openProductDetail(router, item)}
-                  className="flex-row items-center px-4 py-4 border-b border-line"
+                  accessibilityRole="button"
+                  className="flex-row items-center px-4 py-3 border-b border-line"
                 >
-                  <Ionicons name="search-outline" size={14} color={colors.ink4} />
+                  <Ionicons name="search-outline" size={16} color={colors.ink4} />
                   <View className="ml-3 flex-1">
-                    <Text className="text-body font-kanit text-ink-2">{item.name}</Text>
-                    <Text className="text-caption font-kanit text-ink-3 mt-0.5">{item.shop_name}</Text>
+                    <Text className="text-body text-ink" numberOfLines={1}>{item.name}</Text>
+                    <Text className="text-caption text-ink-3 mt-0.5" numberOfLines={1}>{item.shop_name}</Text>
                   </View>
-                  <Text className="text-small font-kanit-medium text-brand">฿{Number(item.price).toLocaleString()}</Text>
+                  <Price price={Number(item.price)} size="sm" />
                 </TouchableOpacity>
               ))
             ) : (
-              <View className="py-8 items-center">
-                <Ionicons name="search-outline" size={32} color={colors.ink4} />
-                <Text className="text-ink-3 font-kanit text-body mt-3">ไม่พบสินค้าที่ค้นหา</Text>
-              </View>
+              <EmptyState icon="search-outline" title="ไม่พบสินค้าที่ค้นหา" />
             )}
           </View>
         )}

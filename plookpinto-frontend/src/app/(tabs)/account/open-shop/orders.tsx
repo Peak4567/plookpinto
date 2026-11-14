@@ -1,4 +1,4 @@
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -51,9 +51,9 @@ const TABS: { id: TabId; title: string; statuses: OrderStatus[] }[] = [
 ];
 
 const ESCROW_SELLER_TEXT: Record<EscrowStatus, { text: string; color: string; icon: any }> = {
-  held: { text: 'เงินพักไว้ที่บัญชีโรงเรียน', color: colors.warn, icon: 'lock' },
-  released: { text: 'สั่งโอนเงินเข้าบัญชีธนาคารของคุณแล้ว', color: colors.brand, icon: 'check-circle' },
-  refunded: { text: 'คืนเงินผู้ซื้อแล้ว', color: colors.sale, icon: 'undo' },
+  held: { text: 'เงินพักไว้ที่บัญชีโรงเรียน', color: colors.warn, icon: 'lock-closed-outline' },
+  released: { text: 'สั่งโอนเงินเข้าบัญชีธนาคารของคุณแล้ว', color: colors.brand, icon: 'checkmark-circle' },
+  refunded: { text: 'คืนเงินผู้ซื้อแล้ว', color: colors.sale, icon: 'arrow-undo-outline' },
 };
 
 const RETURN_BADGE_COLOR: Record<ReturnStatus, { color: string; bg: string }> = {
@@ -218,7 +218,7 @@ export default function SellerOrdersScreen() {
 
                   <View className="flex-row mb-1.5">
                     <View className="flex-row items-center bg-page rounded-card px-2 py-1">
-                      <FontAwesome name={isSchool ? 'building-o' : 'truck'} size={10} color={colors.ink2} />
+                      <Ionicons name={isSchool ? 'business-outline' : 'car-outline'} size={10} color={colors.ink2} />
                       <Text className="font-kanit-medium text-ink-2 ml-1.5" style={{ fontSize: 11 }}>
                         {DELIVERY_METHOD_LABEL[order.delivery_method] || order.delivery_method}
                       </Text>
@@ -258,7 +258,7 @@ export default function SellerOrdersScreen() {
                     </View>
                     {escrow && (
                       <View className="flex-row items-center mt-1">
-                        <FontAwesome name={escrow.icon} size={11} color={escrow.color} />
+                        <Ionicons name={escrow.icon} size={11} color={escrow.color} />
                         <Text className="font-kanit text-caption ml-1.5" style={{ color: escrow.color }}>{escrow.text}</Text>
                       </View>
                     )}
