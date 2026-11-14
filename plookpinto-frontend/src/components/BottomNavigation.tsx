@@ -4,9 +4,7 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
-import { useInbox } from '../context/InboxContext';
 import { colors } from '../theme/tokens';
-import { Badge } from './ui/Badge';
 
 // `route` is the screen name in the (tabs) Stack, used to find an already-open instance of the tab.
 const TABS: {
@@ -16,11 +14,10 @@ const TABS: {
   href: Href;
   route: string;
   base: string;
-  badge?: 'unread';
 }[] = [
   { label: 'หน้าแรก', icon: 'home-outline', iconActive: 'home', href: '/(tabs)/home', route: 'home/index', base: '/home' },
   { label: 'ร้านค้า', icon: 'storefront-outline', iconActive: 'storefront', href: '/(tabs)/manage-shop', route: 'manage-shop/index', base: '/manage-shop' },
-  { label: 'ข้อความ', icon: 'chatbubble-ellipses-outline', iconActive: 'chatbubble-ellipses', href: '/(tabs)/chat', route: 'chat/index', base: '/chat', badge: 'unread' },
+  { label: 'ข้อความ', icon: 'chatbubble-ellipses-outline', iconActive: 'chatbubble-ellipses', href: '/(tabs)/chat', route: 'chat/index', base: '/chat' },
   { label: 'บัญชี', icon: 'person-outline', iconActive: 'person', href: '/(tabs)/account', route: 'account/index', base: '/account' },
 ];
 
@@ -29,7 +26,6 @@ export default function BottomNavigation() {
   const router = useRouter();
   const navigation = useNavigation();
   const { status } = useAuth();
-  const { unreadCount } = useInbox();
   const insets = useSafeAreaInsets();
 
   const isActive = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
@@ -50,6 +46,7 @@ export default function BottomNavigation() {
     }
     // `/account/open-shop` already decides approved (-> manage, i.e. can add a product) vs. not yet
     // open (-> application form) without an extra request here.
+    if (pathname === '/account/open-shop' || pathname.startsWith('/account/open-shop/')) return;
     router.push('/account/open-shop');
   };
 
@@ -58,7 +55,6 @@ export default function BottomNavigation() {
 
   const renderTab = (tab: (typeof TABS)[number]) => {
     const active = isActive(tab.base);
-    const badgeCount = tab.badge === 'unread' ? unreadCount : 0;
     return (
       <TouchableOpacity
         key={tab.label}
@@ -69,17 +65,10 @@ export default function BottomNavigation() {
         accessibilityState={{ selected: active }}
         accessibilityLabel={tab.label}
       >
-        <View style={{ position: 'relative' }}>
-          <Ionicons name={active ? tab.iconActive : tab.icon} size={22} color={active ? colors.brand : colors.ink4} />
-          {badgeCount > 0 && (
-            <View style={{ position: 'absolute', top: -8, right: -10 }}>
-              <Badge variant="count" value={badgeCount} />
-            </View>
-          )}
-        </View>
+        <Ionicons name={active ? tab.iconActive : tab.icon} size={22} color={active ? colors.brand : colors.ink3} />
         <Text
           className="text-caption mt-1"
-          style={{ fontFamily: active ? 'Kanit-Medium' : 'Kanit-Regular', color: active ? colors.brand : colors.ink4 }}
+          style={{ fontFamily: active ? 'Kanit-Medium' : 'Kanit-Regular', color: active ? colors.brand : colors.ink3 }}
           numberOfLines={1}
         >
           {tab.label}
@@ -107,7 +96,7 @@ export default function BottomNavigation() {
         >
           <Ionicons name="add" size={26} color={colors.card} />
         </TouchableOpacity>
-        <Text className="text-caption mt-1" style={{ color: colors.ink4 }} numberOfLines={1}>
+        <Text className="text-caption mt-1" style={{ color: colors.ink3 }} numberOfLines={1}>
           ลงขาย
         </Text>
       </View>

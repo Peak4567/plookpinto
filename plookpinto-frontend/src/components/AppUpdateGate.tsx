@@ -47,12 +47,12 @@ function ForceUpdateScreen({ policy, onOpenStore }: { policy: VersionPolicy; onO
         resizeMode="contain"
         accessibilityLabel="PlookPinto"
       />
-      <Text className="font-ibm-bold text-lg text-slate-800 text-center mb-2">กรุณาอัปเดตแอป</Text>
-      <Text className="font-ibm text-sm text-slate-500 text-center mb-8">
+      <Text className="font-kanit-medium text-lg text-ink text-center mb-2">กรุณาอัปเดตแอป</Text>
+      <Text className="font-kanit text-body text-ink-3 text-center mb-8">
         {policy.message ?? 'เวอร์ชันนี้ของแอปไม่สามารถใช้งานได้แล้ว กรุณาอัปเดตเป็นเวอร์ชันล่าสุดเพื่อใช้งานต่อ'}
       </Text>
-      <TouchableOpacity onPress={onOpenStore} className="bg-[#5b8c4d] px-8 py-4 rounded-xl w-full items-center">
-        <Text className="font-ibm-bold text-base text-white">ไปที่สโตร์เพื่ออัปเดต</Text>
+      <TouchableOpacity onPress={onOpenStore} className="bg-brand px-8 py-4 rounded-card w-full items-center">
+        <Text className="font-kanit-medium text-title text-white">ไปที่สโตร์เพื่ออัปเดต</Text>
       </TouchableOpacity>
     </View>
   );
@@ -72,18 +72,18 @@ function SoftUpdateModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
       <View className="flex-1 items-center justify-center px-8" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
-        <View className="bg-white rounded-2xl p-6 w-full">
-          <Text className="font-ibm-bold text-base text-slate-800 mb-2">มีแอปเวอร์ชันใหม่ในสโตร์</Text>
-          <Text className="font-ibm text-sm text-slate-500 mb-6">
+        <View className="bg-white rounded-sheet p-6 w-full">
+          <Text className="font-kanit-medium text-title text-ink mb-2">มีแอปเวอร์ชันใหม่ในสโตร์</Text>
+          <Text className="font-kanit text-body text-ink-3 mb-6">
             {policy.message ??
               `PlookPinto${policy.latest ? ` เวอร์ชัน ${policy.latest}` : ''} พร้อมให้อัปเดตจากสโตร์แล้ว`}
           </Text>
           <View className="flex-row" style={{ gap: 12 }}>
-            <TouchableOpacity onPress={onDismiss} className="flex-1 bg-slate-100 py-3 rounded-xl items-center">
-              <Text className="font-ibm-bold text-sm text-slate-600">ไว้ทีหลัง</Text>
+            <TouchableOpacity onPress={onDismiss} className="flex-1 bg-page py-3 rounded-card items-center">
+              <Text className="font-kanit-medium text-body text-ink-2">ไว้ทีหลัง</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={onUpdate} className="flex-1 bg-[#5b8c4d] py-3 rounded-xl items-center">
-              <Text className="font-ibm-bold text-sm text-white">ไปที่สโตร์</Text>
+            <TouchableOpacity onPress={onUpdate} className="flex-1 bg-brand py-3 rounded-card items-center">
+              <Text className="font-kanit-medium text-body text-white">ไปที่สโตร์</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -104,17 +104,17 @@ function OtaReadyModal({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
       <View className="flex-1 items-center justify-center px-8" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
-        <View className="bg-white rounded-2xl p-6 w-full">
-          <Text className="font-ibm-bold text-base text-slate-800 mb-2">มีการปรับปรุงแอปพร้อมใช้งาน</Text>
-          <Text className="font-ibm text-sm text-slate-500 mb-6">
+        <View className="bg-white rounded-sheet p-6 w-full">
+          <Text className="font-kanit-medium text-title text-ink mb-2">มีการปรับปรุงแอปพร้อมใช้งาน</Text>
+          <Text className="font-kanit text-body text-ink-3 mb-6">
             ดาวน์โหลดการปรับปรุงล่าสุดเรียบร้อยแล้ว (ไม่ต้องติดตั้งใหม่จากสโตร์) รีสตาร์ทแอปเพื่อเริ่มใช้เวอร์ชันล่าสุด
           </Text>
           <View className="flex-row" style={{ gap: 12 }}>
-            <TouchableOpacity onPress={onDismiss} className="flex-1 bg-slate-100 py-3 rounded-xl items-center">
-              <Text className="font-ibm-bold text-sm text-slate-600">ไว้ทีหลัง</Text>
+            <TouchableOpacity onPress={onDismiss} className="flex-1 bg-page py-3 rounded-card items-center">
+              <Text className="font-kanit-medium text-body text-ink-2">ไว้ทีหลัง</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={onRestart} className="flex-1 bg-[#5b8c4d] py-3 rounded-xl items-center">
-              <Text className="font-ibm-bold text-sm text-white">รีสตาร์ทตอนนี้</Text>
+            <TouchableOpacity onPress={onRestart} className="flex-1 bg-brand py-3 rounded-card items-center">
+              <Text className="font-kanit-medium text-body text-white">รีสตาร์ทตอนนี้</Text>
             </TouchableOpacity>
           </View>
         </View>

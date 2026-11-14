@@ -17,7 +17,7 @@ function Spans({ spans, className }: { spans: MdSpan[]; className: string }) {
       {spans.map((span, index) => (
         <Text
           key={index}
-          className={span.bold ? 'font-ibm-bold' : 'font-ibm'}
+          className={span.bold ? 'font-kanit-medium' : 'font-kanit'}
           style={span.italic ? { fontStyle: 'italic' } : undefined}
         >
           {span.text}
@@ -31,7 +31,7 @@ const Block = React.memo(function Block({ block }: { block: MdBlock }) {
   switch (block.type) {
     case 'heading': {
       const headingClass =
-        block.level === 1 ? 'text-xl font-ibm-bold' : block.level === 2 ? 'text-lg font-ibm-bold' : 'text-base font-ibm-bold';
+        block.level === 1 ? 'text-h2 font-kanit-medium' : block.level === 2 ? 'text-lg font-kanit-medium' : 'text-title font-kanit-medium';
       return (
         <View className="mb-3" accessibilityRole="header">
           <Spans spans={block.spans} className={headingClass} />
@@ -41,7 +41,7 @@ const Block = React.memo(function Block({ block }: { block: MdBlock }) {
     case 'paragraph':
       return (
         <View className="mb-3">
-          <Spans spans={block.spans} className="font-ibm text-sm leading-6 text-slate-700" />
+          <Spans spans={block.spans} className="font-kanit text-body leading-6 text-ink-2" />
         </View>
       );
     case 'ul':
@@ -52,9 +52,9 @@ const Block = React.memo(function Block({ block }: { block: MdBlock }) {
             const marker = block.type === 'ul' ? '•' : `${block.start + index}.`;
             return (
               <View key={index} className="flex-row mb-1">
-                <Text className="w-7 font-ibm text-sm leading-6 text-slate-700">{marker}</Text>
+                <Text className="w-7 font-kanit text-body leading-6 text-ink-2">{marker}</Text>
                 <View className="flex-1">
-                  <Spans spans={item} className="font-ibm text-sm leading-6 text-slate-700" />
+                  <Spans spans={item} className="font-kanit text-body leading-6 text-ink-2" />
                 </View>
               </View>
             );
@@ -63,8 +63,8 @@ const Block = React.memo(function Block({ block }: { block: MdBlock }) {
       );
     case 'quote':
       return (
-        <View className="border-l-4 border-[#b1c2a3] bg-slate-50 pl-3 py-1 mb-3">
-          <Spans spans={block.spans} className="font-ibm text-sm leading-6 text-slate-600" />
+        <View className="border-l-4 border-ink-4 bg-page pl-3 py-1 mb-3">
+          <Spans spans={block.spans} className="font-kanit text-body leading-6 text-ink-2" />
         </View>
       );
     case 'hr':

@@ -314,9 +314,12 @@ export default function HomeScreen() {
         </View>
 
         {/* ── Sticky category tabs ── */}
-        {tabItems.length > 1 && (
-          <TabBar items={tabItems} selectedKey={selectedCategory} onSelect={setSelectedCategory} />
-        )}
+        {/* Always render one child here so stickyHeaderIndices={[2]} keeps pointing at the tabs. */}
+        <View>
+          {tabItems.length > 1 && (
+            <TabBar items={tabItems} selectedKey={selectedCategory} onSelect={setSelectedCategory} />
+          )}
+        </View>
 
         {/* ── Product grid ── */}
         <View className="bg-page pt-3" style={{ paddingHorizontal: GRID_PADDING }}>

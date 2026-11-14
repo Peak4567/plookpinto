@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -6,6 +6,7 @@ import { BUYER_CAN_REQUEST_RETURN, type OrderStatus, type ReturnStatus } from '.
 import { callRpc } from '../lib/api/core';
 import { toThaiMessage } from '../lib/errors';
 
+import { colors } from '../theme/tokens';
 const RETURN_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export function canRequestReturn(order: {
@@ -76,33 +77,33 @@ export default function ReturnRequestModal({ visible, orderId, orderNo, onClose,
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 justify-end bg-black/40">
         <View className="bg-white rounded-t-3xl p-5 pb-8">
           <View className="flex-row items-center justify-between mb-3">
-            <Text className="font-ibm-bold text-base text-slate-800">ขอคืนสินค้า</Text>
+            <Text className="font-kanit-medium text-title text-ink">ขอคืนสินค้า</Text>
             <TouchableOpacity onPress={onClose} disabled={isSubmitting}>
-              <FontAwesome name="times" size={18} color="#94a3b8" />
+              <Ionicons name="close" size={18} color={colors.ink4} />
             </TouchableOpacity>
           </View>
-          <Text className="font-ibm text-xs text-slate-500 mb-3">คำสั่งซื้อ {orderNo}</Text>
+          <Text className="font-kanit text-small text-ink-3 mb-3">คำสั่งซื้อ {orderNo}</Text>
           <TextInput
             value={reason}
             onChangeText={setReason}
             placeholder="ระบุเหตุผล เช่น สินค้าเสียหาย สินค้าไม่ตรงปก"
-            placeholderTextColor="#a0aec0"
+            placeholderTextColor={colors.ink4}
             multiline
             textAlignVertical="top"
-            className="border border-slate-200 rounded-xl px-3 py-2.5 font-ibm text-sm text-slate-800 min-h-[100px]"
+            className="border border-line rounded-card px-3 py-2.5 font-kanit text-body text-ink min-h-[100px]"
           />
-          <Text className="font-ibm text-[10px] text-slate-400 mt-2 leading-4">
+          <Text className="font-kanit text-caption text-ink-3 mt-2 leading-4">
             ระหว่างรอแอดมินตรวจสอบ ระบบจะหยุดปิดยอดอัตโนมัติของคำสั่งซื้อนี้
           </Text>
           <TouchableOpacity
             onPress={submit}
             disabled={isSubmitting}
-            className={`mt-4 py-3.5 rounded-xl items-center ${isSubmitting ? 'bg-slate-300' : 'bg-[#5b8c4d]'}`}
+            className={`mt-4 py-3.5 rounded-card items-center ${isSubmitting ? 'bg-slate-300' : 'bg-brand'}`}
           >
             {isSubmitting ? (
-              <ActivityIndicator size="small" color="#fff" />
+              <ActivityIndicator size="small" color={colors.card} />
             ) : (
-              <Text className="font-ibm-bold text-white text-sm">ส่งคำขอคืนสินค้า</Text>
+              <Text className="font-kanit-medium text-white text-body">ส่งคำขอคืนสินค้า</Text>
             )}
           </TouchableOpacity>
         </View>
