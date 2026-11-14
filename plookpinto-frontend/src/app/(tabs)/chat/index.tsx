@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Link, useFocusEffect } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { useRequireAuth } from '../../../hooks/useRequireAuth';
@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { supabase } from '../../../lib/supabase';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 const POLL_INTERVAL_MS = 4000;
 
 interface Message {
@@ -118,31 +120,16 @@ export default function ChatScreen() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <View className="flex-row items-center flex-1">
-          <Link href="/home" asChild>
-            <TouchableOpacity className="pr-3">
-              <FontAwesome name="chevron-left" size={18} color="#5b8c4d" />
-            </TouchableOpacity>
-          </Link>
-
-          <FontAwesome name="user" size={18} color="#5b8c4d" />
-
-          <View className="ml-3">
-            <Text className="text-base font-ibm-bold text-slate-800">ฝ่ายสนับสนุนชุมชน</Text>
-            <Text className="text-[10px] font-ibm-bold text-[#5b8c4d]">แอดมินจะตอบกลับเร็วที่สุด</Text>
-          </View>
-        </View>
-      </View>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-page">
+      <ScreenHeader title="ฝ่ายสนับสนุนชุมชน" subtitle="แอดมินจะตอบกลับเร็วที่สุด" />
 
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : !userIdRef.current ? (
         <View className="flex-1 items-center justify-center px-8">
-          <Text className="text-xs font-ibm-bold text-slate-400 text-center">กรุณาเข้าสู่ระบบก่อนเริ่มแชทครับ</Text>
+          <Text className="text-small font-kanit-medium text-ink-3 text-center">กรุณาเข้าสู่ระบบก่อนเริ่มแชทครับ</Text>
         </View>
       ) : (
         <ScrollView
@@ -152,7 +139,7 @@ export default function ChatScreen() {
           onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
         >
           {messages.length === 0 && (
-            <Text className="text-xs font-ibm-bold text-slate-400 text-center mt-4">
+            <Text className="text-small font-kanit-medium text-ink-3 text-center mt-4">
               ส่งข้อความแรกเพื่อเริ่มการสนทนากับทีมงานได้เลยครับ
             </Text>
           )}
@@ -161,14 +148,14 @@ export default function ChatScreen() {
             return (
               <View key={msg.id} className={`flex-row mb-4 ${isMe ? 'justify-end' : 'justify-start'}`}>
                 <View
-                  className={`max-w-[75%] rounded-xl px-4 py-2.5 ${
-                    isMe ? 'bg-[#6b9649] rounded-tr-none' : 'bg-white border border-slate-100 rounded-tl-none'
+                  className={`max-w-[75%] rounded-card px-4 py-2.5 ${
+                    isMe ? 'bg-brand rounded-tr-none' : 'bg-white border border-line rounded-tl-none'
                   }`}
                 >
-                  <Text className={`text-sm font-ibm leading-5 ${isMe ? 'text-white' : 'text-slate-800'}`}>
+                  <Text className={`text-body font-kanit leading-5 ${isMe ? 'text-white' : 'text-ink'}`}>
                     {msg.message}
                   </Text>
-                  <Text className={`text-[9px] text-right mt-1 font-ibm-bold ${isMe ? 'text-emerald-100' : 'text-slate-400'}`}>
+                  <Text className={`text-caption text-right mt-1 font-kanit-medium ${isMe ? 'text-emerald-100' : 'text-ink-3'}`}>
                     {formatTime(msg.created_at)}
                   </Text>
                 </View>
@@ -178,12 +165,12 @@ export default function ChatScreen() {
         </ScrollView>
       )}
 
-      <View className="bg-white p-4 border-t border-slate-100 flex-row items-center pb-8">
-        <View className="flex-1 bg-[#f5f6f4] rounded-xl px-4 py-2 border border-slate-200 flex-row items-center">
+      <View className="bg-white p-4 border-t border-line flex-row items-center pb-8">
+        <View className="flex-1 bg-page rounded-card px-4 py-2 border border-line flex-row items-center">
           <TextInput
-            className="flex-1 text-slate-800 font-ibm-bold text-sm max-h-20 p-0 m-0"
+            className="flex-1 text-ink font-kanit-medium text-body max-h-20 p-0 m-0"
             placeholder="พิมพ์ข้อความของคุณ..."
-            placeholderTextColor="#a0aec0"
+            placeholderTextColor={colors.ink4}
             multiline
             value={inputText}
             onChangeText={setInputText}
@@ -192,12 +179,12 @@ export default function ChatScreen() {
 
         <TouchableOpacity
           className={`w-10 h-10 items-center justify-center rounded-full ml-2 ${
-            inputText.trim() ? 'bg-[#6b9649]' : 'bg-slate-200'
+            inputText.trim() ? 'bg-brand' : 'bg-slate-200'
           }`}
           onPress={handleSend}
           disabled={!inputText.trim() || isSending}
         >
-          <FontAwesome name="paper-plane" size={16} color={inputText.trim() ? '#ffffff' : '#a0aec0'} />
+          <Ionicons name="paper-plane-outline" size={16} color={inputText.trim() ? colors.card : colors.ink4} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>

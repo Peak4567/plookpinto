@@ -1,10 +1,12 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { staffPackList, type StaffPackListOutput } from '../../../../lib/api/staff';
 import { toThaiMessage } from '../../../../lib/errors';
 
+import { colors } from '../../../../theme/tokens';
+import { ScreenHeader } from '../../../../components/ui';
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
 function shiftDate(iso: string, delta: number): string {
@@ -57,16 +59,10 @@ export default function StaffPackListScreen() {
   const currentDate = data?.date ?? date ?? '';
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-3 border-b border-slate-100">
-        <View className="flex-row items-center justify-between">
-          <TouchableOpacity onPress={() => router.back()} className="flex-row items-center" accessibilityRole="button" accessibilityLabel="กลับ">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="font-ibm-bold text-sm text-slate-700 ml-1">กลับ</Text>
-          </TouchableOpacity>
-          <Text className="font-ibm-bold text-base text-slate-800">รายการแพ็ก</Text>
-          <View style={{ width: 50 }} />
-        </View>
+    <View className="flex-1 bg-page">
+      <View className="bg-card border-b border-line">
+        <ScreenHeader title="รายการแพ็ก" variant="transparent" />
+        <View className="px-4 pb-3">
         <View className="flex-row items-center justify-between mt-3">
           <TouchableOpacity
             onPress={() => setDate(shiftDate(currentDate, -1))}
@@ -75,9 +71,9 @@ export default function StaffPackListScreen() {
             accessibilityRole="button"
             accessibilityLabel="วันก่อนหน้า"
           >
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
+            <Ionicons name="chevron-back" size={16} color={colors.brand} />
           </TouchableOpacity>
-          <Text className="font-ibm-bold text-sm text-slate-800">{currentDate ? formatThaiDate(currentDate) : 'กำลังโหลด...'}</Text>
+          <Text className="font-kanit-medium text-body text-ink">{currentDate ? formatThaiDate(currentDate) : 'กำลังโหลด...'}</Text>
           <TouchableOpacity
             onPress={() => setDate(shiftDate(currentDate, 1))}
             disabled={!currentDate}
@@ -85,82 +81,83 @@ export default function StaffPackListScreen() {
             accessibilityRole="button"
             accessibilityLabel="วันถัดไป"
           >
-            <FontAwesome name="chevron-right" size={16} color="#5b8c4d" />
+            <Ionicons name="chevron-forward" size={16} color={colors.brand} />
           </TouchableOpacity>
         </View>
         {date !== null && (
           <TouchableOpacity onPress={() => setDate(null)} className="self-center -mt-1 mb-1">
-            <Text className="font-ibm text-[11px] text-[#5b8c4d]">กลับไปวันนี้</Text>
+            <Text className="font-kanit text-caption text-brand">กลับไปวันนี้</Text>
           </TouchableOpacity>
         )}
+        </View>
       </View>
 
       {!data && loading ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#5b8c4d" />
+          <ActivityIndicator size="large" color={colors.brand} />
         </View>
       ) : !data ? (
         <View className="flex-1 items-center justify-center px-8">
-          <FontAwesome name="exclamation-triangle" size={28} color="#ef4444" />
-          <Text className="font-ibm-bold text-base text-slate-700 mt-4">โหลดรายการไม่สำเร็จ</Text>
-          <TouchableOpacity onPress={() => void load(date)} className="bg-[#6b9649] rounded-xl px-6 py-3 mt-5">
-            <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+          <Ionicons name="warning-outline" size={28} color={colors.sale} />
+          <Text className="font-kanit-medium text-title text-ink-2 mt-4">โหลดรายการไม่สำเร็จ</Text>
+          <TouchableOpacity onPress={() => void load(date)} className="bg-brand rounded-card px-6 py-3 mt-5">
+            <Text className="font-kanit-medium text-body text-white">ลองใหม่</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <ScrollView
           contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load(date)} tintColor="#5b8c4d" />}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load(date)} tintColor={colors.brand} />}
         >
           {loadError && (
-            <View className="bg-red-50 border border-red-200 rounded-xl p-3 mb-3">
-              <Text className="font-ibm-bold text-xs text-red-600">รีเฟรชไม่สำเร็จ แสดงข้อมูลล่าสุดที่โหลดได้</Text>
+            <View className="bg-sale-soft border border-sale rounded-card p-3 mb-3">
+              <Text className="font-kanit-medium text-small text-sale">รีเฟรชไม่สำเร็จ แสดงข้อมูลล่าสุดที่โหลดได้</Text>
             </View>
           )}
 
-          <View className="bg-white rounded-xl border border-slate-200 p-4 mb-4">
-            <Text className="font-ibm-bold text-xs text-slate-500">ออเดอร์ทั้งหมดของวันนี้</Text>
-            <Text className="font-ibm-bold text-2xl text-slate-900 mt-1">{data.total_orders}</Text>
+          <View className="bg-white rounded-card border border-line p-4 mb-4">
+            <Text className="font-kanit-medium text-small text-ink-3">ออเดอร์ทั้งหมดของวันนี้</Text>
+            <Text className="font-kanit-medium text-h1 text-ink mt-1">{data.total_orders}</Text>
           </View>
 
           {data.total_orders === 0 ? (
             <View className="items-center py-16">
-              <FontAwesome name="inbox" size={28} color="#94a3b8" />
-              <Text className="font-ibm-bold text-sm text-slate-500 mt-3">ไม่มีออเดอร์รับที่โรงเรียนในวันนี้</Text>
+              <Ionicons name="file-tray-outline" size={28} color={colors.ink4} />
+              <Text className="font-kanit-medium text-body text-ink-3 mt-3">ไม่มีออเดอร์รับที่โรงเรียนในวันนี้</Text>
             </View>
           ) : (
             <>
-              <Text className="font-ibm-bold text-sm text-slate-800 mb-2">รวมตามร้านค้า</Text>
-              <View className="bg-white rounded-xl border border-slate-200 mb-4">
+              <Text className="font-kanit-medium text-body text-ink mb-2">รวมตามร้านค้า</Text>
+              <View className="bg-white rounded-card border border-line mb-4">
                 {data.by_shop.map((s, idx) => (
                   <View
                     key={`shop-${s.shop_id ?? 'none'}-${idx}`}
-                    className={`flex-row items-center justify-between px-4 py-3 ${idx > 0 ? 'border-t border-slate-100' : ''}`}
+                    className={`flex-row items-center justify-between px-4 py-3 ${idx > 0 ? 'border-t border-line' : ''}`}
                   >
-                    <Text className="font-ibm-bold text-sm text-slate-700 flex-1 mr-2" numberOfLines={1}>
+                    <Text className="font-kanit-medium text-body text-ink-2 flex-1 mr-2" numberOfLines={1}>
                       {s.shop_name ?? 'ไม่ระบุร้าน'}
                     </Text>
-                    <Text className="font-ibm-bold text-sm text-[#5b8c4d]">{s.total_qty} ชิ้น</Text>
+                    <Text className="font-kanit-medium text-body text-brand">{s.total_qty} ชิ้น</Text>
                   </View>
                 ))}
               </View>
 
-              <Text className="font-ibm-bold text-sm text-slate-800 mb-2">รวมตามสินค้า</Text>
+              <Text className="font-kanit-medium text-body text-ink mb-2">รวมตามสินค้า</Text>
               {data.by_product.map((p, idx) => (
                 <View
                   key={`prod-${p.product_id}-${p.shop_id ?? 'none'}-${idx}`}
-                  className="bg-white rounded-xl border border-slate-200 p-4 mb-2"
+                  className="bg-white rounded-card border border-line p-4 mb-2"
                 >
                   <View className="flex-row items-start justify-between">
                     <View className="flex-1 mr-3">
-                      <Text className="font-ibm-bold text-sm text-slate-900" numberOfLines={2}>{p.product_name}</Text>
-                      <Text className="font-ibm text-[11px] text-slate-500 mt-0.5" numberOfLines={1}>
+                      <Text className="font-kanit-medium text-body text-ink" numberOfLines={2}>{p.product_name}</Text>
+                      <Text className="font-kanit text-caption text-ink-3 mt-0.5" numberOfLines={1}>
                         {p.shop_name ?? 'ไม่ระบุร้าน'} · {p.order_count} ออเดอร์
                       </Text>
                     </View>
-                    <Text className="font-ibm-bold text-lg text-[#5b8c4d]">×{p.total_qty}</Text>
+                    <Text className="font-kanit-medium text-lg text-brand">×{p.total_qty}</Text>
                   </View>
-                  <Text className="font-ibm text-[11px] text-slate-400 mt-1">รับเข้าจุดรับแล้ว {p.received_qty} ชิ้น</Text>
+                  <Text className="font-kanit text-caption text-ink-3 mt-1">รับเข้าจุดรับแล้ว {p.received_qty} ชิ้น</Text>
                 </View>
               ))}
             </>

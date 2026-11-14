@@ -3,7 +3,7 @@
  * `seller_list_reviews` (summary, distribution, list); the owner can reply once per review
  * (`seller_reply_review`, empty reply removes it) and filter to reviews still awaiting a reply.
  */
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -28,6 +28,8 @@ import {
 } from '../../../lib/api/reviews';
 import { toThaiMessage } from '../../../lib/errors';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 const PAGE_SIZE = 20;
 
 export default function ShopRatingScreen() {
@@ -157,9 +159,9 @@ export default function ShopRatingScreen() {
             onPress={() => changeFilter(chip.key)}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            className={`px-4 py-2 rounded-full border ${active ? 'bg-[#5b8c4d] border-[#5b8c4d]' : 'bg-white border-slate-200'}`}
+            className={`px-4 py-2 rounded-full border ${active ? 'bg-brand border-brand' : 'bg-white border-line'}`}
           >
-            <Text className={`text-xs font-ibm-bold ${active ? 'text-white' : 'text-slate-500'}`}>{chip.label}</Text>
+            <Text className={`text-small font-kanit-medium ${active ? 'text-white' : 'text-ink-3'}`}>{chip.label}</Text>
           </TouchableOpacity>
         );
       })}
@@ -168,23 +170,23 @@ export default function ShopRatingScreen() {
 
   const renderFooter = (item: SellerReviewItem) => (
     <View>
-      <Text className="font-ibm text-[10px] text-slate-400 mb-1" numberOfLines={1}>
+      <Text className="font-kanit text-caption text-ink-3 mb-1" numberOfLines={1}>
         สินค้า: {item.product_name}
       </Text>
       {item.status === 'hidden' ? (
-        <View className="self-start flex-row items-center bg-red-50 border border-red-200 rounded-full px-2.5 py-1 mb-2">
-          <FontAwesome name="eye-slash" size={10} color="#dc2626" />
-          <Text className="font-ibm-bold text-[10px] text-red-600 ml-1.5">ถูกซ่อนโดยผู้ดูแลระบบ</Text>
+        <View className="self-start flex-row items-center bg-sale-soft border border-sale rounded-full px-2.5 py-1 mb-2">
+          <Ionicons name="eye-off-outline" size={10} color={colors.sale} />
+          <Text className="font-kanit-medium text-caption text-sale ml-1.5">ถูกซ่อนโดยผู้ดูแลระบบ</Text>
         </View>
       ) : null}
       <TouchableOpacity
         onPress={() => openReply(item)}
         accessibilityRole="button"
         accessibilityLabel={item.seller_reply ? 'แก้ไขการตอบกลับ' : 'ตอบกลับรีวิว'}
-        className="self-start flex-row items-center border border-[#5b8c4d] rounded-lg px-3 py-1.5"
+        className="self-start flex-row items-center border border-brand rounded-card px-3 py-1.5"
       >
-        <FontAwesome name="reply" size={11} color="#5b8c4d" />
-        <Text className="font-ibm-bold text-xs text-[#5b8c4d] ml-1.5">
+        <Ionicons name="arrow-undo-outline" size={11} color={colors.brand} />
+        <Text className="font-kanit-medium text-small text-brand ml-1.5">
           {item.seller_reply ? 'แก้ไขการตอบกลับ' : 'ตอบกลับ'}
         </Text>
       </TouchableOpacity>
@@ -192,24 +194,12 @@ export default function ShopRatingScreen() {
   );
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/account/open-shop/manage' as any))}
-          className="flex-row items-center"
-        >
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">คะแนนเฉลี่ยร้าน</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'คะแนนเฉลี่ยร้าน'}/>
 
       {loading && items.length === 0 ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
@@ -231,10 +221,10 @@ export default function ShopRatingScreen() {
 
       <Modal visible={replyTarget !== null} transparent animationType="fade" onRequestClose={closeReply}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 justify-center bg-black/40 px-6">
-          <View className="bg-white rounded-2xl p-5">
-            <Text className="font-ibm-bold text-base text-slate-800">ตอบกลับรีวิว</Text>
+          <View className="bg-white rounded-sheet p-5">
+            <Text className="font-kanit-medium text-title text-ink">ตอบกลับรีวิว</Text>
             {replyTarget ? (
-              <Text className="font-ibm text-xs text-slate-500 mt-1" numberOfLines={2}>
+              <Text className="font-kanit text-small text-ink-3 mt-1" numberOfLines={2}>
                 ถึง {replyTarget.reviewer_name}: {replyTarget.comment ?? '(ไม่มีความคิดเห็น)'}
               </Text>
             ) : null}
@@ -245,12 +235,12 @@ export default function ShopRatingScreen() {
               maxLength={REVIEW_MAX_REPLY}
               editable={!replyBusy}
               placeholder="ขอบคุณสำหรับรีวิวค่ะ..."
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={colors.ink4}
               accessibilityLabel="ข้อความตอบกลับ"
-              className="font-ibm text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 mt-3"
+              className="font-kanit text-body text-ink bg-page border border-line rounded-card px-3 py-2.5 mt-3"
               style={{ minHeight: 100, textAlignVertical: 'top' }}
             />
-            <Text className="font-ibm text-[10px] text-slate-400 text-right mt-1">
+            <Text className="font-kanit text-caption text-ink-3 text-right mt-1">
               {replyText.length}/{REVIEW_MAX_REPLY}
             </Text>
 
@@ -258,26 +248,26 @@ export default function ShopRatingScreen() {
               <TouchableOpacity
                 onPress={closeReply}
                 disabled={replyBusy}
-                className="flex-1 py-3 rounded-xl bg-slate-100 items-center"
+                className="flex-1 py-3 rounded-card bg-page items-center"
               >
-                <Text className="font-ibm-bold text-sm text-slate-600">ยกเลิก</Text>
+                <Text className="font-kanit-medium text-body text-ink-2">ยกเลิก</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => void submitReply(replyText)}
                 disabled={replyBusy}
                 style={replyBusy ? { opacity: 0.6 } : undefined}
-                className="flex-1 py-3 rounded-xl bg-[#5b8c4d] items-center"
+                className="flex-1 py-3 rounded-card bg-brand items-center"
               >
                 {replyBusy ? (
-                  <ActivityIndicator size="small" color="#fff" />
+                  <ActivityIndicator size="small" color={colors.card} />
                 ) : (
-                  <Text className="font-ibm-bold text-sm text-white">บันทึก</Text>
+                  <Text className="font-kanit-medium text-body text-white">บันทึก</Text>
                 )}
               </TouchableOpacity>
             </View>
             {replyTarget?.seller_reply && !replyBusy ? (
               <TouchableOpacity onPress={confirmRemoveReply} className="items-center mt-3">
-                <Text className="font-ibm text-xs text-red-500">ลบการตอบกลับ</Text>
+                <Text className="font-kanit text-small text-sale">ลบการตอบกลับ</Text>
               </TouchableOpacity>
             ) : null}
           </View>

@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
@@ -10,6 +10,8 @@ import { supabase, uploadPublicFile } from '../../../../lib/supabase';
 import { prepareProductImage } from '../../../../lib/image';
 import { parseIntStrict, parseMoney } from '../../../../lib/validate';
 
+import { colors } from '../../../../theme/tokens';
+import { ScreenHeader } from '../../../../components/ui';
 export default function AddEditProductScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -182,46 +184,37 @@ export default function AddEditProductScreen() {
   const displayImage = imageUri || existingImageUrl;
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">ยกเลิก</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">{isEditing ? 'แก้ไขสินค้า' : 'เพิ่มสินค้าใหม่'}</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={isEditing ? 'แก้ไขสินค้า' : 'เพิ่มสินค้าใหม่'}/>
 
       {isLoading ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
         <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-          <View className="bg-white rounded-xl border border-slate-200 p-4">
+          <View className="bg-white rounded-card border border-line p-4">
             <TouchableOpacity
               onPress={handlePickImage}
-              className="bg-[#f5f6f4] rounded-xl border border-dashed border-slate-300 overflow-hidden mb-4"
+              className="bg-page rounded-card border border-dashed border-line overflow-hidden mb-4"
             >
               {displayImage ? (
                 <Image source={{ uri: displayImage }} style={{ width: '100%', height: 180 }} resizeMode="cover" />
               ) : (
                 <View className="items-center justify-center py-8">
-                  <FontAwesome name="camera" size={24} color="#b1c2a3" />
-                  <Text className="text-xs font-ibm-bold text-[#5b8c4d] mt-2">แตะเพื่อถ่ายรูปหรือเลือกรูปสินค้า</Text>
+                  <Ionicons name="camera-outline" size={24} color={colors.ink4} />
+                  <Text className="text-small font-kanit-medium text-brand mt-2">แตะเพื่อถ่ายรูปหรือเลือกรูปสินค้า</Text>
                 </View>
               )}
             </TouchableOpacity>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ชื่อสินค้า <Text className="text-red-500">*</Text></Text>
-              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+              <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">ชื่อสินค้า <Text className="text-sale">*</Text></Text>
+              <View className="bg-page rounded-card border border-line px-3">
                 <TextInput
-                  className="text-slate-800 font-ibm-bold text-sm h-11"
+                  className="text-ink font-kanit-medium text-body h-11"
                   placeholder="เช่น ผักสลัดคอสออร์แกนิก"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   value={name}
                   onChangeText={setName}
                 />
@@ -230,12 +223,12 @@ export default function AddEditProductScreen() {
 
             <View className="flex-row">
               <View className="flex-1 mr-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ราคา (บาท) <Text className="text-red-500">*</Text></Text>
-                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">ราคา (บาท) <Text className="text-sale">*</Text></Text>
+                <View className="bg-page rounded-card border border-line px-3">
                   <TextInput
-                    className="text-slate-800 font-ibm-bold text-sm h-11"
+                    className="text-ink font-kanit-medium text-body h-11"
                     placeholder="0"
-                    placeholderTextColor="#a0aec0"
+                    placeholderTextColor={colors.ink4}
                     value={price}
                     onChangeText={setPrice}
                     keyboardType="decimal-pad"
@@ -243,12 +236,12 @@ export default function AddEditProductScreen() {
                 </View>
               </View>
               <View className="flex-1 ml-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนคงเหลือ <Text className="text-red-500">*</Text></Text>
-                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">จำนวนคงเหลือ <Text className="text-sale">*</Text></Text>
+                <View className="bg-page rounded-card border border-line px-3">
                   <TextInput
-                    className="text-slate-800 font-ibm-bold text-sm h-11"
+                    className="text-ink font-kanit-medium text-body h-11"
                     placeholder="0"
-                    placeholderTextColor="#a0aec0"
+                    placeholderTextColor={colors.ink4}
                     value={stock}
                     onChangeText={setStock}
                     keyboardType="number-pad"
@@ -258,18 +251,18 @@ export default function AddEditProductScreen() {
             </View>
 
             <View className="mt-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ราคาส่วนลด (ไม่บังคับ)</Text>
-              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+              <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">ราคาส่วนลด (ไม่บังคับ)</Text>
+              <View className="bg-page rounded-card border border-line px-3">
                 <TextInput
-                  className="text-slate-800 font-ibm-bold text-sm h-11"
+                  className="text-ink font-kanit-medium text-body h-11"
                   placeholder="เว้นว่างไว้หากไม่มีส่วนลด"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   value={salePrice}
                   onChangeText={setSalePrice}
                   keyboardType="decimal-pad"
                 />
               </View>
-              <Text className="text-[10px] font-ibm-bold text-slate-400 mt-1.5">
+              <Text className="text-caption font-kanit-medium text-ink-3 mt-1.5">
                 ถ้าใส่ไว้ ลูกค้าจะเห็นราคาปกติขีดฆ่าคู่กับราคาส่วนลดนี้
               </Text>
             </View>
@@ -278,12 +271,12 @@ export default function AddEditProductScreen() {
           <TouchableOpacity
             onPress={handleSubmit}
             disabled={isSaving}
-            className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c] mt-4"
+            className="bg-brand rounded-card py-3.5 items-center justify-center active:bg-brand mt-4"
           >
             {isSaving ? (
-              <ActivityIndicator size="small" color="#ffffff" />
+              <ActivityIndicator size="small" color={colors.card} />
             ) : (
-              <Text className="text-base font-ibm-bold text-white">{isEditing ? 'บันทึกการแก้ไข' : 'เพิ่มสินค้า'}</Text>
+              <Text className="text-title font-kanit-medium text-white">{isEditing ? 'บันทึกการแก้ไข' : 'เพิ่มสินค้า'}</Text>
             )}
           </TouchableOpacity>
         </ScrollView>

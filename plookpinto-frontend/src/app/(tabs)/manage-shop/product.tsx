@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -18,6 +18,7 @@ import { getProductReviews, type ReviewItem, type ReviewSummary } from '../../..
 import { toThaiMessage } from '../../../lib/errors';
 import { firstParam } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 interface ProductData {
@@ -184,7 +185,7 @@ export default function ProductDetailScreen() {
   if (isLoading && !product) {
     return (
       <View className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="small" color="#2E7D32" />
+        <ActivityIndicator size="small" color={colors.brand} />
       </View>
     );
   }
@@ -192,10 +193,10 @@ export default function ProductDetailScreen() {
   if (notFound || !product) {
     return (
       <View className="flex-1 bg-white items-center justify-center px-8">
-        <FontAwesome name="exclamation-circle" size={40} color="#cbd5e1" />
-        <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">ไม่พบสินค้า</Text>
-        <TouchableOpacity onPress={() => router.back()} className="mt-5 bg-[#2E7D32] px-6 py-2.5 rounded-xl">
-          <Text className="font-ibm-bold text-white text-sm">กลับ</Text>
+        <Ionicons name="alert-circle-outline" size={40} color={colors.ink4} />
+        <Text className="font-kanit-medium text-ink-3 text-body mt-4 text-center">ไม่พบสินค้า</Text>
+        <TouchableOpacity onPress={() => router.back()} className="mt-5 bg-brand px-6 py-2.5 rounded-card">
+          <Text className="font-kanit-medium text-white text-body">กลับ</Text>
         </TouchableOpacity>
       </View>
     );
@@ -210,7 +211,7 @@ export default function ProductDetailScreen() {
   const shopId = typeof product.shop_id === 'number' ? product.shop_id : null;
 
   return (
-    <View className="flex-1 bg-[#F1F8F2]">
+    <View className="flex-1 bg-brand-soft">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
 
         {/* ── Product Image ── */}
@@ -220,14 +221,14 @@ export default function ProductDetailScreen() {
               source={{ uri: product.image_url }}
               style={{ width: SCREEN_WIDTH, height: SCREEN_WIDTH }}
               resizeMode="cover"
-              className="bg-slate-100"
+              className="bg-page"
             />
           ) : (
             <View
               style={{ width: SCREEN_WIDTH, height: SCREEN_WIDTH }}
-              className="bg-slate-100 items-center justify-center"
+              className="bg-page items-center justify-center"
             >
-              <FontAwesome name="image" size={36} color="#b1c2a3" />
+              <Ionicons name="image-outline" size={36} color={colors.ink4} />
             </View>
           )}
           <TouchableOpacity
@@ -241,7 +242,7 @@ export default function ProductDetailScreen() {
               alignItems: 'center', justifyContent: 'center',
             }}
           >
-            <FontAwesome name="arrow-left" size={15} color="#fff" />
+            <Ionicons name="arrow-back" size={15} color={colors.card} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push('/(tabs)/cart')}
@@ -254,27 +255,27 @@ export default function ProductDetailScreen() {
               alignItems: 'center', justifyContent: 'center',
             }}
           >
-            <FontAwesome name="shopping-basket" size={15} color="#fff" />
+            <Ionicons name="basket-outline" size={15} color={colors.card} />
           </TouchableOpacity>
         </View>
 
         {/* ── Price & Name ── */}
         <View className="px-4 pt-4 pb-3 bg-white mb-2">
-          <Text className="font-ibm-bold text-[#2E7D32] text-2xl">฿{price.toLocaleString()}</Text>
-          <Text className="font-ibm-bold text-[#1B5E20] text-base leading-6 mt-1">{product.name}</Text>
+          <Text className="font-kanit-medium text-brand text-h1">฿{price.toLocaleString()}</Text>
+          <Text className="font-kanit-medium text-brand-dark text-title leading-6 mt-1">{product.name}</Text>
 
-          <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-[#F1F8F2]">
+          <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-brand-soft">
             {reviewSummary && reviewSummary.count > 0 && reviewSummary.avg_rating !== null ? (
               <View className="flex-row items-center" style={{ gap: 4 }}>
                 <StarRating value={reviewSummary.avg_rating} size={12} />
-                <Text className="font-ibm-bold text-xs text-slate-700">{reviewSummary.avg_rating.toFixed(1)}</Text>
-                <Text className="font-ibm text-slate-400 text-xs">({reviewSummary.count} รีวิว)</Text>
+                <Text className="font-kanit-medium text-small text-ink-2">{reviewSummary.avg_rating.toFixed(1)}</Text>
+                <Text className="font-kanit text-ink-3 text-small">({reviewSummary.count} รีวิว)</Text>
               </View>
             ) : (
-              <Text className="font-ibm text-slate-400 text-xs">ยังไม่มีรีวิว</Text>
+              <Text className="font-kanit text-ink-3 text-small">ยังไม่มีรีวิว</Text>
             )}
             {typeof stock === 'number' && (
-              <Text className={`font-ibm text-xs ${stock > 0 ? 'text-[#2E7D32]' : 'text-red-500'}`}>
+              <Text className={`font-kanit text-small ${stock > 0 ? 'text-brand' : 'text-sale'}`}>
                 {stock > 0 ? `คงเหลือ ${stock} ชิ้น` : 'สินค้าหมด'}
               </Text>
             )}
@@ -292,21 +293,21 @@ export default function ProductDetailScreen() {
           accessibilityLabel={`ไปที่ร้าน ${product.shop_name ?? 'ร้านค้า'}`}
           className="bg-white px-4 py-3 flex-row items-center mb-2"
         >
-          <View className="w-10 h-10 rounded-full bg-[#E8F5E9] items-center justify-center mr-3">
-            <FontAwesome name="leaf" size={17} color="#2E7D32" />
+          <View className="w-10 h-10 rounded-full bg-brand-soft items-center justify-center mr-3">
+            <Ionicons name="leaf-outline" size={17} color={colors.brand} />
           </View>
           <View className="flex-1">
-            <Text className="font-ibm-bold text-[#1B5E20] text-sm">{product.shop_name ?? 'ร้านค้า'}</Text>
+            <Text className="font-kanit-medium text-brand-dark text-body">{product.shop_name ?? 'ร้านค้า'}</Text>
           </View>
-          <Text className="font-ibm text-[#2E7D32] text-xs mr-2">ไปที่ร้านค้า</Text>
-          <FontAwesome name="chevron-right" size={12} color="#2E7D32" />
+          <Text className="font-kanit text-brand text-small mr-2">ไปที่ร้านค้า</Text>
+          <Ionicons name="chevron-forward" size={12} color={colors.brand} />
         </TouchableOpacity>
 
         {/* ── Reviews ── */}
         <View className="bg-white px-4 py-4">
           <View className="flex-row items-center mb-3">
-            <View className="w-1 h-4 bg-[#2E7D32] rounded-sm mr-2" />
-            <Text className="font-ibm-bold text-[#1B5E20] text-sm">รีวิวจากผู้ซื้อ</Text>
+            <View className="w-1 h-4 bg-brand rounded-sm mr-2" />
+            <Text className="font-kanit-medium text-brand-dark text-body">รีวิวจากผู้ซื้อ</Text>
           </View>
           <ReviewList
             summary={reviewSummary}
@@ -329,39 +330,39 @@ export default function ProductDetailScreen() {
       {/* ── Bottom Action ── */}
       <View
         className="bg-white px-4 pt-3 pb-8"
-        style={{ borderTopWidth: 1, borderTopColor: '#E8F2E8' }}
+        style={{ borderTopWidth: 1, borderTopColor: colors.brandSoft }}
       >
         {fetchFailed && (
           <TouchableOpacity
             onPress={() => setRetryKey((k) => k + 1)}
             className="mb-2 items-center"
           >
-            <Text className="font-ibm text-red-500 text-xs">
+            <Text className="font-kanit text-sale text-small">
               โหลดข้อมูลสินค้าไม่สำเร็จ — ลองใหม่
             </Text>
           </TouchableOpacity>
         )}
         <View className="flex-row" style={{ gap: 10 }}>
           <TouchableOpacity
-            className="flex-1 py-3 rounded-xl bg-[#E8F5E9] border border-[#2E7D32] items-center flex-row justify-center"
+            className="flex-1 py-3 rounded-card bg-brand-soft border border-brand items-center flex-row justify-center"
             disabled={actionsDisabled}
             style={actionsDisabled ? { opacity: 0.5 } : undefined}
             accessibilityRole="button"
             onPress={() => setSheetVisible(true)}
           >
-            <FontAwesome name="cart-plus" size={15} color="#2E7D32" />
-            <Text className="font-ibm-bold text-[#2E7D32] text-sm ml-2">
+            <Ionicons name="cart-outline" size={15} color={colors.brand} />
+            <Text className="font-kanit-medium text-brand text-body ml-2">
               {isOutOfStock ? 'สินค้าหมด' : 'เพิ่มลงตะกร้า'}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            className="flex-1 py-3 rounded-xl bg-[#2E7D32] items-center"
+            className="flex-1 py-3 rounded-card bg-brand items-center"
             disabled={actionsDisabled}
             style={actionsDisabled ? { opacity: 0.5 } : undefined}
             accessibilityRole="button"
             onPress={() => setSheetVisible(true)}
           >
-            <Text className="font-ibm-bold text-white text-sm">
+            <Text className="font-kanit-medium text-white text-body">
               {isOutOfStock ? 'สินค้าหมด' : 'ซื้อเลย'}
             </Text>
           </TouchableOpacity>

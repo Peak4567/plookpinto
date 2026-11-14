@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -7,6 +7,8 @@ import { useRequireAuth } from '../../../hooks/useRequireAuth';
 import { supabase } from '../../../lib/supabase';
 import { isValidEmail } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 export default function ChangeEmailScreen() {
   const router = useRouter();
   const { ready, profile } = useRequireAuth();
@@ -99,53 +101,46 @@ export default function ChangeEmailScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <Text className="text-lg font-ibm-bold text-slate-800">เปลี่ยนอีเมล</Text>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'เปลี่ยนอีเมล'}/>
 
       {!ready ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <View className="flex-row items-center justify-center mb-3">
-            <View className={`w-6 h-6 rounded-full items-center justify-center ${challenge ? 'bg-[#cfe3c3]' : 'bg-[#5b8c4d]'}`}>
+            <View className={`w-6 h-6 rounded-full items-center justify-center ${challenge ? 'bg-brand-line' : 'bg-brand'}`}>
               {challenge ? (
-                <FontAwesome name="check" size={11} color="#5b8c4d" />
+                <Ionicons name="checkmark" size={11} color={colors.brand} />
               ) : (
-                <Text className="text-[11px] font-ibm-bold text-white">1</Text>
+                <Text className="text-caption font-kanit-medium text-white">1</Text>
               )}
             </View>
             <View className="w-10 h-px bg-slate-300 mx-2" />
-            <View className={`w-6 h-6 rounded-full items-center justify-center ${challenge ? 'bg-[#5b8c4d]' : 'bg-slate-200'}`}>
-              <Text className={`text-[11px] font-ibm-bold ${challenge ? 'text-white' : 'text-slate-500'}`}>2</Text>
+            <View className={`w-6 h-6 rounded-full items-center justify-center ${challenge ? 'bg-brand' : 'bg-slate-200'}`}>
+              <Text className={`text-caption font-kanit-medium ${challenge ? 'text-white' : 'text-ink-3'}`}>2</Text>
             </View>
           </View>
 
-          <View className="bg-white rounded-xl border border-slate-200 p-4">
-            <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อีเมลปัจจุบัน</Text>
-            <View className="bg-slate-100 rounded-xl flex-row items-center border border-slate-200 px-3 py-2.5 mb-4">
-              <FontAwesome name="envelope-o" size={15} color="#5b8c4d" />
-              <Text className="flex-1 text-slate-600 font-ibm-bold text-sm ml-2.5" numberOfLines={1}>
+          <View className="bg-white rounded-card border border-line p-4">
+            <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">อีเมลปัจจุบัน</Text>
+            <View className="bg-page rounded-card flex-row items-center border border-line px-3 py-2.5 mb-4">
+              <Ionicons name="mail-outline" size={15} color={colors.brand} />
+              <Text className="flex-1 text-ink-2 font-kanit-medium text-body ml-2.5" numberOfLines={1}>
                 {profile?.email || 'ยังไม่ได้ระบุอีเมล'}
               </Text>
             </View>
 
             {!challenge ? (
               <>
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อีเมลใหม่</Text>
+                <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">อีเมลใหม่</Text>
                 <TextInput
                   value={newEmail}
                   onChangeText={setNewEmail}
                   placeholder="กรอกอีเมลใหม่"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoComplete="email"
@@ -153,11 +148,11 @@ export default function ChangeEmailScreen() {
                   returnKeyType="send"
                   onSubmitEditing={sendCode}
                   accessibilityLabel="อีเมลใหม่"
-                  className="border border-slate-200 rounded-xl px-3 py-2.5 font-ibm text-sm text-slate-800 bg-[#f5f6f4]"
+                  className="border border-line rounded-card px-3 py-2.5 font-kanit text-body text-ink bg-page"
                 />
-                <View className="mt-3 flex-row items-start bg-[#eef5e8] border border-[#d5e6c9] rounded-xl p-3">
-                  <FontAwesome name="shield" size={14} color="#5b8c4d" style={{ marginTop: 2 }} />
-                  <Text className="flex-1 text-[11px] font-ibm text-slate-600 ml-2 leading-4">
+                <View className="mt-3 flex-row items-start bg-brand-soft border border-brand-line rounded-card p-3">
+                  <Ionicons name="shield-checkmark-outline" size={14} color={colors.brand} style={{ marginTop: 2 }} />
+                  <Text className="flex-1 text-caption font-kanit text-ink-2 ml-2 leading-4">
                     ระบบจะส่งรหัส OTP ไปยังอีเมลใหม่ และแจ้งเตือนไปยังอีเมลเดิม
                   </Text>
                 </View>
@@ -166,25 +161,25 @@ export default function ChangeEmailScreen() {
                   disabled={busy || newEmail.trim() === ''}
                   accessibilityRole="button"
                   accessibilityLabel="ส่งรหัส OTP"
-                  className={`mt-4 py-3 rounded-xl items-center ${busy || newEmail.trim() === '' ? 'bg-slate-300' : 'bg-[#6b9649]'}`}
+                  className={`mt-4 py-3 rounded-card items-center ${busy || newEmail.trim() === '' ? 'bg-slate-300' : 'bg-brand'}`}
                 >
                   {busy ? (
-                    <ActivityIndicator size="small" color="#fff" />
+                    <ActivityIndicator size="small" color={colors.card} />
                   ) : (
-                    <Text className="font-ibm-bold text-white text-sm">ส่งรหัส OTP</Text>
+                    <Text className="font-kanit-medium text-white text-body">ส่งรหัส OTP</Text>
                   )}
                 </TouchableOpacity>
               </>
             ) : (
               <>
-                <Text className="text-xs font-ibm text-slate-600 mb-3">
+                <Text className="text-small font-kanit text-ink-2 mb-3">
                   กรอกรหัส OTP ที่ส่งไปยัง {challenge.maskedEmail}
                 </Text>
                 <TextInput
                   value={otp}
                   onChangeText={setOtp}
                   placeholder="รหัส OTP"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   keyboardType="number-pad"
                   autoComplete="one-time-code"
                   textContentType="oneTimeCode"
@@ -193,28 +188,28 @@ export default function ChangeEmailScreen() {
                   returnKeyType="done"
                   onSubmitEditing={verify}
                   accessibilityLabel="รหัส OTP"
-                  className="border border-slate-200 rounded-xl px-3 py-3 font-ibm-bold text-base text-slate-800 bg-[#f5f6f4] text-center tracking-widest"
+                  className="border border-line rounded-card px-3 py-3 font-kanit-medium text-title text-ink bg-page text-center tracking-widest"
                 />
                 <TouchableOpacity
                   onPress={verify}
                   disabled={busy || otp.trim() === ''}
                   accessibilityRole="button"
                   accessibilityLabel="ยืนยันการเปลี่ยนอีเมล"
-                  className={`mt-4 py-3 rounded-xl items-center ${busy || otp.trim() === '' ? 'bg-slate-300' : 'bg-[#6b9649]'}`}
+                  className={`mt-4 py-3 rounded-card items-center ${busy || otp.trim() === '' ? 'bg-slate-300' : 'bg-brand'}`}
                 >
                   {busy ? (
-                    <ActivityIndicator size="small" color="#fff" />
+                    <ActivityIndicator size="small" color={colors.card} />
                   ) : (
-                    <Text className="font-ibm-bold text-white text-sm">ยืนยันการเปลี่ยนอีเมล</Text>
+                    <Text className="font-kanit-medium text-white text-body">ยืนยันการเปลี่ยนอีเมล</Text>
                   )}
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => setChallenge(null)} disabled={busy} className="mt-3 items-center py-2">
-                  <Text className="font-ibm text-xs text-slate-500">เปลี่ยนอีเมลใหม่อีกครั้ง</Text>
+                  <Text className="font-kanit text-small text-ink-3">เปลี่ยนอีเมลใหม่อีกครั้ง</Text>
                 </TouchableOpacity>
               </>
             )}
 
-            {error ? <Text className="font-ibm text-xs text-red-600 mt-3">{error}</Text> : null}
+            {error ? <Text className="font-kanit text-small text-sale mt-3">{error}</Text> : null}
           </View>
         </ScrollView>
       )}

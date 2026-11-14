@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
@@ -31,6 +31,8 @@ import { formatThaiDateShort, formatTimeHM } from '../../../../lib/format';
 import { prepareProductImage } from '../../../../lib/image';
 import { uploadPrivateFile } from '../../../../lib/supabase';
 
+import { colors } from '../../../../theme/tokens';
+import { ScreenHeader } from '../../../../components/ui';
 /** Server limits (DESIGN-V3 C.9): qty 0..100000 each, 1–5 photos when rejected > 0. */
 const MAX_QTY = 100_000;
 const MAX_PHOTOS = 5;
@@ -320,75 +322,68 @@ export default function StaffQcNewScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center" accessibilityRole="button" accessibilityLabel="กลับ">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="font-ibm-bold text-sm text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <Text className="font-ibm-bold text-base text-slate-800">บันทึกการตรวจรับ</Text>
-        <View style={{ width: 60 }} />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title="บันทึกการตรวจรับ" />
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         {/* 1. Product */}
-        <Text className="font-ibm-bold text-sm text-slate-700 mb-2">1. เลือกสินค้า</Text>
+        <Text className="font-kanit-medium text-body text-ink-2 mb-2">1. เลือกสินค้า</Text>
         {product ? (
-          <View className="bg-white rounded-xl border border-[#5b8c4d] p-3.5 flex-row items-center">
+          <View className="bg-white rounded-card border border-brand p-3.5 flex-row items-center">
             {product.image_url ? (
               <Image
                 source={{ uri: product.image_url }}
-                className="w-14 h-14 rounded-lg mr-3"
+                className="w-14 h-14 rounded-card mr-3"
                 resizeMode="cover"
                 accessibilityLabel={product.name}
               />
             ) : (
-              <View className="w-14 h-14 rounded-lg bg-slate-100 items-center justify-center mr-3">
-                <FontAwesome name="image" size={18} color="#cbd5e1" />
+              <View className="w-14 h-14 rounded-card bg-page items-center justify-center mr-3">
+                <Ionicons name="image-outline" size={18} color={colors.ink4} />
               </View>
             )}
             <View className="flex-1 mr-2">
-              <Text className="font-ibm-bold text-sm text-slate-800" numberOfLines={2}>{product.name}</Text>
-              <Text className="font-ibm text-[11px] text-slate-500 mt-0.5">{product.shop_name ?? 'ไม่ระบุร้าน'}</Text>
-              <Text className="font-ibm-bold text-xs text-[#5b8c4d] mt-1">สต็อกคงเหลือ {product.stock} ชิ้น</Text>
+              <Text className="font-kanit-medium text-body text-ink" numberOfLines={2}>{product.name}</Text>
+              <Text className="font-kanit text-caption text-ink-3 mt-0.5">{product.shop_name ?? 'ไม่ระบุร้าน'}</Text>
+              <Text className="font-kanit-medium text-small text-brand mt-1">สต็อกคงเหลือ {product.stock} ชิ้น</Text>
             </View>
-            <TouchableOpacity onPress={clearProduct} className="bg-slate-100 rounded-lg px-2.5 py-1.5" accessibilityRole="button">
-              <Text className="font-ibm-bold text-[11px] text-slate-600">เปลี่ยน</Text>
+            <TouchableOpacity onPress={clearProduct} className="bg-page rounded-card px-2.5 py-1.5" accessibilityRole="button">
+              <Text className="font-kanit-medium text-caption text-ink-2">เปลี่ยน</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View>
-            <View className="flex-row items-center bg-white border border-slate-200 rounded-xl px-3">
-              <FontAwesome name="search" size={14} color="#94a3b8" />
+            <View className="flex-row items-center bg-white border border-line rounded-card px-3">
+              <Ionicons name="search-outline" size={14} color={colors.ink4} />
               <TextInput
                 value={searchText}
                 onChangeText={setSearchText}
                 placeholder="พิมพ์ชื่อสินค้า"
-                placeholderTextColor="#94a3b8"
-                className="flex-1 ml-2 py-2.5 font-ibm text-sm text-slate-800"
+                placeholderTextColor={colors.ink4}
+                className="flex-1 ml-2 py-2.5 font-kanit text-body text-ink"
                 maxLength={100}
                 accessibilityLabel="ค้นหาสินค้า"
               />
-              {searching && <ActivityIndicator size="small" color="#5b8c4d" />}
+              {searching && <ActivityIndicator size="small" color={colors.brand} />}
             </View>
-            {searchError && <Text className="font-ibm-bold text-xs text-red-600 mt-2">{searchError}</Text>}
+            {searchError && <Text className="font-kanit-medium text-small text-sale mt-2">{searchError}</Text>}
             {query !== '' && !searching && results.length === 0 && !searchError && (
-              <Text className="font-ibm text-xs text-slate-400 mt-2">ไม่พบสินค้าที่ชื่อนี้</Text>
+              <Text className="font-kanit text-small text-ink-3 mt-2">ไม่พบสินค้าที่ชื่อนี้</Text>
             )}
             {results.map((p) => (
               <TouchableOpacity
                 key={p.id}
                 onPress={() => selectProduct(p)}
                 accessibilityRole="button"
-                className="bg-white rounded-xl border border-slate-200 p-3 mt-2 flex-row items-center active:bg-slate-50"
+                className="bg-white rounded-card border border-line p-3 mt-2 flex-row items-center active:bg-page"
               >
                 <View className="flex-1 mr-2">
-                  <Text className="font-ibm-bold text-sm text-slate-800" numberOfLines={1}>{p.name}</Text>
-                  <Text className="font-ibm text-[11px] text-slate-500" numberOfLines={1}>
+                  <Text className="font-kanit-medium text-body text-ink" numberOfLines={1}>{p.name}</Text>
+                  <Text className="font-kanit text-caption text-ink-3" numberOfLines={1}>
                     {p.shop_name ?? 'ไม่ระบุร้าน'} · สต็อก {p.stock}
                   </Text>
                 </View>
-                <FontAwesome name="chevron-right" size={12} color="#b1c2a3" />
+                <Ionicons name="chevron-forward" size={12} color={colors.ink4} />
               </TouchableOpacity>
             ))}
           </View>
@@ -397,12 +392,12 @@ export default function StaffQcNewScreen() {
         {product && (
           <>
             {/* 2. Quantities */}
-            <Text className="font-ibm-bold text-sm text-slate-700 mt-6 mb-2">2. จำนวน</Text>
-            <View className="bg-white rounded-xl border border-slate-200 p-4" style={{ gap: 14 }}>
+            <Text className="font-kanit-medium text-body text-ink-2 mt-6 mb-2">2. จำนวน</Text>
+            <View className="bg-white rounded-card border border-line p-4" style={{ gap: 14 }}>
               <QtyStepper label="รับผ่าน (ชิ้น)" value={accepted} onChange={setAccepted} tone="green" />
               <QtyStepper label="ตีกลับ (ชิ้น)" value={rejected} onChange={setRejected} tone="red" />
               {isRejecting && rejected > product.stock && (
-                <Text className="font-ibm text-[11px] text-amber-700">
+                <Text className="font-kanit text-caption text-warn">
                   สต็อกคงเหลือ {product.stock} ชิ้น ส่วนที่เกินจะถูกแจ้งให้แอดมินจัดการออเดอร์
                 </Text>
               )}
@@ -411,7 +406,7 @@ export default function StaffQcNewScreen() {
             {isRejecting && (
               <>
                 {/* 3. Reason */}
-                <Text className="font-ibm-bold text-sm text-slate-700 mt-6 mb-2">3. เหตุผลที่ตีกลับ</Text>
+                <Text className="font-kanit-medium text-body text-ink-2 mt-6 mb-2">3. เหตุผลที่ตีกลับ</Text>
                 <View className="flex-row flex-wrap" style={{ gap: 8 }}>
                   {QC_REASONS.map((r) => {
                     const active = reason === r;
@@ -420,9 +415,9 @@ export default function StaffQcNewScreen() {
                         key={r}
                         onPress={() => setReason(r)}
                         accessibilityRole="button"
-                        className={`px-3 py-2 rounded-full border ${active ? 'bg-red-500 border-red-500' : 'bg-white border-slate-200'}`}
+                        className={`px-3 py-2 rounded-full border ${active ? 'bg-sale border-sale' : 'bg-white border-line'}`}
                       >
-                        <Text className={`font-ibm-bold text-xs ${active ? 'text-white' : 'text-slate-600'}`}>
+                        <Text className={`font-kanit-medium text-small ${active ? 'text-white' : 'text-ink-2'}`}>
                           {QC_REASON_LABEL[r]}
                         </Text>
                       </TouchableOpacity>
@@ -430,21 +425,21 @@ export default function StaffQcNewScreen() {
                   })}
                 </View>
 
-                <Text className="font-ibm-bold text-xs text-slate-600 mt-4 mb-1.5">หมายเหตุ (ไม่บังคับ)</Text>
+                <Text className="font-kanit-medium text-small text-ink-2 mt-4 mb-1.5">หมายเหตุ (ไม่บังคับ)</Text>
                 <TextInput
                   value={note}
                   onChangeText={setNote}
                   placeholder="รายละเอียดเพิ่มเติม"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={colors.ink4}
                   multiline
                   maxLength={500}
                   textAlignVertical="top"
-                  className="bg-white border border-slate-200 rounded-xl px-4 py-3 font-ibm text-sm text-slate-800"
+                  className="bg-white border border-line rounded-card px-4 py-3 font-kanit text-body text-ink"
                   style={{ minHeight: 80 }}
                 />
 
                 {/* 4. Photos */}
-                <Text className="font-ibm-bold text-sm text-slate-700 mt-6 mb-2">
+                <Text className="font-kanit-medium text-body text-ink-2 mt-6 mb-2">
                   4. รูปหลักฐาน ({photos.length}/{MAX_PHOTOS})
                 </Text>
                 <View className="flex-row flex-wrap" style={{ gap: 8 }}>
@@ -461,7 +456,7 @@ export default function StaffQcNewScreen() {
                         accessibilityRole="button"
                         accessibilityLabel="ลบรูปนี้"
                       >
-                        <FontAwesome name="times-circle" size={20} color="#ef4444" />
+                        <Ionicons name="close-circle-outline" size={20} color={colors.sale} />
                       </TouchableOpacity>
                     </View>
                   ))}
@@ -469,14 +464,14 @@ export default function StaffQcNewScreen() {
                     <TouchableOpacity
                       onPress={handleAddPhoto}
                       accessibilityRole="button"
-                      className="w-[84px] h-[84px] rounded-xl border border-dashed border-slate-300 bg-white items-center justify-center"
+                      className="w-[84px] h-[84px] rounded-card border border-dashed border-line bg-white items-center justify-center"
                     >
-                      <FontAwesome name="camera" size={20} color="#5b8c4d" />
-                      <Text className="font-ibm-bold text-[10px] text-[#5b8c4d] mt-1">เพิ่มรูป</Text>
+                      <Ionicons name="camera-outline" size={20} color={colors.brand} />
+                      <Text className="font-kanit-medium text-caption text-brand mt-1">เพิ่มรูป</Text>
                     </TouchableOpacity>
                   )}
                 </View>
-                <Text className="font-ibm text-[11px] text-slate-400 mt-1.5">ต้องแนบอย่างน้อย 1 รูป และไม่เกิน {MAX_PHOTOS} รูป</Text>
+                <Text className="font-kanit text-caption text-ink-3 mt-1.5">ต้องแนบอย่างน้อย 1 รูป และไม่เกิน {MAX_PHOTOS} รูป</Text>
               </>
             )}
           </>
@@ -486,25 +481,25 @@ export default function StaffQcNewScreen() {
         <TouchableOpacity
           onPress={() => setShowCriteria((v) => !v)}
           accessibilityRole="button"
-          className="mt-6 bg-white rounded-xl border border-slate-200 px-4 py-3.5 flex-row items-center justify-between"
+          className="mt-6 bg-white rounded-card border border-line px-4 py-3.5 flex-row items-center justify-between"
         >
-          <Text className="font-ibm-bold text-sm text-slate-700">เกณฑ์การคัดทิ้ง</Text>
-          <FontAwesome name={showCriteria ? 'chevron-up' : 'chevron-down'} size={12} color="#94a3b8" />
+          <Text className="font-kanit-medium text-body text-ink-2">เกณฑ์การคัดทิ้ง</Text>
+          <FontAwesome name={showCriteria ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
         </TouchableOpacity>
         {showCriteria && (
-          <View className="bg-white rounded-b-xl border border-t-0 border-slate-200 px-4 pb-4 -mt-1">
-            {criteriaError && <Text className="font-ibm-bold text-xs text-red-600 mt-3">โหลดเกณฑ์ไม่สำเร็จ</Text>}
-            {criteria === null && !criteriaError && <ActivityIndicator size="small" color="#5b8c4d" style={{ marginTop: 12 }} />}
+          <View className="bg-white rounded-b-xl border border-t-0 border-line px-4 pb-4 -mt-1">
+            {criteriaError && <Text className="font-kanit-medium text-small text-sale mt-3">โหลดเกณฑ์ไม่สำเร็จ</Text>}
+            {criteria === null && !criteriaError && <ActivityIndicator size="small" color={colors.brand} style={{ marginTop: 12 }} />}
             {criteria !== null && criteria.length === 0 && (
-              <Text className="font-ibm text-xs text-slate-400 mt-3">ยังไม่มีเกณฑ์ตรวจรับ</Text>
+              <Text className="font-kanit text-small text-ink-3 mt-3">ยังไม่มีเกณฑ์ตรวจรับ</Text>
             )}
             {criteriaByCategory.map(([category, items]) => (
               <View key={category} className="mt-3">
-                <Text className="font-ibm-bold text-xs text-[#5b8c4d] mb-1.5">{category}</Text>
+                <Text className="font-kanit-medium text-small text-brand mb-1.5">{category}</Text>
                 {items.map((c) => (
                   <View key={c.id} className="mb-3">
-                    <Text className="font-ibm-bold text-xs text-slate-800">{c.title}</Text>
-                    {c.description ? <Text className="font-ibm text-[11px] text-slate-500 mt-0.5">{c.description}</Text> : null}
+                    <Text className="font-kanit-medium text-small text-ink">{c.title}</Text>
+                    {c.description ? <Text className="font-kanit text-caption text-ink-3 mt-0.5">{c.description}</Text> : null}
                     {c.example_image_url ? (
                       <Image
                         source={{ uri: c.example_image_url }}
@@ -526,12 +521,12 @@ export default function StaffQcNewScreen() {
             onPress={handleSubmit}
             disabled={submitting}
             accessibilityRole="button"
-            className={`mt-6 rounded-xl py-4 items-center ${submitting ? 'bg-slate-300' : isRejecting ? 'bg-red-500' : 'bg-[#5b8c4d]'}`}
+            className={`mt-6 rounded-card py-4 items-center ${submitting ? 'bg-slate-300' : isRejecting ? 'bg-sale' : 'bg-brand'}`}
           >
             {submitting ? (
               <ActivityIndicator color="white" />
             ) : (
-              <Text className="font-ibm-bold text-base text-white">
+              <Text className="font-kanit-medium text-title text-white">
                 {isRejecting ? 'บันทึกและตีกลับสินค้า' : 'บันทึกการตรวจรับ'}
               </Text>
             )}
@@ -540,25 +535,25 @@ export default function StaffQcNewScreen() {
 
         {/* Result */}
         {result && (
-          <View className="mt-5 bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-            <Text className="font-ibm-bold text-sm text-emerald-800">
+          <View className="mt-5 bg-brand-soft border border-emerald-200 rounded-card p-4">
+            <Text className="font-kanit-medium text-body text-brand">
               {result.replayed ? 'รายการนี้ถูกบันทึกไปแล้ว' : 'บันทึกการตรวจรับแล้ว'} (#{result.qc_id})
             </Text>
-            <Text className="font-ibm text-xs text-slate-700 mt-1.5">
+            <Text className="font-kanit text-small text-ink-2 mt-1.5">
               สต็อก {result.stock_before} → {result.stock_after} ชิ้น
               {result.stock_deducted > 0 ? ` (ตัดออก ${result.stock_deducted} ชิ้น)` : ''}
             </Text>
             {result.warning && (
-              <View className="bg-amber-100 border border-amber-300 rounded-lg p-2.5 mt-2.5">
-                <Text className="font-ibm-bold text-xs text-amber-800">{result.warning}</Text>
+              <View className="bg-warn-soft border border-amber-300 rounded-card p-2.5 mt-2.5">
+                <Text className="font-kanit-medium text-small text-warn">{result.warning}</Text>
               </View>
             )}
             <TouchableOpacity
               onPress={resetForm}
               accessibilityRole="button"
-              className="mt-3 bg-white border border-emerald-300 rounded-lg py-2.5 items-center"
+              className="mt-3 bg-white border border-emerald-300 rounded-card py-2.5 items-center"
             >
-              <Text className="font-ibm-bold text-xs text-emerald-700">บันทึกรายการถัดไป</Text>
+              <Text className="font-kanit-medium text-small text-brand">บันทึกรายการถัดไป</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -566,11 +561,11 @@ export default function StaffQcNewScreen() {
         {/* Recent records */}
         {recent.length > 0 && (
           <>
-            <Text className="font-ibm-bold text-sm text-slate-700 mt-8 mb-2">บันทึกล่าสุดของฉัน</Text>
+            <Text className="font-kanit-medium text-body text-ink-2 mt-8 mb-2">บันทึกล่าสุดของฉัน</Text>
             {recent.map((r) => (
-              <View key={r.id} className="bg-white rounded-xl border border-slate-200 p-3 mb-2">
-                <Text className="font-ibm-bold text-xs text-slate-800" numberOfLines={1}>{r.product_name}</Text>
-                <Text className="font-ibm text-[11px] text-slate-500 mt-0.5">
+              <View key={r.id} className="bg-white rounded-card border border-line p-3 mb-2">
+                <Text className="font-kanit-medium text-small text-ink" numberOfLines={1}>{r.product_name}</Text>
+                <Text className="font-kanit text-caption text-ink-3 mt-0.5">
                   ผ่าน {r.accepted_qty} · ตีกลับ {r.rejected_qty}
                   {r.reason ? ` (${QC_REASON_LABEL[r.reason]})` : ''} · {formatThaiDateShort(r.recorded_at)} {formatTimeHM(r.recorded_at)}
                 </Text>
@@ -594,35 +589,35 @@ function QtyStepper({
   onChange: (n: number) => void;
   tone: 'green' | 'red';
 }) {
-  const color = tone === 'green' ? '#059669' : '#dc2626';
+  const color = tone === 'green' ? colors.brand : colors.sale;
   return (
     <View>
-      <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">{label}</Text>
+      <Text className="font-kanit-medium text-small text-ink-2 mb-1.5">{label}</Text>
       <View className="flex-row items-center" style={{ gap: 10 }}>
         <TouchableOpacity
           onPress={() => onChange(Math.max(0, value - 1))}
-          className="w-12 h-12 rounded-xl bg-slate-100 items-center justify-center"
+          className="w-12 h-12 rounded-card bg-page items-center justify-center"
           accessibilityRole="button"
           accessibilityLabel={`ลด${label}`}
         >
-          <FontAwesome name="minus" size={16} color="#475569" />
+          <Ionicons name="remove" size={16} color={colors.ink2} />
         </TouchableOpacity>
         <TextInput
           value={String(value)}
           onChangeText={(t) => onChange(toQty(t))}
           keyboardType="number-pad"
           selectTextOnFocus
-          className="flex-1 h-12 text-center rounded-xl border border-slate-200 font-ibm-bold text-2xl"
+          className="flex-1 h-12 text-center rounded-card border border-line font-kanit-medium text-h1"
           style={{ color }}
           accessibilityLabel={label}
         />
         <TouchableOpacity
           onPress={() => onChange(Math.min(MAX_QTY, value + 1))}
-          className="w-12 h-12 rounded-xl bg-slate-100 items-center justify-center"
+          className="w-12 h-12 rounded-card bg-page items-center justify-center"
           accessibilityRole="button"
           accessibilityLabel={`เพิ่ม${label}`}
         >
-          <FontAwesome name="plus" size={16} color="#475569" />
+          <Ionicons name="add" size={16} color={colors.ink2} />
         </TouchableOpacity>
       </View>
     </View>

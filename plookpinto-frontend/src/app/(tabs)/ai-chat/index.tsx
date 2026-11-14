@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -29,6 +29,8 @@ import { toThaiMessage } from '../../../lib/errors';
 import { openProductDetail } from '../../../lib/navigation';
 import { getPublicSettings } from '../../../lib/settings';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -274,51 +276,41 @@ export default function AiChatScreen() {
   const bannerText = limitLabel ?? bannerError;
 
   const header = (
-    <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-      <TouchableOpacity
-        className="flex-row items-center"
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
-        accessibilityRole="button"
-        accessibilityLabel="กลับ"
-      >
-        <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-        <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-      </TouchableOpacity>
-      <View className="items-center flex-1 px-2">
-        <Text className="text-base font-ibm-bold text-slate-800">ผู้ช่วย AI ซื้อของ</Text>
-        {usageLabel && <Text className="text-[10px] font-ibm text-slate-400">{usageLabel}</Text>}
-      </View>
-      {aiEnabled === true ? (
-        <View className="flex-row items-center" style={{ gap: 14 }}>
-          <TouchableOpacity
-            onPress={() => setShowSessions((v) => !v)}
-            accessibilityRole="button"
-            accessibilityLabel="ประวัติการสนทนา"
-            hitSlop={8}
-          >
-            <FontAwesome name="history" size={18} color={showSessions ? '#365c2c' : '#5b8c4d'} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={startNewChat}
-            accessibilityRole="button"
-            accessibilityLabel="เริ่มห้องแชทใหม่"
-            hitSlop={8}
-          >
-            <FontAwesome name="plus" size={16} color="#5b8c4d" />
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <View className="w-10" />
-      )}
-    </View>
+    <ScreenHeader
+      title="ผู้ช่วย AI ซื้อของ"
+      subtitle={usageLabel || undefined}
+      onBackPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+      right={
+        aiEnabled === true ? (
+          <View className="flex-row items-center" style={{ gap: 14 }}>
+            <TouchableOpacity
+              onPress={() => setShowSessions((v) => !v)}
+              accessibilityRole="button"
+              accessibilityLabel="ประวัติการสนทนา"
+              hitSlop={8}
+            >
+              <Ionicons name="time-outline" size={20} color={showSessions ? colors.brandDark : colors.brand} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={startNewChat}
+              accessibilityRole="button"
+              accessibilityLabel="เริ่มห้องแชทใหม่"
+              hitSlop={8}
+            >
+              <Ionicons name="add" size={22} color={colors.brand} />
+            </TouchableOpacity>
+          </View>
+        ) : undefined
+      }
+    />
   );
 
   if (!ready || aiEnabled === null) {
     return (
-      <View className="flex-1 bg-[#f8f9fa]">
+      <View className="flex-1 bg-page">
         {header}
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       </View>
     );
@@ -326,12 +318,12 @@ export default function AiChatScreen() {
 
   if (aiEnabled === false) {
     return (
-      <View className="flex-1 bg-[#f8f9fa]">
+      <View className="flex-1 bg-page">
         {header}
         <View className="flex-1 items-center justify-center px-8">
-          <FontAwesome name="magic" size={32} color="#b1c2a3" />
-          <Text className="text-sm font-ibm-bold text-slate-600 text-center mt-4">ผู้ช่วย AI ปิดใช้งานอยู่ในขณะนี้</Text>
-          <Text className="text-xs font-ibm text-slate-400 text-center mt-1.5">
+          <Ionicons name="sparkles-outline" size={32} color={colors.ink4} />
+          <Text className="text-body font-kanit-medium text-ink-2 text-center mt-4">ผู้ช่วย AI ปิดใช้งานอยู่ในขณะนี้</Text>
+          <Text className="text-small font-kanit text-ink-3 text-center mt-1.5">
             กรุณาใช้ช่องทางแชทกับเจ้าหน้าที่หรือศูนย์ช่วยเหลือแทนครับ
           </Text>
         </View>
@@ -340,22 +332,22 @@ export default function AiChatScreen() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-[#f8f9fa]">
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-page">
       {header}
 
       {showSessions && (
-        <View className="bg-white border-b border-slate-100 px-4 py-3">
-          <Text className="text-xs font-ibm-bold text-slate-600 mb-2">ประวัติการสนทนา</Text>
+        <View className="bg-white border-b border-line px-4 py-3">
+          <Text className="text-small font-kanit-medium text-ink-2 mb-2">ประวัติการสนทนา</Text>
           {sessionsLoading ? (
-            <ActivityIndicator size="small" color="#5b8c4d" />
+            <ActivityIndicator size="small" color={colors.brand} />
           ) : sessions.length === 0 ? (
-            <Text className="text-xs font-ibm text-slate-400 py-2">ยังไม่มีประวัติการสนทนา</Text>
+            <Text className="text-small font-kanit text-ink-3 py-2">ยังไม่มีประวัติการสนทนา</Text>
           ) : (
             <ScrollView style={{ maxHeight: 240 }}>
               {sessions.map((s) => (
                 <View
                   key={s.id}
-                  className={`flex-row items-center py-2.5 border-b border-slate-100 ${s.id === sessionId ? 'bg-[#f1f5f2]' : ''}`}
+                  className={`flex-row items-center py-2.5 border-b border-line ${s.id === sessionId ? 'bg-brand-soft' : ''}`}
                 >
                   <TouchableOpacity
                     className="flex-1 pr-2"
@@ -364,10 +356,10 @@ export default function AiChatScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`เปิดห้องแชท ${s.title ?? 'ไม่มีชื่อ'}`}
                   >
-                    <Text className="text-xs font-ibm-bold text-slate-700" numberOfLines={1}>
+                    <Text className="text-small font-kanit-medium text-ink-2" numberOfLines={1}>
                       {s.title?.trim() || 'ห้องแชท'}
                     </Text>
-                    <Text className="text-[10px] font-ibm text-slate-400 mt-0.5">
+                    <Text className="text-caption font-kanit text-ink-3 mt-0.5">
                       {formatBkkShort(s.last_message_at ?? s.created_at)}
                     </Text>
                   </TouchableOpacity>
@@ -379,7 +371,7 @@ export default function AiChatScreen() {
                     hitSlop={8}
                     className="px-2"
                   >
-                    <FontAwesome name="trash-o" size={15} color="#ef4444" />
+                    <Ionicons name="trash-outline" size={15} color={colors.sale} />
                   </TouchableOpacity>
                 </View>
               ))}
@@ -390,7 +382,7 @@ export default function AiChatScreen() {
 
       {isLoadingSession ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
         <ScrollView
@@ -402,8 +394,8 @@ export default function AiChatScreen() {
         >
           {messages.length === 0 && (
             <View className="items-center mt-8 px-4">
-              <FontAwesome name="magic" size={28} color="#5b8c4d" />
-              <Text className="text-xs font-ibm-bold text-slate-500 text-center mt-3">
+              <Ionicons name="sparkles-outline" size={28} color={colors.brand} />
+              <Text className="text-small font-kanit-medium text-ink-3 text-center mt-3">
                 ถามหาสินค้า ร้านค้า หรือคำแนะนำในการซื้อของได้เลยครับ เช่น &quot;มีผักออร์แกนิกไหม&quot;
               </Text>
             </View>
@@ -412,11 +404,11 @@ export default function AiChatScreen() {
           {messages.map((msg) => (
             <View key={msg.id} className={`mb-4 flex-row ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <View
-                className={`max-w-[85%] rounded-xl px-4 py-2.5 ${
-                  msg.role === 'user' ? 'bg-[#6b9649] rounded-tr-none' : 'bg-white border border-slate-100 rounded-tl-none'
+                className={`max-w-[85%] rounded-card px-4 py-2.5 ${
+                  msg.role === 'user' ? 'bg-brand rounded-tr-none' : 'bg-white border border-line rounded-tl-none'
                 }`}
               >
-                <Text selectable className={`text-sm font-ibm leading-5 ${msg.role === 'user' ? 'text-white' : 'text-slate-800'}`}>
+                <Text selectable className={`text-body font-kanit leading-5 ${msg.role === 'user' ? 'text-white' : 'text-ink'}`}>
                   {msg.content}
                 </Text>
 
@@ -445,20 +437,20 @@ export default function AiChatScreen() {
                             accessibilityLabel={product.name}
                             style={{ width: 120, height: 96, borderRadius: 8 }}
                             resizeMode="cover"
-                            className="bg-slate-100"
+                            className="bg-page"
                           />
                         ) : (
-                          <View style={{ width: 120, height: 96, borderRadius: 8 }} className="bg-slate-100 items-center justify-center">
-                            <FontAwesome name="image" size={18} color="#b1c2a3" />
+                          <View style={{ width: 120, height: 96, borderRadius: 8 }} className="bg-page items-center justify-center">
+                            <Ionicons name="image-outline" size={18} color={colors.ink4} />
                           </View>
                         )}
-                        <Text className="font-ibm-bold text-slate-800 text-[10px] mt-1" numberOfLines={2}>
+                        <Text className="font-kanit-medium text-ink text-caption mt-1" numberOfLines={2}>
                           {product.name}
                         </Text>
-                        <Text className="font-ibm-bold text-[#5b8c4d] text-xs mt-0.5">
+                        <Text className="font-kanit-medium text-brand text-small mt-0.5">
                           ฿{Number(product.sale_price ?? product.price).toLocaleString()}
                         </Text>
-                        <Text className="font-ibm text-slate-400 text-[9px] mt-0.5">
+                        <Text className="font-kanit text-ink-3 text-caption mt-0.5">
                           {product.stock > 0 ? `คงเหลือ ${product.stock}` : 'สินค้าหมด'}
                         </Text>
                       </TouchableOpacity>
@@ -471,8 +463,8 @@ export default function AiChatScreen() {
 
           {isSending && (
             <View className="flex-row justify-start mb-4">
-              <View className="bg-white border border-slate-100 rounded-xl rounded-tl-none px-4 py-3">
-                <ActivityIndicator size="small" color="#5b8c4d" />
+              <View className="bg-white border border-line rounded-card rounded-tl-none px-4 py-3">
+                <ActivityIndicator size="small" color={colors.brand} />
               </View>
             </View>
           )}
@@ -480,18 +472,18 @@ export default function AiChatScreen() {
       )}
 
       {!!bannerText && (
-        <View className="bg-red-50 border-t border-red-200 px-4 py-2.5 flex-row items-center" accessibilityLiveRegion="polite">
-          <FontAwesome name="exclamation-circle" size={14} color="#dc2626" />
-          <Text className="text-xs font-ibm-bold text-red-600 ml-2 flex-1">{bannerText}</Text>
+        <View className="bg-sale-soft border-t border-sale px-4 py-2.5 flex-row items-center" accessibilityLiveRegion="polite">
+          <Ionicons name="alert-circle-outline" size={14} color={colors.sale} />
+          <Text className="text-small font-kanit-medium text-sale ml-2 flex-1">{bannerText}</Text>
         </View>
       )}
 
-      <View className="bg-white p-4 border-t border-slate-100 flex-row items-center pb-8">
-        <View className="flex-1 bg-[#f5f6f4] rounded-xl px-4 py-2 border border-slate-200 flex-row items-center">
+      <View className="bg-white p-4 border-t border-line flex-row items-center pb-8">
+        <View className="flex-1 bg-page rounded-card px-4 py-2 border border-line flex-row items-center">
           <TextInput
-            className="flex-1 text-slate-800 font-ibm-bold text-sm max-h-20 p-0 m-0"
+            className="flex-1 text-ink font-kanit-medium text-body max-h-20 p-0 m-0"
             placeholder={isLimited ? 'รอสักครู่ก่อนส่งข้อความถัดไป' : 'ถามเกี่ยวกับสินค้าหรือร้านค้า...'}
-            placeholderTextColor="#a0aec0"
+            placeholderTextColor={colors.ink4}
             multiline
             value={input}
             onChangeText={setInput}
@@ -503,7 +495,7 @@ export default function AiChatScreen() {
 
         <TouchableOpacity
           className={`w-10 h-10 items-center justify-center rounded-full ml-2 ${
-            input.trim() && canType ? 'bg-[#6b9649]' : 'bg-slate-200'
+            input.trim() && canType ? 'bg-brand' : 'bg-slate-200'
           }`}
           onPress={handleSend}
           disabled={!input.trim() || !canType}
@@ -511,9 +503,9 @@ export default function AiChatScreen() {
           accessibilityLabel="ส่งข้อความ"
         >
           {isSending ? (
-            <ActivityIndicator size="small" color="#ffffff" />
+            <ActivityIndicator size="small" color={colors.card} />
           ) : (
-            <FontAwesome name="paper-plane" size={16} color={input.trim() && canType ? '#ffffff' : '#a0aec0'} />
+            <Ionicons name="paper-plane-outline" size={16} color={input.trim() && canType ? colors.card : colors.ink4} />
           )}
         </TouchableOpacity>
       </View>

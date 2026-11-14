@@ -8,6 +8,8 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
 import { parseIntStrict } from '../../../../lib/validate';
 
+import { colors } from '../../../../theme/tokens';
+import { ScreenHeader } from '../../../../components/ui';
 interface ShopRow {
   id: number;
   shop_name: string | null;
@@ -109,31 +111,22 @@ export default function EditShopScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">ยกเลิก</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">แก้ไขร้านค้า</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'แก้ไขร้านค้า'}/>
 
       {isLoading ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
         <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-          <View className="bg-white rounded-xl border border-slate-200 p-4">
+          <View className="bg-white rounded-card border border-line p-4">
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ชื่อร้านค้า <Text className="text-red-500">*</Text></Text>
-              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+              <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">ชื่อร้านค้า <Text className="text-sale">*</Text></Text>
+              <View className="bg-page rounded-card border border-line px-3">
                 <TextInput
-                  className="text-slate-800 font-ibm-bold text-sm h-11"
-                  placeholderTextColor="#a0aec0"
+                  className="text-ink font-kanit-medium text-body h-11"
+                  placeholderTextColor={colors.ink4}
                   value={shopName}
                   onChangeText={setShopName}
                 />
@@ -141,28 +134,28 @@ export default function EditShopScreen() {
             </View>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-2">หมวดหมู่สินค้าหลัก</Text>
+              <Text className="text-small font-kanit-medium text-ink-3 mb-2">หมวดหมู่สินค้าหลัก</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {CATEGORIES.map((c) => (
                   <TouchableOpacity
                     key={c}
                     onPress={() => setCategory(c)}
                     className={`px-3.5 py-2 rounded-full border mr-2 ${
-                      category === c ? 'bg-[#5b8c4d] border-[#5b8c4d]' : 'bg-white border-slate-200'
+                      category === c ? 'bg-brand border-brand' : 'bg-white border-line'
                     }`}
                   >
-                    <Text className={`text-xs font-ibm-bold ${category === c ? 'text-white' : 'text-slate-600'}`}>{c}</Text>
+                    <Text className={`text-small font-kanit-medium ${category === c ? 'text-white' : 'text-ink-2'}`}>{c}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
             </View>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">รายละเอียดร้านค้า</Text>
-              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
+              <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">รายละเอียดร้านค้า</Text>
+              <View className="bg-page rounded-card border border-line px-3 py-2.5">
                 <TextInput
-                  className="text-slate-800 font-ibm-bold text-sm p-0"
-                  placeholderTextColor="#a0aec0"
+                  className="text-ink font-kanit-medium text-body p-0"
+                  placeholderTextColor={colors.ink4}
                   value={description}
                   onChangeText={setDescription}
                   multiline
@@ -173,11 +166,11 @@ export default function EditShopScreen() {
             </View>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ที่อยู่ร้านค้า</Text>
-              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
+              <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">ที่อยู่ร้านค้า</Text>
+              <View className="bg-page rounded-card border border-line px-3 py-2.5">
                 <TextInput
-                  className="text-slate-800 font-ibm-bold text-sm p-0"
-                  placeholderTextColor="#a0aec0"
+                  className="text-ink font-kanit-medium text-body p-0"
+                  placeholderTextColor={colors.ink4}
                   value={address}
                   onChangeText={setAddress}
                   multiline
@@ -189,11 +182,11 @@ export default function EditShopScreen() {
 
             <View className="flex-row">
               <View className="flex-1 mr-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อายุ</Text>
-                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">อายุ</Text>
+                <View className="bg-page rounded-card border border-line px-3">
                   <TextInput
-                    className="text-slate-800 font-ibm-bold text-sm h-11"
-                    placeholderTextColor="#a0aec0"
+                    className="text-ink font-kanit-medium text-body h-11"
+                    placeholderTextColor={colors.ink4}
                     value={age}
                     editable={false}
                     keyboardType="number-pad"
@@ -201,11 +194,11 @@ export default function EditShopScreen() {
                 </View>
               </View>
               <View className="flex-1 ml-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนสมาชิกร่วมทำ</Text>
-                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">จำนวนสมาชิกร่วมทำ</Text>
+                <View className="bg-page rounded-card border border-line px-3">
                   <TextInput
-                    className="text-slate-800 font-ibm-bold text-sm h-11"
-                    placeholderTextColor="#a0aec0"
+                    className="text-ink font-kanit-medium text-body h-11"
+                    placeholderTextColor={colors.ink4}
                     value={memberCount}
                     onChangeText={setMemberCount}
                     keyboardType="number-pad"
@@ -218,10 +211,10 @@ export default function EditShopScreen() {
           <TouchableOpacity
             onPress={handleSave}
             disabled={isSaving}
-            className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c] mt-4"
+            className="bg-brand rounded-card py-3.5 items-center justify-center active:bg-brand mt-4"
           >
-            {isSaving ? <ActivityIndicator size="small" color="#ffffff" /> : (
-              <Text className="text-base font-ibm-bold text-white">บันทึกการเปลี่ยนแปลง</Text>
+            {isSaving ? <ActivityIndicator size="small" color={colors.card} /> : (
+              <Text className="text-title font-kanit-medium text-white">บันทึกการเปลี่ยนแปลง</Text>
             )}
           </TouchableOpacity>
         </ScrollView>

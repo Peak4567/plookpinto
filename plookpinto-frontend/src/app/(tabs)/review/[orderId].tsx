@@ -3,7 +3,7 @@
  * of the order (`list_my_reviewable_items(p_order_id)`) and lets the buyer rate, comment, attach up
  * to 3 photos, update within 7 days, or delete each line's review.
  */
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -35,6 +35,8 @@ import { getPublicSettings } from '../../../lib/settings';
 import { uploadPublicFile } from '../../../lib/supabase';
 import { firstParam, parseIntStrict } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 type PhotoItem = { kind: 'remote'; path: string } | { kind: 'local'; uri: string };
 
 /** FORBIDDEN from the server carries a specific Thai reason in `details` (e.g. admin-hidden review). */
@@ -256,21 +258,21 @@ export default function ReviewOrderScreen() {
     const submitLabel = hasSavedReview ? 'บันทึกการแก้ไข' : 'ส่งรีวิว';
 
     return (
-      <View key={key} className="bg-white rounded-xl border border-slate-200 p-4 mb-4">
+      <View key={key} className="bg-white rounded-card border border-line p-4 mb-4">
         {/* Product */}
         <View className="flex-row items-center mb-3">
           {item.image_url ? (
-            <Image source={{ uri: item.image_url }} style={{ width: 52, height: 52, borderRadius: 10 }} resizeMode="cover" className="bg-slate-100" />
+            <Image source={{ uri: item.image_url }} style={{ width: 52, height: 52, borderRadius: 10 }} resizeMode="cover" className="bg-page" />
           ) : (
-            <View style={{ width: 52, height: 52, borderRadius: 10 }} className="bg-slate-100 items-center justify-center">
-              <FontAwesome name="image" size={16} color="#b1c2a3" />
+            <View style={{ width: 52, height: 52, borderRadius: 10 }} className="bg-page items-center justify-center">
+              <Ionicons name="image-outline" size={16} color={colors.ink4} />
             </View>
           )}
           <View className="ml-3 flex-1">
-            <Text className="font-ibm-bold text-sm text-slate-800" numberOfLines={2}>{item.product_name}</Text>
-            <Text className="font-ibm text-[10px] text-slate-400 mt-0.5" numberOfLines={1}>{item.shop_name}</Text>
+            <Text className="font-kanit-medium text-body text-ink" numberOfLines={2}>{item.product_name}</Text>
+            <Text className="font-kanit text-caption text-ink-3 mt-0.5" numberOfLines={1}>{item.shop_name}</Text>
             {item.deadline_at ? (
-              <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">
+              <Text className="font-kanit text-caption text-ink-3 mt-0.5">
                 รีวิวได้ถึง {formatThaiDateShort(item.deadline_at)}
               </Text>
             ) : null}
@@ -278,7 +280,7 @@ export default function ReviewOrderScreen() {
         </View>
 
         {/* Rating */}
-        <Text className="font-ibm-bold text-xs text-slate-700 mb-1">ให้คะแนน</Text>
+        <Text className="font-kanit-medium text-small text-ink-2 mb-1">ให้คะแนน</Text>
         <StarRating
           value={draft.rating}
           onChange={(n) => patchDraft(item.product_id, { rating: n })}
@@ -286,7 +288,7 @@ export default function ReviewOrderScreen() {
         />
 
         {/* Comment */}
-        <Text className="font-ibm-bold text-xs text-slate-700 mt-3 mb-1">ความคิดเห็น (ไม่บังคับ)</Text>
+        <Text className="font-kanit-medium text-small text-ink-2 mt-3 mb-1">ความคิดเห็น (ไม่บังคับ)</Text>
         <TextInput
           value={draft.comment}
           onChangeText={(text) => patchDraft(item.product_id, { comment: text })}
@@ -294,17 +296,17 @@ export default function ReviewOrderScreen() {
           multiline
           maxLength={REVIEW_MAX_COMMENT}
           placeholder="เล่าประสบการณ์การใช้สินค้านี้..."
-          placeholderTextColor="#94a3b8"
+          placeholderTextColor={colors.ink4}
           accessibilityLabel="ความคิดเห็นต่อสินค้า"
-          className="font-ibm text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5"
+          className="font-kanit text-body text-ink bg-page border border-line rounded-card px-3 py-2.5"
           style={{ minHeight: 88, textAlignVertical: 'top' }}
         />
-        <Text className="font-ibm text-[10px] text-slate-400 text-right mt-1">
+        <Text className="font-kanit text-caption text-ink-3 text-right mt-1">
           {draft.comment.length}/{REVIEW_MAX_COMMENT}
         </Text>
 
         {/* Photos */}
-        <Text className="font-ibm-bold text-xs text-slate-700 mt-2 mb-2">
+        <Text className="font-kanit-medium text-small text-ink-2 mt-2 mb-2">
           รูปภาพ (สูงสุด {REVIEW_MAX_PHOTOS} รูป)
         </Text>
         <View className="flex-row flex-wrap" style={{ gap: 8 }}>
@@ -312,7 +314,7 @@ export default function ReviewOrderScreen() {
             const uri = photo.kind === 'remote' ? reviewPhotoUrl(photo.path) : photo.uri;
             return (
               <View key={`${photo.kind}-${index}-${uri}`} style={{ width: 80, height: 80 }}>
-                <Image source={{ uri }} accessibilityLabel={`รูปที่ ${index + 1}`} style={{ width: 80, height: 80, borderRadius: 8 }} resizeMode="cover" className="bg-slate-100" />
+                <Image source={{ uri }} accessibilityLabel={`รูปที่ ${index + 1}`} style={{ width: 80, height: 80, borderRadius: 8 }} resizeMode="cover" className="bg-page" />
                 {draft.editable && reviewsEnabled ? (
                   <TouchableOpacity
                     onPress={() => removePhoto(item, index)}
@@ -321,7 +323,7 @@ export default function ReviewOrderScreen() {
                     accessibilityLabel={`ลบรูปที่ ${index + 1}`}
                     className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-slate-700 items-center justify-center"
                   >
-                    <FontAwesome name="times" size={11} color="#fff" />
+                    <Ionicons name="close" size={11} color={colors.card} />
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -332,21 +334,21 @@ export default function ReviewOrderScreen() {
               onPress={() => void pickPhoto(item)}
               accessibilityRole="button"
               accessibilityLabel="เพิ่มรูปภาพ"
-              className="w-20 h-20 rounded-lg border border-dashed border-[#5b8c4d] items-center justify-center bg-[#f4f8f1]"
+              className="w-20 h-20 rounded-card border border-dashed border-brand items-center justify-center bg-brand-soft"
             >
-              <FontAwesome name="camera" size={16} color="#5b8c4d" />
-              <Text className="font-ibm text-[10px] text-[#5b8c4d] mt-1">เพิ่มรูป</Text>
+              <Ionicons name="camera-outline" size={16} color={colors.brand} />
+              <Text className="font-kanit text-caption text-brand mt-1">เพิ่มรูป</Text>
             </TouchableOpacity>
           ) : null}
         </View>
 
         {/* Status / actions */}
         {hasSavedReview && draft.hiddenByAdmin ? (
-          <Text className="font-ibm text-[11px] text-red-500 mt-4">
+          <Text className="font-kanit text-caption text-sale mt-4">
             ผู้ดูแลระบบซ่อนรีวิวนี้แล้ว จึงแก้ไขหรือลบเองไม่ได้
           </Text>
         ) : hasSavedReview && !draft.editable ? (
-          <Text className="font-ibm text-[11px] text-slate-500 mt-4">
+          <Text className="font-kanit text-caption text-ink-3 mt-4">
             แก้ไขรีวิวได้ภายใน 7 วันหลังรีวิว ตอนนี้ดูได้อย่างเดียว
           </Text>
         ) : null}
@@ -356,12 +358,12 @@ export default function ReviewOrderScreen() {
             onPress={() => void submitLine(item)}
             disabled={busy || draft.rating < 1}
             style={busy || draft.rating < 1 ? { opacity: 0.5 } : undefined}
-            className="bg-[#5b8c4d] py-3 rounded-xl items-center mt-4"
+            className="bg-brand py-3 rounded-card items-center mt-4"
           >
             {busy ? (
-              <ActivityIndicator size="small" color="#fff" />
+              <ActivityIndicator size="small" color={colors.card} />
             ) : (
-              <Text className="font-ibm-bold text-sm text-white">{submitLabel}</Text>
+              <Text className="font-kanit-medium text-body text-white">{submitLabel}</Text>
             )}
           </TouchableOpacity>
         ) : null}
@@ -371,9 +373,9 @@ export default function ReviewOrderScreen() {
             onPress={() => confirmDelete(item)}
             disabled={busy}
             style={busy ? { opacity: 0.5 } : undefined}
-            className="bg-white border border-red-300 py-3 rounded-xl items-center mt-2"
+            className="bg-white border border-sale py-3 rounded-card items-center mt-2"
           >
-            <Text className="font-ibm-bold text-sm text-red-500">ลบรีวิว</Text>
+            <Text className="font-kanit-medium text-body text-sale">ลบรีวิว</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -381,39 +383,34 @@ export default function ReviewOrderScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="pr-3">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-        </TouchableOpacity>
-        <Text className="text-base font-ibm-bold text-slate-800">รีวิวสินค้า</Text>
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'รีวิวสินค้า'}/>
 
       {loading ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : loadError ? (
         <View className="flex-1 items-center justify-center px-8">
-          <FontAwesome name="exclamation-circle" size={40} color="#cbd5e1" />
-          <Text className="font-ibm-bold text-slate-500 text-sm mt-4 text-center">{loadError}</Text>
-          <TouchableOpacity onPress={() => void load()} className="mt-5 bg-[#5b8c4d] px-6 py-2.5 rounded-xl">
-            <Text className="font-ibm-bold text-white text-sm">ลองใหม่</Text>
+          <Ionicons name="alert-circle-outline" size={40} color={colors.ink4} />
+          <Text className="font-kanit-medium text-ink-3 text-body mt-4 text-center">{loadError}</Text>
+          <TouchableOpacity onPress={() => void load()} className="mt-5 bg-brand px-6 py-2.5 rounded-card">
+            <Text className="font-kanit-medium text-white text-body">ลองใหม่</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {!reviewsEnabled ? (
-            <View className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4">
-              <Text className="font-ibm-bold text-xs text-amber-700">ระบบรีวิวปิดอยู่ชั่วคราว</Text>
-              <Text className="font-ibm text-xs text-amber-700 mt-1">ตอนนี้ยังไม่สามารถเขียนหรือแก้ไขรีวิวได้</Text>
+            <View className="bg-warn-soft border border-amber-200 rounded-card p-3 mb-4">
+              <Text className="font-kanit-medium text-small text-warn">ระบบรีวิวปิดอยู่ชั่วคราว</Text>
+              <Text className="font-kanit text-small text-warn mt-1">ตอนนี้ยังไม่สามารถเขียนหรือแก้ไขรีวิวได้</Text>
             </View>
           ) : null}
 
           {items.length === 0 ? (
             <View className="items-center justify-center py-20">
-              <FontAwesome name="star-o" size={28} color="#b1c2a3" />
-              <Text className="text-xs font-ibm-bold text-slate-400 mt-2 text-center">
+              <Ionicons name="star-outline" size={28} color={colors.ink4} />
+              <Text className="text-small font-kanit-medium text-ink-3 mt-2 text-center">
                 ไม่มีสินค้าในคำสั่งซื้อนี้ที่รีวิวได้ในขณะนี้
               </Text>
             </View>

@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { Link, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -8,6 +8,8 @@ import { getCurrentLegalDocuments } from '../../../lib/api/legal';
 import { toThaiMessage } from '../../../lib/errors';
 import { isValidEmail } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,30}$/;
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -120,23 +122,8 @@ export default function RegisterScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับหน้าเดิม</Text>
-          </TouchableOpacity>
-        </Link>
-
-        <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">plook pinto</Text>
-        </View>
-
-        <TouchableOpacity className="p-1" accessibilityLabel="การแจ้งเตือน">
-          <FontAwesome name="bell" size={22} color="#5b8c4d" />
-        </TouchableOpacity>
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title="สมัครสมาชิก" onBackPress={() => router.navigate('/account')} />
 
       <ScrollView
         className="flex-1"
@@ -145,20 +132,20 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View className="items-center mt-6">
-          <Text className="text-2xl font-ibm-bold text-[#5b8c4d]">ลงทะเบียน</Text>
-          <Text className="text-xs font-ibm-bold text-slate-500 mt-1">สร้างบัญชีใหม่เพื่อใช้งานแอปพลิเคชัน</Text>
+          <Text className="text-h1 font-kanit-medium text-brand">ลงทะเบียน</Text>
+          <Text className="text-small font-kanit-medium text-ink-3 mt-1">สร้างบัญชีใหม่เพื่อใช้งานแอปพลิเคชัน</Text>
         </View>
 
-        <View className="mx-4 mt-5 bg-white rounded-xl border border-slate-200 p-4">
-          <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden mb-4">
-            <View className="w-12 h-12 items-center justify-center border-r border-slate-200/60">
-              <FontAwesome name="user" size={18} color="#5b8c4d" />
+        <View className="mx-4 mt-5 bg-white rounded-card border border-line p-4">
+          <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden mb-4">
+            <View className="w-12 h-12 items-center justify-center border-r border-line/60">
+              <Ionicons name="person-outline" size={18} color={colors.brand} />
             </View>
             <View className="flex-1 px-3 py-1">
               <TextInput
-                className="text-slate-800 font-ibm-bold text-sm h-6 p-0"
+                className="text-ink font-kanit-medium text-body h-6 p-0"
                 placeholder="ตั้งชื่อผู้ใช้"
-                placeholderTextColor="#a0aec0"
+                placeholderTextColor={colors.ink4}
                 value={username}
                 onChangeText={setUsername}
                 autoCapitalize="none"
@@ -167,19 +154,19 @@ export default function RegisterScreen() {
                 accessibilityLabel="ชื่อผู้ใช้"
                 editable={!loading}
               />
-              <Text className="text-[10px] text-slate-400 font-ibm">a-z A-Z 0-9 _ . - ยาว 3-30 ตัวอักษร</Text>
+              <Text className="text-caption text-ink-3 font-kanit">a-z A-Z 0-9 _ . - ยาว 3-30 ตัวอักษร</Text>
             </View>
           </View>
 
-          <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden mb-4">
-            <View className="w-12 h-12 items-center justify-center border-r border-slate-200/60">
-              <FontAwesome name="envelope-o" size={16} color="#5b8c4d" />
+          <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden mb-4">
+            <View className="w-12 h-12 items-center justify-center border-r border-line/60">
+              <Ionicons name="mail-outline" size={16} color={colors.brand} />
             </View>
             <View className="flex-1 px-3 py-1">
               <TextInput
-                className="text-slate-800 font-ibm-bold text-sm h-6 p-0"
+                className="text-ink font-kanit-medium text-body h-6 p-0"
                 placeholder="กรอกอีเมลจริงของคุณ"
-                placeholderTextColor="#a0aec0"
+                placeholderTextColor={colors.ink4}
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
@@ -189,19 +176,19 @@ export default function RegisterScreen() {
                 accessibilityLabel="อีเมล"
                 editable={!loading}
               />
-              <Text className="text-[10px] text-slate-400 font-ibm">ใช้รับรหัส OTP ยืนยันตัวตน</Text>
+              <Text className="text-caption text-ink-3 font-kanit">ใช้รับรหัส OTP ยืนยันตัวตน</Text>
             </View>
           </View>
 
-          <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden mb-4">
-            <View className="w-12 h-12 items-center justify-center border-r border-slate-200/60">
-              <FontAwesome name="lock" size={20} color="#5b8c4d" />
+          <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden mb-4">
+            <View className="w-12 h-12 items-center justify-center border-r border-line/60">
+              <Ionicons name="lock-closed-outline" size={20} color={colors.brand} />
             </View>
             <View className="flex-1 px-3 py-1">
               <TextInput
-                className="text-slate-800 font-ibm-bold text-sm h-6 p-0"
+                className="text-ink font-kanit-medium text-body h-6 p-0"
                 placeholder="ตั้งรหัสผ่าน"
-                placeholderTextColor="#a0aec0"
+                placeholderTextColor={colors.ink4}
                 secureTextEntry
                 value={password}
                 onChangeText={setPassword}
@@ -210,19 +197,19 @@ export default function RegisterScreen() {
                 accessibilityLabel="รหัสผ่าน"
                 editable={!loading}
               />
-              <Text className="text-[10px] text-slate-400 font-ibm">อย่างน้อย 8 ตัวอักษร ไม่มีเว้นวรรค</Text>
+              <Text className="text-caption text-ink-3 font-kanit">อย่างน้อย 8 ตัวอักษร ไม่มีเว้นวรรค</Text>
             </View>
           </View>
 
-          <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden mb-5">
-            <View className="w-12 h-12 items-center justify-center border-r border-slate-200/60">
-              <FontAwesome name="check-square-o" size={18} color="#5b8c4d" />
+          <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden mb-5">
+            <View className="w-12 h-12 items-center justify-center border-r border-line/60">
+              <Ionicons name="checkbox-outline" size={18} color={colors.brand} />
             </View>
             <View className="flex-1 px-3 py-1">
               <TextInput
-                className="text-slate-800 font-ibm-bold text-sm h-6 p-0"
+                className="text-ink font-kanit-medium text-body h-6 p-0"
                 placeholder="ยืนยันรหัสผ่าน"
-                placeholderTextColor="#a0aec0"
+                placeholderTextColor={colors.ink4}
                 secureTextEntry
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
@@ -231,21 +218,21 @@ export default function RegisterScreen() {
                 accessibilityLabel="ยืนยันรหัสผ่าน"
                 editable={!loading}
               />
-              <Text className="text-[10px] text-slate-400 font-ibm">กรอกรหัสผ่านอีกครั้ง</Text>
+              <Text className="text-caption text-ink-3 font-kanit">กรอกรหัสผ่านอีกครั้ง</Text>
             </View>
           </View>
 
           <View className="mb-5">
             {legalLoading ? (
               <View className="flex-row items-center">
-                <ActivityIndicator size="small" color="#5b8c4d" />
-                <Text className="text-[11px] font-ibm text-slate-500 ml-2">กำลังโหลดเอกสารกฎหมาย...</Text>
+                <ActivityIndicator size="small" color={colors.brand} />
+                <Text className="text-caption font-kanit text-ink-3 ml-2">กำลังโหลดเอกสารกฎหมาย...</Text>
               </View>
             ) : legalError ? (
               <View className="items-start">
-                <Text className="text-[11px] font-ibm-bold text-red-600">{legalError}</Text>
+                <Text className="text-caption font-kanit-medium text-sale">{legalError}</Text>
                 <TouchableOpacity onPress={() => void loadLegalVersions()} className="mt-2" accessibilityRole="button">
-                  <Text className="text-xs font-ibm-bold text-[#5b8c4d] underline">ลองใหม่</Text>
+                  <Text className="text-small font-kanit-medium text-brand underline">ลองใหม่</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -259,16 +246,16 @@ export default function RegisterScreen() {
                 <FontAwesome
                   name={consentTicked ? 'check-square' : 'square-o'}
                   size={20}
-                  color={consentTicked ? '#5b8c4d' : '#94a3b8'}
+                  color={consentTicked ? colors.brand : colors.ink4}
                   style={{ marginTop: 1 }}
                 />
-                <Text className="flex-1 text-xs font-ibm text-slate-600 ml-2.5 leading-5">
+                <Text className="flex-1 text-small font-kanit text-ink-2 ml-2.5 leading-5">
                   ฉันได้อ่านและยอมรับ{' '}
-                  <Text className="font-ibm-bold text-[#5b8c4d]" onPress={() => router.push('/legal/terms' as Href)}>
+                  <Text className="font-kanit-medium text-brand" onPress={() => router.push('/legal/terms' as Href)}>
                     ข้อกำหนดการใช้งาน
                   </Text>{' '}
                   และ{' '}
-                  <Text className="font-ibm-bold text-[#5b8c4d]" onPress={() => router.push('/legal/privacy' as Href)}>
+                  <Text className="font-kanit-medium text-brand" onPress={() => router.push('/legal/privacy' as Href)}>
                     นโยบายความเป็นส่วนตัว
                   </Text>
                 </Text>
@@ -277,8 +264,8 @@ export default function RegisterScreen() {
           </View>
 
           <TouchableOpacity
-            className={`rounded-xl py-3 items-center justify-center ${
-              loading || !consentTicked || legalLoading || legalError ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+            className={`rounded-card py-3 items-center justify-center ${
+              loading || !consentTicked || legalLoading || legalError ? 'bg-slate-300' : 'bg-brand active:bg-brand'
             }`}
             onPress={handleRegister}
             disabled={loading || !consentTicked || legalLoading || !!legalError}
@@ -286,18 +273,18 @@ export default function RegisterScreen() {
             accessibilityState={{ disabled: loading || !consentTicked, busy: loading }}
           >
             {loading ? (
-              <ActivityIndicator size="small" color="#ffffff" />
+              <ActivityIndicator size="small" color={colors.card} />
             ) : (
-              <Text className="text-base font-ibm-bold text-white tracking-wide">ตกลง</Text>
+              <Text className="text-title font-kanit-medium text-white tracking-wide">ตกลง</Text>
             )}
           </TouchableOpacity>
         </View>
 
         <View className="items-center mt-6 flex-row justify-center">
-          <Text className="text-xs font-ibm-bold text-slate-500">มีบัญชีอยู่แล้ว? </Text>
+          <Text className="text-small font-kanit-medium text-ink-3">มีบัญชีอยู่แล้ว? </Text>
           <Link href="/login" asChild>
             <TouchableOpacity accessibilityRole="link">
-              <Text className="text-xs font-ibm-bold text-[#5b8c4d]">เข้าสู่ระบบ</Text>
+              <Text className="text-small font-kanit-medium text-brand">เข้าสู่ระบบ</Text>
             </TouchableOpacity>
           </Link>
         </View>

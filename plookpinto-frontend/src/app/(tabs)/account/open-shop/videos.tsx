@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
@@ -9,6 +9,8 @@ import { callRpc } from '../../../../lib/api/core';
 import { toThaiMessage } from '../../../../lib/errors';
 import { supabase, uploadPublicFile } from '../../../../lib/supabase';
 
+import { colors } from '../../../../theme/tokens';
+import { ScreenHeader } from '../../../../components/ui';
 interface ShopVideo {
   id: number;
   video_url: string;
@@ -116,62 +118,53 @@ export default function ShopVideosScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">ช่องวิดีโอของร้าน</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'ช่องวิดีโอของร้าน'}/>
 
       {isLoading ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           <TouchableOpacity
             onPress={pickVideo}
-            className="bg-[#5b8c4d] rounded-xl py-3 items-center flex-row justify-center mb-4"
+            className="bg-brand rounded-card py-3 items-center flex-row justify-center mb-4"
           >
-            <FontAwesome name="video-camera" size={13} color="white" />
-            <Text className="text-sm font-ibm-bold text-white ml-2">ลงคลิปใหม่</Text>
+            <Ionicons name="videocam-outline" size={13} color="white" />
+            <Text className="text-body font-kanit-medium text-white ml-2">ลงคลิปใหม่</Text>
           </TouchableOpacity>
 
           {videos.length === 0 ? (
-            <View className="bg-white rounded-xl border border-dashed border-slate-300 p-8 items-center">
-              <FontAwesome name="film" size={26} color="#b1c2a3" />
-              <Text className="text-xs font-ibm-bold text-slate-400 mt-2">ยังไม่มีคลิปในช่องร้านค้า</Text>
+            <View className="bg-white rounded-card border border-dashed border-line p-8 items-center">
+              <Ionicons name="film-outline" size={26} color={colors.ink4} />
+              <Text className="text-small font-kanit-medium text-ink-3 mt-2">ยังไม่มีคลิปในช่องร้านค้า</Text>
             </View>
           ) : (
             videos.map((video) => (
-              <View key={video.id} className="bg-white rounded-xl border border-slate-200 mb-3 overflow-hidden">
+              <View key={video.id} className="bg-white rounded-card border border-line mb-3 overflow-hidden">
                 <WebView
                   source={{
                     html: `<html><body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center">
                       <video src="${video.video_url}" controls playsinline style="width:100%;height:100%;object-fit:contain"></video>
                       </body></html>`,
                   }}
-                  style={{ width: '100%', height: 200, backgroundColor: '#000' }}
+                  style={{ width: '100%', height: 200, backgroundColor: colors.ink }}
                   allowsInlineMediaPlayback
                   mediaPlaybackRequiresUserAction={false}
                 />
                 <View className="p-3 flex-row items-center justify-between">
                   <View className="flex-1 pr-2">
-                    <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={2}>
+                    <Text className="text-small font-kanit-medium text-ink" numberOfLines={2}>
                       {video.caption || 'ไม่มีคำบรรยาย'}
                     </Text>
-                    <Text className="text-[10px] font-ibm text-slate-400 mt-0.5">{video.created_at}</Text>
+                    <Text className="text-caption font-kanit text-ink-3 mt-0.5">{video.created_at}</Text>
                   </View>
                   <TouchableOpacity
                     onPress={() => handleDelete(video)}
-                    className="w-8 h-8 rounded-full bg-red-50 border border-red-100 items-center justify-center"
+                    className="w-8 h-8 rounded-full bg-sale-soft border border-red-100 items-center justify-center"
                   >
-                    <FontAwesome name="trash" size={12} color="#ef4444" />
+                    <Ionicons name="trash-outline" size={12} color={colors.sale} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -182,13 +175,13 @@ export default function ShopVideosScreen() {
 
       <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,17,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <View className="bg-white rounded-2xl p-5 w-full">
-            <Text className="text-base font-ibm-bold text-slate-800 mb-4">เพิ่มคำบรรยายคลิป</Text>
-            <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5 mb-4">
+          <View className="bg-white rounded-sheet p-5 w-full">
+            <Text className="text-title font-kanit-medium text-ink mb-4">เพิ่มคำบรรยายคลิป</Text>
+            <View className="bg-page rounded-card border border-line px-3 py-2.5 mb-4">
               <TextInput
-                className="text-slate-800 font-ibm-bold text-sm p-0"
+                className="text-ink font-kanit-medium text-body p-0"
                 placeholder="แนะนำคลิปนี้สั้นๆ"
-                placeholderTextColor="#a0aec0"
+                placeholderTextColor={colors.ink4}
                 value={caption}
                 onChangeText={setCaption}
                 multiline
@@ -199,12 +192,12 @@ export default function ShopVideosScreen() {
             <View className="flex-row" style={{ gap: 10 }}>
               <TouchableOpacity
                 onPress={() => { setModalVisible(false); setPickedUri(null); }}
-                className="flex-1 bg-slate-100 rounded-xl py-3 items-center"
+                className="flex-1 bg-page rounded-card py-3 items-center"
               >
-                <Text className="text-sm font-ibm-bold text-slate-600">ยกเลิก</Text>
+                <Text className="text-body font-kanit-medium text-ink-2">ยกเลิก</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleUpload} disabled={isUploading} className="flex-1 bg-[#5b8c4d] rounded-xl py-3 items-center">
-                {isUploading ? <ActivityIndicator size="small" color="#fff" /> : <Text className="text-sm font-ibm-bold text-white">อัปโหลด</Text>}
+              <TouchableOpacity onPress={handleUpload} disabled={isUploading} className="flex-1 bg-brand rounded-card py-3 items-center">
+                {isUploading ? <ActivityIndicator size="small" color={colors.card} /> : <Text className="text-body font-kanit-medium text-white">อัปโหลด</Text>}
               </TouchableOpacity>
             </View>
           </View>

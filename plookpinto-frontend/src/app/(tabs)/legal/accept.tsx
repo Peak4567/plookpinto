@@ -10,6 +10,8 @@ import { toThaiMessage } from '../../../lib/errors';
 import { formatDate } from '../../../lib/format';
 import type { PendingConsent } from '../../../types/api';
 
+import { colors } from '../../../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 /**
  * Re-accept gate (DESIGN-V3 E.4 / A.2 "Consent"). Reached through `ConsentGate` when the signed-in
  * user has pending legal versions. Android back is disabled; the only ways out are accepting or
@@ -17,6 +19,7 @@ import type { PendingConsent } from '../../../types/api';
  */
 export default function AcceptLegalScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { status, profile, refreshProfile, signOut } = useAuth();
 
   const pending = useMemo<PendingConsent[]>(() => profile?.pending_consents ?? [], [profile]);
@@ -87,7 +90,7 @@ export default function AcceptLegalScreen() {
   if (status === 'loading') {
     return (
       <View className="flex-1 items-center justify-center bg-white">
-        <ActivityIndicator color="#5b8c4d" size="large" />
+        <ActivityIndicator color={colors.brand} size="large" />
       </View>
     );
   }
@@ -129,10 +132,10 @@ export default function AcceptLegalScreen() {
   const toggleExpanded = (key: string) => setExpandedKey((prev) => (prev === key ? null : key));
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 border-b border-slate-100 items-center">
-        <Text className="text-lg font-ibm-bold text-slate-800">ยอมรับเอกสารใหม่</Text>
-        <Text className="text-[11px] font-ibm-bold text-slate-500 mt-1 text-center">
+    <View className="flex-1 bg-page">
+      <View className="bg-card px-4 pb-4 border-b border-line items-center" style={{ paddingTop: insets.top + 12 }}>
+        <Text className="text-title font-kanit-medium text-ink">ยอมรับเอกสารใหม่</Text>
+        <Text className="text-caption text-ink-3 mt-1 text-center">
           มีการปรับปรุงเอกสารที่เกี่ยวข้องกับการใช้งาน กรุณาอ่านและยอมรับก่อนใช้งานต่อ
         </Text>
       </View>
@@ -140,15 +143,15 @@ export default function AcceptLegalScreen() {
       <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         {docsLoading && (
           <View className="items-center py-10">
-            <ActivityIndicator size="small" color="#5b8c4d" />
+            <ActivityIndicator size="small" color={colors.brand} />
           </View>
         )}
 
         {docsError && !docsLoading && (
-          <View className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4 items-center">
-            <Text className="text-xs font-ibm-bold text-red-600 text-center">{docsError}</Text>
-            <TouchableOpacity onPress={() => loadDocs(pending)} className="bg-[#6b9649] rounded-xl px-5 py-2.5 mt-3">
-              <Text className="text-xs font-ibm-bold text-white">ลองใหม่</Text>
+          <View className="bg-sale-soft border border-sale rounded-card p-4 mb-4 items-center">
+            <Text className="text-small font-kanit-medium text-sale text-center">{docsError}</Text>
+            <TouchableOpacity onPress={() => loadDocs(pending)} className="bg-brand rounded-card px-5 py-2.5 mt-3">
+              <Text className="text-small font-kanit-medium text-white">ลองใหม่</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -159,24 +162,24 @@ export default function AcceptLegalScreen() {
             const key = `${doc.doc_type}:${doc.version}`;
             const isExpanded = expandedKey === key;
             return (
-              <View key={key} className="bg-white rounded-xl border border-slate-200 mb-4 overflow-hidden">
+              <View key={key} className="bg-white rounded-card border border-line mb-4 overflow-hidden">
                 <TouchableOpacity
                   onPress={() => toggleExpanded(key)}
-                  className="flex-row items-center justify-between p-4 active:bg-slate-50"
+                  className="flex-row items-center justify-between p-4 active:bg-page"
                   accessibilityRole="button"
                   accessibilityState={{ expanded: isExpanded }}
                 >
                   <View className="flex-1 pr-3">
-                    <Text className="text-[11px] font-ibm-bold text-[#5b8c4d]">{LEGAL_DOC_LABEL[doc.doc_type]}</Text>
-                    <Text className="text-sm font-ibm-bold text-slate-800 mt-0.5">{doc.title}</Text>
-                    <Text className="text-[11px] font-ibm text-slate-500 mt-0.5">
+                    <Text className="text-caption font-kanit-medium text-brand">{LEGAL_DOC_LABEL[doc.doc_type]}</Text>
+                    <Text className="text-body font-kanit-medium text-ink mt-0.5">{doc.title}</Text>
+                    <Text className="text-caption font-kanit text-ink-3 mt-0.5">
                       เวอร์ชัน {doc.version} · เผยแพร่ {formatDate(doc.published_at)}
                     </Text>
                   </View>
-                  <FontAwesome name={isExpanded ? 'chevron-up' : 'chevron-down'} size={12} color="#b1c2a3" />
+                  <FontAwesome name={isExpanded ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
                 </TouchableOpacity>
                 {isExpanded && (
-                  <View className="px-4 pb-4 border-t border-slate-100 pt-3">
+                  <View className="px-4 pb-4 border-t border-line pt-3">
                     <MarkdownView source={doc.content_md} />
                   </View>
                 )}
@@ -185,7 +188,7 @@ export default function AcceptLegalScreen() {
           })}
 
         {allLoaded && (
-          <View className="bg-white rounded-xl border border-slate-200 p-4">
+          <View className="bg-white rounded-card border border-line p-4">
             <TouchableOpacity
               onPress={() => setTicked((v) => !v)}
               disabled={submitting}
@@ -196,10 +199,10 @@ export default function AcceptLegalScreen() {
               <FontAwesome
                 name={ticked ? 'check-square' : 'square-o'}
                 size={20}
-                color={ticked ? '#5b8c4d' : '#94a3b8'}
+                color={ticked ? colors.brand : colors.ink4}
                 style={{ marginTop: 1 }}
               />
-              <Text className="flex-1 text-xs font-ibm-bold text-slate-700 ml-2.5 leading-5">
+              <Text className="flex-1 text-small font-kanit-medium text-ink-2 ml-2.5 leading-5">
                 ฉันได้อ่านและยอมรับเอกสารข้างต้น
               </Text>
             </TouchableOpacity>
@@ -207,21 +210,21 @@ export default function AcceptLegalScreen() {
             <TouchableOpacity
               onPress={handleAccept}
               disabled={!ticked || submitting}
-              className={`rounded-xl py-3.5 items-center justify-center mt-4 ${
-                !ticked || submitting ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+              className={`rounded-card py-3.5 items-center justify-center mt-4 ${
+                !ticked || submitting ? 'bg-slate-300' : 'bg-brand active:bg-brand'
               }`}
             >
               {submitting ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+                <ActivityIndicator size="small" color={colors.card} />
               ) : (
-                <Text className="text-base font-ibm-bold text-white">ยอมรับและดำเนินการต่อ</Text>
+                <Text className="text-title font-kanit-medium text-white">ยอมรับและดำเนินการต่อ</Text>
               )}
             </TouchableOpacity>
           </View>
         )}
 
         <TouchableOpacity onPress={handleSignOut} disabled={submitting} className="items-center py-4 mt-2">
-          <Text className="text-xs font-ibm-bold text-slate-500 underline">ออกจากระบบ</Text>
+          <Text className="text-small font-kanit-medium text-ink-3 underline">ออกจากระบบ</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

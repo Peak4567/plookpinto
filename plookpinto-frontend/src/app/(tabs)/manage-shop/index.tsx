@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -22,6 +22,7 @@ import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const CARD_WIDTH = (SCREEN_WIDTH - 16 * 2 - 10) / 2;
 
@@ -186,10 +187,10 @@ export default function PlookPintoShopScreen() {
   const title = currentShop?.shop_name ?? 'ร้านค้าทั้งหมด';
 
   return (
-    <View className="flex-1 bg-[#F1F8F2]">
+    <View className="flex-1 bg-brand-soft">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
         {/* ── Header ── */}
-        <View className="bg-[#2E7D32] pt-12 pb-4 px-4">
+        <View className="bg-brand pt-12 pb-4 px-4">
           <View className="flex-row items-center justify-between mb-3.5">
             <TouchableOpacity
               onPress={() => router.push('/(tabs)/home')}
@@ -198,9 +199,9 @@ export default function PlookPintoShopScreen() {
               className="w-8 h-8 rounded-full items-center justify-center"
               style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
             >
-              <FontAwesome name="arrow-left" size={14} color="#fff" />
+              <Ionicons name="arrow-back" size={14} color={colors.card} />
             </TouchableOpacity>
-            <Text className="font-ibm-bold text-white text-base flex-1 text-center mx-3" numberOfLines={1}>
+            <Text className="font-kanit-medium text-white text-title flex-1 text-center mx-3" numberOfLines={1}>
               {title}
             </Text>
             <TouchableOpacity
@@ -210,22 +211,22 @@ export default function PlookPintoShopScreen() {
               className="w-8 h-8 rounded-full items-center justify-center"
               style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}
             >
-              <FontAwesome name="shopping-basket" size={14} color="#fff" />
+              <Ionicons name="basket-outline" size={14} color={colors.card} />
             </TouchableOpacity>
           </View>
 
           {currentShop ? (
             <>
               <View className="flex-row items-center">
-                <View className="w-14 h-14 rounded-full bg-[#E8F5E9] border-2 border-white items-center justify-center mr-3">
-                  <FontAwesome name="leaf" size={22} color="#2E7D32" />
+                <View className="w-14 h-14 rounded-full bg-brand-soft border-2 border-white items-center justify-center mr-3">
+                  <Ionicons name="leaf-outline" size={22} color={colors.brand} />
                 </View>
                 <View className="flex-1">
-                  <Text className="font-ibm-bold text-white text-base" numberOfLines={1}>
+                  <Text className="font-kanit-medium text-white text-title" numberOfLines={1}>
                     {currentShop.shop_name}
                   </Text>
                   {!!currentShop.category && (
-                    <Text className="font-ibm text-white/80 text-xs mt-0.5" numberOfLines={1}>
+                    <Text className="font-kanit text-white/80 text-small mt-0.5" numberOfLines={1}>
                       {currentShop.category}
                     </Text>
                   )}
@@ -236,10 +237,10 @@ export default function PlookPintoShopScreen() {
                     disabled={followBusy}
                     accessibilityRole="button"
                     accessibilityLabel={followed ? 'เลิกติดตามร้าน' : 'ติดตามร้าน'}
-                    className="px-3 py-1.5 rounded-md"
-                    style={{ backgroundColor: followed ? 'rgba(255,255,255,0.2)' : '#ffffff', opacity: followBusy ? 0.6 : 1 }}
+                    className="px-3 py-1.5 rounded-card"
+                    style={{ backgroundColor: followed ? 'rgba(255,255,255,0.2)' : colors.card, opacity: followBusy ? 0.6 : 1 }}
                   >
-                    <Text className={`font-ibm text-xs ${followed ? 'text-white' : 'text-[#2E7D32]'}`}>
+                    <Text className={`font-kanit text-small ${followed ? 'text-white' : 'text-brand'}`}>
                       {followed ? 'ติดตามแล้ว' : '+ ติดตาม'}
                     </Text>
                   </TouchableOpacity>
@@ -247,32 +248,32 @@ export default function PlookPintoShopScreen() {
               </View>
 
               {!!currentShop.description && (
-                <Text className="font-ibm text-white/90 text-xs leading-[17px] mt-3">{currentShop.description}</Text>
+                <Text className="font-kanit text-white/90 text-small leading-[17px] mt-3">{currentShop.description}</Text>
               )}
 
               <View className="flex-row items-center mt-3" style={{ gap: 14 }}>
                 {hasRating ? (
                   <View className="flex-row items-center" style={{ gap: 4 }}>
                     <StarRating value={ratingSummary!.avg_rating!} size={12} />
-                    <Text className="font-ibm-bold text-white text-xs">{ratingSummary!.avg_rating!.toFixed(1)}</Text>
-                    <Text className="font-ibm text-white/80 text-xs">({ratingSummary!.count} รีวิว)</Text>
+                    <Text className="font-kanit-medium text-white text-small">{ratingSummary!.avg_rating!.toFixed(1)}</Text>
+                    <Text className="font-kanit text-white/80 text-small">({ratingSummary!.count} รีวิว)</Text>
                   </View>
                 ) : (
-                  <Text className="font-ibm text-white/80 text-xs">ยังไม่มีรีวิว</Text>
+                  <Text className="font-kanit text-white/80 text-small">ยังไม่มีรีวิว</Text>
                 )}
                 {soldTotal > 0 && (
-                  <Text className="font-ibm text-white/80 text-xs">ขายแล้ว {soldTotal.toLocaleString()} ชิ้น</Text>
+                  <Text className="font-kanit text-white/80 text-small">ขายแล้ว {soldTotal.toLocaleString()} ชิ้น</Text>
                 )}
               </View>
             </>
           ) : (
-            <Text className="font-ibm text-white/90 text-xs">เลือกชมสินค้าจากร้านเกษตรทั้งหมดในระบบ</Text>
+            <Text className="font-kanit text-white/90 text-small">เลือกชมสินค้าจากร้านเกษตรทั้งหมดในระบบ</Text>
           )}
         </View>
 
         {/* ── Shop switcher ── */}
         {shops.length > 0 && (
-          <View className="bg-white py-2.5 border-b border-[#E8F2E8]">
+          <View className="bg-white py-2.5 border-b border-brand-soft">
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -287,10 +288,10 @@ export default function PlookPintoShopScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
                     className={`px-3.5 py-1.5 rounded-full border ${
-                      isSelected ? 'bg-[#E8F5E9] border-[#2E7D32]' : 'bg-[#F7FAF7] border-[#DCE8DD]'
+                      isSelected ? 'bg-brand-soft border-brand' : 'bg-brand-soft border-brand-line'
                     }`}
                   >
-                    <Text className={`font-ibm text-xs ${isSelected ? 'text-[#2E7D32]' : 'text-[#4E6852]'}`}>
+                    <Text className={`font-kanit text-small ${isSelected ? 'text-brand' : 'text-ink-2'}`}>
                       {s.shop_name}
                     </Text>
                   </TouchableOpacity>
@@ -304,30 +305,30 @@ export default function PlookPintoShopScreen() {
         <View className="px-4 mt-3">
           <View className="flex-row items-center justify-between mb-2.5">
             <View className="flex-row items-center">
-              <View className="w-1 h-4 bg-[#2E7D32] rounded-sm mr-2" />
-              <Text className="font-ibm-bold text-[#1B5E20] text-sm">สินค้าทั้งหมด</Text>
+              <View className="w-1 h-4 bg-brand rounded-sm mr-2" />
+              <Text className="font-kanit-medium text-brand-dark text-body">สินค้าทั้งหมด</Text>
             </View>
-            <Text className="font-ibm text-slate-400 text-xs">{products.length} รายการ</Text>
+            <Text className="font-kanit text-ink-3 text-small">{products.length} รายการ</Text>
           </View>
 
           {loading ? (
             <View className="py-12 items-center">
-              <ActivityIndicator size="small" color="#2E7D32" />
+              <ActivityIndicator size="small" color={colors.brand} />
             </View>
           ) : loadFailed ? (
             <View className="py-12 items-center">
-              <Text className="font-ibm text-slate-400 text-sm">โหลดสินค้าไม่สำเร็จ</Text>
+              <Text className="font-kanit text-ink-3 text-body">โหลดสินค้าไม่สำเร็จ</Text>
               <TouchableOpacity
                 onPress={() => setRetryKey((k) => k + 1)}
                 accessibilityRole="button"
-                className="mt-3 bg-[#2E7D32] px-5 py-2 rounded-xl"
+                className="mt-3 bg-brand px-5 py-2 rounded-card"
               >
-                <Text className="font-ibm-bold text-white text-xs">ลองใหม่</Text>
+                <Text className="font-kanit-medium text-white text-small">ลองใหม่</Text>
               </TouchableOpacity>
             </View>
           ) : products.length === 0 ? (
             <View className="py-16 items-center">
-              <Text className="font-ibm text-slate-400 text-sm">ยังไม่มีสินค้าในร้าน</Text>
+              <Text className="font-kanit text-ink-3 text-body">ยังไม่มีสินค้าในร้าน</Text>
             </View>
           ) : (
             <View className="flex-row flex-wrap justify-between">
@@ -336,7 +337,7 @@ export default function PlookPintoShopScreen() {
                 return (
                   <View
                     key={item.id}
-                    className="bg-white rounded-xl overflow-hidden border border-[#E8F2E8]"
+                    className="bg-white rounded-card overflow-hidden border border-brand-soft"
                     style={{ width: CARD_WIDTH, marginBottom: 10 }}
                   >
                     <TouchableOpacity
@@ -350,22 +351,22 @@ export default function PlookPintoShopScreen() {
                           source={{ uri: item.image_url }}
                           style={{ width: '100%', height: CARD_WIDTH }}
                           resizeMode="cover"
-                          className="bg-slate-100"
+                          className="bg-page"
                         />
                       ) : (
                         <View
                           style={{ width: '100%', height: CARD_WIDTH }}
-                          className="bg-slate-100 items-center justify-center"
+                          className="bg-page items-center justify-center"
                         >
-                          <FontAwesome name="image" size={24} color="#b1c2a3" />
+                          <Ionicons name="image-outline" size={24} color={colors.ink4} />
                         </View>
                       )}
                       {typeof item.stock === 'number' && (
                         <View
                           className="absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5"
-                          style={{ backgroundColor: item.stock > 5 ? 'rgba(27,94,32,0.85)' : '#dc2626' }}
+                          style={{ backgroundColor: item.stock > 5 ? 'rgba(27,94,32,0.85)' : colors.sale }}
                         >
-                          <Text className="font-ibm text-white text-[9px]">
+                          <Text className="font-kanit text-white text-caption">
                             {item.stock <= 0 ? 'สินค้าหมด' : `คงเหลือ ${item.stock} ชิ้น`}
                           </Text>
                         </View>
@@ -373,16 +374,16 @@ export default function PlookPintoShopScreen() {
                     </TouchableOpacity>
 
                     <View className="p-2.5">
-                      <Text className="font-ibm-bold text-[#1B5E20] text-xs leading-4" numberOfLines={2} style={{ minHeight: 32 }}>
+                      <Text className="font-kanit-medium text-brand-dark text-small leading-4" numberOfLines={2} style={{ minHeight: 32 }}>
                         {item.name}
                       </Text>
                       {selectedShopId === null && (
-                        <Text className="font-ibm text-[#68886A] text-[10px] mt-1" numberOfLines={1}>
+                        <Text className="font-kanit text-ink-3 text-caption mt-1" numberOfLines={1}>
                           {item.shop_name}
                         </Text>
                       )}
                       <View className="flex-row items-center justify-between mt-1.5">
-                        <Text className="font-ibm-bold text-[#2E7D32] text-base">
+                        <Text className="font-kanit-medium text-brand text-title">
                           ฿{Number(item.price).toLocaleString()}
                         </Text>
                         <TouchableOpacity
@@ -393,10 +394,10 @@ export default function PlookPintoShopScreen() {
                           disabled={outOfStock}
                           accessibilityRole="button"
                           accessibilityLabel={`เลือกซื้อ ${item.name}`}
-                          className="bg-[#E8F5E9] w-7 h-7 rounded-full border border-[#2E7D32] items-center justify-center"
+                          className="bg-brand-soft w-7 h-7 rounded-full border border-brand items-center justify-center"
                           style={outOfStock ? { opacity: 0.4 } : undefined}
                         >
-                          <FontAwesome name="cart-plus" size={13} color="#2E7D32" />
+                          <Ionicons name="cart-outline" size={13} color={colors.brand} />
                         </TouchableOpacity>
                       </View>
                     </View>

@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from 'react-na
 import { extractTrackingNumber } from '../../../../lib/shipping';
 import { supabase } from '../../../../lib/supabase';
 
+import { colors } from '../../../../theme/tokens';
 async function readFunctionError(error: any): Promise<string> {
   try {
     const body = await error?.context?.json();
@@ -79,26 +80,26 @@ export default function ScanTrackingScreen() {
     <View className="flex-1 bg-black">
       <View className="px-4 pt-14 pb-4 flex-row items-center bg-black">
         <TouchableOpacity onPress={() => router.back()} className="pr-3">
-          <FontAwesome name="chevron-left" size={16} color="#ffffff" />
+          <Ionicons name="chevron-back" size={16} color={colors.card} />
         </TouchableOpacity>
         <View>
-          <Text className="text-base font-ibm-bold text-white">สแกนเลขพัสดุ</Text>
-          <Text className="text-[11px] font-ibm text-slate-300">คำสั่งซื้อ {orderNo}</Text>
+          <Text className="text-title font-kanit-medium text-white">สแกนเลขพัสดุ</Text>
+          <Text className="text-caption font-kanit text-ink-4">คำสั่งซื้อ {orderNo}</Text>
         </View>
       </View>
 
       {!permission ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#ffffff" />
+          <ActivityIndicator color={colors.card} />
         </View>
       ) : !permission.granted ? (
         <View className="flex-1 items-center justify-center px-8">
-          <FontAwesome name="camera" size={40} color="#94a3b8" />
-          <Text className="font-ibm-bold text-white text-sm mt-4 text-center">
+          <Ionicons name="camera-outline" size={40} color={colors.ink4} />
+          <Text className="font-kanit-medium text-white text-body mt-4 text-center">
             ต้องอนุญาตให้ใช้กล้องเพื่อสแกน QR เลขพัสดุ
           </Text>
-          <TouchableOpacity onPress={requestPermission} className="mt-6 bg-[#5b8c4d] px-6 py-3 rounded-xl">
-            <Text className="font-ibm-bold text-white text-sm">อนุญาตใช้กล้อง</Text>
+          <TouchableOpacity onPress={requestPermission} className="mt-6 bg-brand px-6 py-3 rounded-card">
+            <Text className="font-kanit-medium text-white text-body">อนุญาตใช้กล้อง</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -110,15 +111,15 @@ export default function ScanTrackingScreen() {
             onBarcodeScanned={isVerifying ? undefined : handleScanned}
           />
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 240, height: 240, borderWidth: 3, borderColor: '#ffffff', borderRadius: 20 }} />
-            <Text className="font-ibm-bold text-white text-xs mt-5 text-center px-8">
+            <View style={{ width: 240, height: 240, borderWidth: 3, borderColor: colors.card, borderRadius: 20 }} />
+            <Text className="font-kanit-medium text-white text-small mt-5 text-center px-8">
               สแกน QR บนใบรับฝาก/ฉลากพัสดุของไปรษณีย์ไทย
             </Text>
           </View>
           {isVerifying && (
             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }}>
-              <ActivityIndicator size="large" color="#ffffff" />
-              <Text className="font-ibm-bold text-white text-sm mt-4">กำลังตรวจสอบกับไปรษณีย์ไทย...</Text>
+              <ActivityIndicator size="large" color={colors.card} />
+              <Text className="font-kanit-medium text-white text-body mt-4">กำลังตรวจสอบกับไปรษณีย์ไทย...</Text>
             </View>
           )}
         </View>

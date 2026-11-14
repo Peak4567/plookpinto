@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import BottomNavigation from '../../../components/BottomNavigation';
@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const THUMB_HEIGHT = Math.round(SCREEN_WIDTH * 9 / 20);
 
@@ -139,24 +141,17 @@ export default function VideoIndexScreen() {
   return (
     <View className="flex-1 bg-white">
       {/* ─── Header ─── */}
-      <View className="pt-14 pb-3 px-4 bg-white border-b border-slate-100">
-        <View className="flex-row items-center mb-3">
-          <TouchableOpacity onPress={() => router.push('/(tabs)/home')} className="mr-3">
-            <FontAwesome name="arrow-left" size={18} color="#5b8c4d" />
-          </TouchableOpacity>
-          <View className="mr-2">
-            <FontAwesome name="leaf" size={13} color="#fff" />
-          </View>
-          <Text className="font-ibm-bold text-[#5b8c4d] text-lg flex-1">วิดีโอเกษตร</Text>
-        </View>
+      <View className="bg-card border-b border-line">
+        <ScreenHeader title="วิดีโอเกษตร" variant="transparent" onBackPress={() => router.push('/(tabs)/home')} />
+        <View className="px-4 pb-3">
 
         {/* Search Bar */}
-        <View className="flex-row items-center bg-slate-100 rounded-xl px-4 py-2.5 border border-slate-200">
-          <FontAwesome name="search" size={15} color="#94a3b8" />
+        <View className="flex-row items-center bg-page rounded-card px-4 py-2.5 border border-line">
+          <Ionicons name="search-outline" size={15} color={colors.ink4} />
           <TextInput
-            className="flex-1 ml-3 font-ibm text-slate-800 text-sm"
+            className="flex-1 ml-3 font-kanit text-ink text-body"
             placeholder="ค้นหาวิดีโอเกษตร..."
-            placeholderTextColor="#94a3b8"
+            placeholderTextColor={colors.ink4}
             value={query}
             onChangeText={setQuery}
             onFocus={() => setSearching(true)}
@@ -165,9 +160,10 @@ export default function VideoIndexScreen() {
           />
           {query.length > 0 && (
             <TouchableOpacity onPress={() => setQuery('')}>
-              <FontAwesome name="times-circle" size={15} color="#cbd5e1" />
+              <Ionicons name="close-circle-outline" size={15} color={colors.ink4} />
             </TouchableOpacity>
           )}
+        </View>
         </View>
       </View>
 
@@ -175,8 +171,8 @@ export default function VideoIndexScreen() {
       <ScrollView showsVerticalScrollIndicator={false} className="flex-1 bg-white">
         {filteredVideos.length === 0 ? (
           <View className="items-center py-20">
-            <FontAwesome name="search" size={36} color="#cbd5e1" />
-            <Text className="font-ibm text-slate-400 text-sm mt-4">ไม่พบวิดีโอที่ค้นหา</Text>
+            <Ionicons name="search-outline" size={36} color={colors.ink4} />
+            <Text className="font-kanit text-ink-3 text-body mt-4">ไม่พบวิดีโอที่ค้นหา</Text>
           </View>
         ) : (
           filteredVideos.map((video) => (
@@ -191,31 +187,31 @@ export default function VideoIndexScreen() {
                 source={{ uri: `https://img.youtube.com/vi/${video.id}/mqdefault.jpg` }}
                 style={{ width: SCREEN_WIDTH, height: THUMB_HEIGHT }}
                 resizeMode="cover"
-                className="bg-slate-100"
+                className="bg-page"
               />
 
               {/* Info row */}
               <View className="flex-row px-3 pt-2 pb-2">
                 <View className="mr-2 mt-0.5">
-                  <FontAwesome name="leaf" size={11} color="#fff" />
+                  <Ionicons name="leaf-outline" size={11} color={colors.card} />
                 </View>
                 <View className="flex-1">
-                  <Text className="font-ibm-bold text-slate-800 text-xs leading-4" numberOfLines={2}>
+                  <Text className="font-kanit-medium text-ink text-small leading-4" numberOfLines={2}>
                     {video.title}
                   </Text>
                   <View className="flex-row items-center mt-0.5" style={{ gap: 4 }}>
-                    <Text className="font-ibm text-slate-500 text-[10px]">{video.channel}</Text>
-                    <View className="bg-[#eaf4e2] rounded px-1.5 py-0.5 ml-1">
-                      <Text className="font-ibm text-[#5b8c4d] text-[9px]">{video.category}</Text>
+                    <Text className="font-kanit text-ink-3 text-caption">{video.channel}</Text>
+                    <View className="bg-brand-soft rounded px-1.5 py-0.5 ml-1">
+                      <Text className="font-kanit text-brand text-caption">{video.category}</Text>
                     </View>
                   </View>
                 </View>
                 <TouchableOpacity className="pl-2">
-                  <FontAwesome name="ellipsis-v" size={13} color="#94a3b8" />
+                  <Ionicons name="ellipsis-vertical" size={13} color={colors.ink4} />
                 </TouchableOpacity>
               </View>
               {/* Divider */}
-              <View className="h-px bg-slate-100 mx-3" />
+              <View className="h-px bg-page mx-3" />
             </TouchableOpacity>
           ))
         )}

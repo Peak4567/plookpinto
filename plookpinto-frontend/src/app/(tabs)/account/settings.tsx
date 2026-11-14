@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -6,6 +6,8 @@ import { useAuth } from '../../../context/AuthContext';
 import { useCart } from '../../../context/CartContext';
 import { useAppUpdate } from '../../../lib/appUpdate';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 type SettingsItem = { id: string; title: string; icon: any; href?: string };
 
 const ACCOUNT_ITEMS: SettingsItem[] = [
@@ -34,22 +36,22 @@ const SUPPORT_ITEMS: SettingsItem[] = [
 
 function SettingsGroup({ items, notReady }: { items: SettingsItem[]; notReady: (title: string) => void }) {
   return (
-    <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <View className="mx-4 mt-4 bg-white rounded-card border border-line overflow-hidden">
       {items.map((item, index) => {
         const Content = (
           <TouchableOpacity
-            className={`flex-row items-center justify-between p-3.5 active:bg-slate-50 ${
-              index !== items.length - 1 ? 'border-b border-slate-100' : ''
+            className={`flex-row items-center justify-between p-3.5 active:bg-page ${
+              index !== items.length - 1 ? 'border-b border-line' : ''
             }`}
             onPress={item.href ? undefined : () => notReady(item.title)}
           >
             <View className="flex-row items-center">
               <View className="w-6 items-center">
-                <FontAwesome name={item.icon} size={16} color="#5b8c4d" />
+                <FontAwesome name={item.icon} size={16} color={colors.brand} />
               </View>
-              <Text className="text-xs font-ibm-bold text-slate-800 ml-2.5">{item.title}</Text>
+              <Text className="text-small font-kanit-medium text-ink ml-2.5">{item.title}</Text>
             </View>
-            <FontAwesome name="chevron-right" size={12} color="#b1c2a3" />
+            <Ionicons name="chevron-forward" size={12} color={colors.ink4} />
           </TouchableOpacity>
         );
 
@@ -127,32 +129,23 @@ export default function SettingsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">การตั้งค่า</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'การตั้งค่า'}/>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <SettingsGroup items={ACCOUNT_ITEMS} notReady={notReady} />
         <SettingsGroup items={PREFERENCE_ITEMS} notReady={notReady} />
         <SettingsGroup items={SUPPORT_ITEMS} notReady={notReady} />
 
-        <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <View className="flex-row items-center justify-between p-3.5 border-b border-slate-100">
+        <View className="mx-4 mt-4 bg-white rounded-card border border-line overflow-hidden">
+          <View className="flex-row items-center justify-between p-3.5 border-b border-line">
             <View className="flex-row items-center flex-1">
               <View className="w-6 items-center">
-                <FontAwesome name="code-fork" size={16} color="#5b8c4d" />
+                <Ionicons name="git-branch-outline" size={16} color={colors.brand} />
               </View>
-              <Text className="text-xs font-ibm-bold text-slate-800 ml-2.5">เวอร์ชันแอป</Text>
+              <Text className="text-small font-kanit-medium text-ink ml-2.5">เวอร์ชันแอป</Text>
             </View>
-            <Text className="text-xs font-ibm text-slate-500 ml-3 flex-shrink" accessibilityLabel={`เวอร์ชันแอป ${versionLabel}`}>
+            <Text className="text-small font-kanit text-ink-3 ml-3 flex-shrink" accessibilityLabel={`เวอร์ชันแอป ${versionLabel}`}>
               {versionLabel}
             </Text>
           </View>
@@ -161,34 +154,34 @@ export default function SettingsScreen() {
             disabled={checking}
             accessibilityRole="button"
             accessibilityLabel="ตรวจสอบอัปเดต"
-            className="flex-row items-center justify-center p-3.5 active:bg-slate-50"
+            className="flex-row items-center justify-center p-3.5 active:bg-page"
           >
             {checking ? (
-              <ActivityIndicator size="small" color="#5b8c4d" />
+              <ActivityIndicator size="small" color={colors.brand} />
             ) : (
-              <Text className="text-xs font-ibm-bold text-[#5b8c4d]">ตรวจสอบอัปเดต</Text>
+              <Text className="text-small font-kanit-medium text-brand">ตรวจสอบอัปเดต</Text>
             )}
           </TouchableOpacity>
         </View>
 
-        <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <View className="mx-4 mt-4 bg-white rounded-card border border-line overflow-hidden">
           <TouchableOpacity
             onPress={handleSwitchAccount}
-            className="flex-row items-center justify-center p-3.5 border-b border-slate-100 active:bg-slate-50"
+            className="flex-row items-center justify-center p-3.5 border-b border-line active:bg-page"
           >
-            <Text className="text-xs font-ibm-bold text-slate-700">เปลี่ยนบัญชีผู้ใช้</Text>
+            <Text className="text-small font-kanit-medium text-ink-2">เปลี่ยนบัญชีผู้ใช้</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleLogout}
-            className="flex-row items-center justify-center p-3.5 border-b border-slate-100 active:bg-red-50"
+            className="flex-row items-center justify-center p-3.5 border-b border-line active:bg-sale-soft"
           >
-            <Text className="text-xs font-ibm-bold text-red-500">ออกจากระบบ</Text>
+            <Text className="text-small font-kanit-medium text-sale">ออกจากระบบ</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleLogoutEverywhere}
-            className="flex-row items-center justify-center p-3.5 active:bg-red-50"
+            className="flex-row items-center justify-center p-3.5 active:bg-sale-soft"
           >
-            <Text className="text-xs font-ibm-bold text-red-500">ออกจากระบบทุกอุปกรณ์</Text>
+            <Text className="text-small font-kanit-medium text-sale">ออกจากระบบทุกอุปกรณ์</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

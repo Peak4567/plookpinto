@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
@@ -8,6 +8,8 @@ import { toThaiMessage } from '../../../lib/errors';
 import { formatDate } from '../../../lib/format';
 import { isAllowedRoute } from '../../../lib/routes';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 const PAGE_SIZE = 30;
 
 type FilterKey = 'all' | 'unread';
@@ -26,23 +28,23 @@ interface KindStyle {
 /** Visual per outbox kind (DESIGN-NOTIFICATIONS C/F). Unknown kinds fall back to a generic bell. */
 /** Kinds produced by the BE-7 triggers (`20261018000650`) and admin announcements. */
 const KIND_STYLE: Record<string, KindStyle> = {
-  payment_confirmed: { label: 'การชำระเงิน', icon: 'check-circle', color: '#5b8c4d' },
-  new_order: { label: 'คำสั่งซื้อ', icon: 'shopping-bag', color: '#059669' },
-  order_shipped: { label: 'การจัดส่ง', icon: 'truck', color: '#3182ce' },
-  order_to_school: { label: 'รับสินค้า', icon: 'truck', color: '#3182ce' },
-  order_ready: { label: 'รับสินค้า', icon: 'shopping-bag', color: '#059669' },
-  order_unclaimed: { label: 'รับสินค้า', icon: 'exclamation-circle', color: '#d97706' },
-  order_completed: { label: 'คำสั่งซื้อ', icon: 'check-circle', color: '#5b8c4d' },
-  order_cancelled: { label: 'คำสั่งซื้อ', icon: 'times-circle', color: '#dc2626' },
-  pickup_reminder: { label: 'รับสินค้า', icon: 'clock-o', color: '#d97706' },
-  pickup_postponed: { label: 'รับสินค้า', icon: 'calendar', color: '#d97706' },
-  return_decided: { label: 'คืนเงิน', icon: 'undo', color: '#dc2626' },
-  payout_sent: { label: 'การโอนเงิน', icon: 'bank', color: '#5b8c4d' },
-  refund_sent: { label: 'คืนเงิน', icon: 'undo', color: '#dc2626' },
-  announcement: { label: 'ประกาศ', icon: 'bullhorn', color: '#0ea5e9' },
+  payment_confirmed: { label: 'การชำระเงิน', icon: 'check-circle', color: colors.brand },
+  new_order: { label: 'คำสั่งซื้อ', icon: 'shopping-bag', color: colors.brand },
+  order_shipped: { label: 'การจัดส่ง', icon: 'truck', color: colors.info },
+  order_to_school: { label: 'รับสินค้า', icon: 'truck', color: colors.info },
+  order_ready: { label: 'รับสินค้า', icon: 'shopping-bag', color: colors.brand },
+  order_unclaimed: { label: 'รับสินค้า', icon: 'exclamation-circle', color: colors.warn },
+  order_completed: { label: 'คำสั่งซื้อ', icon: 'check-circle', color: colors.brand },
+  order_cancelled: { label: 'คำสั่งซื้อ', icon: 'times-circle', color: colors.sale },
+  pickup_reminder: { label: 'รับสินค้า', icon: 'clock-o', color: colors.warn },
+  pickup_postponed: { label: 'รับสินค้า', icon: 'calendar', color: colors.warn },
+  return_decided: { label: 'คืนเงิน', icon: 'undo', color: colors.sale },
+  payout_sent: { label: 'การโอนเงิน', icon: 'bank', color: colors.brand },
+  refund_sent: { label: 'คืนเงิน', icon: 'undo', color: colors.sale },
+  announcement: { label: 'ประกาศ', icon: 'bullhorn', color: colors.info },
 };
 
-const DEFAULT_KIND_STYLE: KindStyle = { label: 'แจ้งเตือน', icon: 'bell-o', color: '#475569' };
+const DEFAULT_KIND_STYLE: KindStyle = { label: 'แจ้งเตือน', icon: 'bell-o', color: colors.ink2 };
 
 type CategoryKey = 'all' | 'orders' | 'benefits' | 'system';
 
@@ -219,30 +221,30 @@ export default function NotificationScreen() {
         onPress={() => onPressItem(item)}
         accessibilityRole="button"
         accessibilityLabel={`${unread ? 'ยังไม่ได้อ่าน ' : ''}${item.title}`}
-        className={`flex-row p-4 border-b border-slate-100 items-start active:bg-slate-50 ${
-          unread ? 'bg-[#f4f9f1]' : 'bg-white'
+        className={`flex-row p-4 border-b border-line items-start active:bg-page ${
+          unread ? 'bg-brand-soft' : 'bg-white'
         }`}
       >
         <View
           style={{ backgroundColor: `${style.color}15` }}
-          className="w-11 h-11 rounded-xl items-center justify-center mt-0.5"
+          className="w-11 h-11 rounded-card items-center justify-center mt-0.5"
         >
           <FontAwesome name={style.icon as any} size={18} color={style.color} />
         </View>
 
         <View className="flex-1 ml-3.5 pr-2">
           <View className="flex-row items-center justify-between mb-1">
-            <Text style={{ color: style.color }} className="text-[10px] font-ibm-bold uppercase tracking-wider">
+            <Text style={{ color: style.color }} className="text-caption font-kanit-medium uppercase tracking-wider">
               {style.label}
             </Text>
-            <Text className="text-[10px] font-ibm-bold text-slate-400">{timeLabel}</Text>
+            <Text className="text-caption font-kanit-medium text-ink-3">{timeLabel}</Text>
           </View>
 
-          <Text className="text-sm font-ibm-bold text-slate-800 mb-0.5" numberOfLines={2}>
+          <Text className="text-body font-kanit-medium text-ink mb-0.5" numberOfLines={2}>
             {item.title}
           </Text>
 
-          <Text className="text-xs text-slate-500 font-ibm leading-4" numberOfLines={2}>
+          <Text className="text-small text-ink-3 font-kanit leading-4" numberOfLines={2}>
             {item.body}
           </Text>
         </View>
@@ -256,35 +258,35 @@ export default function NotificationScreen() {
     if (loading) {
       return (
         <View className="py-16 items-center">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       );
     }
     if (error) {
       return (
         <View className="py-16 items-center px-6">
-          <FontAwesome name="exclamation-circle" size={28} color="#dc2626" />
-          <Text className="font-ibm text-sm text-slate-600 mt-3 text-center">{error}</Text>
+          <Ionicons name="alert-circle-outline" size={28} color={colors.sale} />
+          <Text className="font-kanit text-body text-ink-2 mt-3 text-center">{error}</Text>
           <TouchableOpacity
             onPress={() => {
               setLoading(true);
               void fetchPage({ reset: true, unreadOnly: filter === 'unread', beforeId: null });
             }}
             accessibilityRole="button"
-            className="mt-4 px-5 py-2.5 rounded-xl bg-[#5b8c4d]"
+            className="mt-4 px-5 py-2.5 rounded-card bg-brand"
           >
-            <Text className="font-ibm-bold text-sm text-white">ลองใหม่</Text>
+            <Text className="font-kanit-medium text-body text-white">ลองใหม่</Text>
           </TouchableOpacity>
         </View>
       );
     }
     return (
       <View className="py-16 items-center px-6">
-        <FontAwesome name="bell-o" size={32} color="#cbd5e1" />
-        <Text className="font-ibm-bold text-sm text-slate-500 mt-3">{emptyText}</Text>
+        <Ionicons name="notifications-outline" size={32} color={colors.ink4} />
+        <Text className="font-kanit-medium text-body text-ink-3 mt-3">{emptyText}</Text>
         {category !== 'all' && nextBeforeId !== null ? (
-          <TouchableOpacity onPress={onEndReached} accessibilityRole="button" className="mt-4 px-5 py-2.5 rounded-xl border border-[#5b8c4d]">
-            <Text className="font-ibm-bold text-xs text-[#5b8c4d]">โหลดรายการเก่ากว่า</Text>
+          <TouchableOpacity onPress={onEndReached} accessibilityRole="button" className="mt-4 px-5 py-2.5 rounded-card border border-brand">
+            <Text className="font-kanit-medium text-small text-brand">โหลดรายการเก่ากว่า</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -292,32 +294,30 @@ export default function NotificationScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
+    <View className="flex-1 bg-page">
       {/* ─── แถบหัว Header ─── */}
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1" accessibilityRole="button">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <Text className="text-lg font-ibm-bold text-slate-800">การแจ้งเตือน</Text>
-        <TouchableOpacity
-          onPress={() => void onMarkAll()}
-          disabled={markingAll || unreadCount === 0}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: markingAll || unreadCount === 0 }}
-          className="p-1"
-          style={markingAll || unreadCount === 0 ? { opacity: 0.4 } : undefined}
-        >
-          {markingAll ? (
-            <ActivityIndicator size="small" color="#5b8c4d" />
-          ) : (
-            <Text className="text-xs font-ibm-bold text-[#5b8c4d]">อ่านทั้งหมด</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title="การแจ้งเตือน"
+        right={
+          <TouchableOpacity
+            onPress={() => void onMarkAll()}
+            disabled={markingAll || unreadCount === 0}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: markingAll || unreadCount === 0 }}
+            className="p-1"
+            style={markingAll || unreadCount === 0 ? { opacity: 0.4 } : undefined}
+          >
+            {markingAll ? (
+              <ActivityIndicator size="small" color={colors.brand} />
+            ) : (
+              <Text className="text-small font-kanit-medium text-brand">อ่านทั้งหมด</Text>
+            )}
+          </TouchableOpacity>
+        }
+      />
 
       {/* ─── ตัวกรอง ─── */}
-      <View className="bg-white flex-row px-4 border-b border-slate-200">
+      <View className="bg-white flex-row px-4 border-b border-line">
         {FILTERS.map((f) => {
           const active = filter === f.key;
           return (
@@ -332,9 +332,9 @@ export default function NotificationScreen() {
               }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              className={`py-3 mr-5 border-b-2 ${active ? 'border-[#5b8c4d]' : 'border-transparent'}`}
+              className={`py-3 mr-5 border-b-2 ${active ? 'border-brand' : 'border-transparent'}`}
             >
-              <Text className={`text-xs ${active ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm-bold text-slate-500'}`}>
+              <Text className={`text-small ${active ? 'font-kanit-medium text-brand' : 'font-kanit-medium text-ink-3'}`}>
                 {f.label}
                 {f.key === 'unread' && unreadCount > 0 ? ` (${unreadCount > 99 ? '99+' : unreadCount})` : ''}
               </Text>
@@ -344,7 +344,7 @@ export default function NotificationScreen() {
       </View>
 
       {/* ─── หมวดหมู่ ─── */}
-      <View className="bg-white flex-row px-3 py-2 border-b border-slate-200">
+      <View className="bg-white flex-row px-3 py-2 border-b border-line">
         {CATEGORIES.map((c) => {
           const active = category === c.key;
           return (
@@ -354,18 +354,18 @@ export default function NotificationScreen() {
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               className={`px-3 py-1.5 mr-2 rounded-full border ${
-                active ? 'bg-[#5b8c4d] border-[#5b8c4d]' : 'bg-white border-slate-200'
+                active ? 'bg-brand border-brand' : 'bg-white border-line'
               }`}
             >
-              <Text className={`text-xs font-ibm-bold ${active ? 'text-white' : 'text-slate-500'}`}>{c.label}</Text>
+              <Text className={`text-small font-kanit-medium ${active ? 'text-white' : 'text-ink-3'}`}>{c.label}</Text>
             </TouchableOpacity>
           );
         })}
       </View>
 
       {error && items.length > 0 ? (
-        <TouchableOpacity onPress={onRefresh} className="bg-red-50 px-4 py-2" accessibilityRole="button">
-          <Text className="font-ibm text-xs text-red-600">{error} (แตะเพื่อลองใหม่)</Text>
+        <TouchableOpacity onPress={onRefresh} className="bg-sale-soft px-4 py-2" accessibilityRole="button">
+          <Text className="font-kanit text-small text-sale">{error} (แตะเพื่อลองใหม่)</Text>
         </TouchableOpacity>
       ) : null}
 
@@ -378,13 +378,13 @@ export default function NotificationScreen() {
         ListFooterComponent={
           loadingMore ? (
             <View className="py-4 items-center">
-              <ActivityIndicator size="small" color="#5b8c4d" />
+              <ActivityIndicator size="small" color={colors.brand} />
             </View>
           ) : null
         }
         onEndReached={onEndReached}
         onEndReachedThreshold={0.4}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#5b8c4d" colors={['#5b8c4d']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} />}
         contentContainerStyle={visibleItems.length === 0 ? { flexGrow: 1 } : { paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       />

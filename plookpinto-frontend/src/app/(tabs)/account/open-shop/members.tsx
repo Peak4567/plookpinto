@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -8,6 +8,8 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
 import { isValidThaiPhone } from '../../../../lib/validate';
 
+import { colors } from '../../../../theme/tokens';
+import { ScreenHeader } from '../../../../components/ui';
 interface Member {
   id: number;
   name: string;
@@ -106,54 +108,45 @@ export default function ShopMembersScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">สมาชิกในร้าน</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'สมาชิกในร้าน'}/>
 
       {isLoading ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
         <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           <TouchableOpacity
             onPress={() => setModalVisible(true)}
-            className="bg-[#5b8c4d] rounded-xl py-3 items-center flex-row justify-center mb-4"
+            className="bg-brand rounded-card py-3 items-center flex-row justify-center mb-4"
           >
-            <FontAwesome name="user-plus" size={13} color="white" />
-            <Text className="text-sm font-ibm-bold text-white ml-2">เพิ่มสมาชิก</Text>
+            <Ionicons name="person-add-outline" size={13} color="white" />
+            <Text className="text-body font-kanit-medium text-white ml-2">เพิ่มสมาชิก</Text>
           </TouchableOpacity>
 
           {members.length === 0 ? (
-            <View className="bg-white rounded-xl border border-dashed border-slate-300 p-8 items-center">
-              <FontAwesome name="users" size={26} color="#b1c2a3" />
-              <Text className="text-xs font-ibm-bold text-slate-400 mt-2">ยังไม่มีสมาชิกในร้านค้า</Text>
+            <View className="bg-white rounded-card border border-dashed border-line p-8 items-center">
+              <Ionicons name="people-outline" size={26} color={colors.ink4} />
+              <Text className="text-small font-kanit-medium text-ink-3 mt-2">ยังไม่มีสมาชิกในร้านค้า</Text>
             </View>
           ) : (
             members.map((member) => (
-              <View key={member.id} className="bg-white rounded-xl border border-slate-200 p-3.5 mb-3 flex-row items-center">
-                <View className="w-11 h-11 rounded-full bg-[#eef4ea] items-center justify-center mr-3">
-                  <FontAwesome name="user" size={16} color="#5b8c4d" />
+              <View key={member.id} className="bg-white rounded-card border border-line p-3.5 mb-3 flex-row items-center">
+                <View className="w-11 h-11 rounded-full bg-brand-soft items-center justify-center mr-3">
+                  <Ionicons name="person-outline" size={16} color={colors.brand} />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-sm font-ibm-bold text-slate-800">{member.name}</Text>
-                  <Text className="text-xs font-ibm text-slate-400 mt-0.5">
+                  <Text className="text-body font-kanit-medium text-ink">{member.name}</Text>
+                  <Text className="text-small font-kanit text-ink-3 mt-0.5">
                     {member.role || 'ไม่ระบุตำแหน่ง'}{member.phone ? ` · ${member.phone}` : ''}
                   </Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => handleDelete(member)}
-                  className="w-8 h-8 rounded-full bg-red-50 border border-red-100 items-center justify-center"
+                  className="w-8 h-8 rounded-full bg-sale-soft border border-red-100 items-center justify-center"
                 >
-                  <FontAwesome name="trash" size={12} color="#ef4444" />
+                  <Ionicons name="trash-outline" size={12} color={colors.sale} />
                 </TouchableOpacity>
               </View>
             ))
@@ -163,30 +156,30 @@ export default function ShopMembersScreen() {
 
       <Modal visible={modalVisible} transparent animationType="fade" onRequestClose={() => setModalVisible(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(15,23,17,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <View className="bg-white rounded-2xl p-5 w-full">
-            <Text className="text-base font-ibm-bold text-slate-800 mb-4">เพิ่มสมาชิกในร้าน</Text>
+          <View className="bg-white rounded-sheet p-5 w-full">
+            <Text className="text-title font-kanit-medium text-ink mb-4">เพิ่มสมาชิกในร้าน</Text>
 
-            <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ชื่อสมาชิก <Text className="text-red-500">*</Text></Text>
-            <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 mb-3">
-              <TextInput className="text-slate-800 font-ibm-bold text-sm h-11" value={name} onChangeText={setName} placeholder="ชื่อ-นามสกุล" placeholderTextColor="#a0aec0" />
+            <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">ชื่อสมาชิก <Text className="text-sale">*</Text></Text>
+            <View className="bg-page rounded-card border border-line px-3 mb-3">
+              <TextInput className="text-ink font-kanit-medium text-body h-11" value={name} onChangeText={setName} placeholder="ชื่อ-นามสกุล" placeholderTextColor={colors.ink4} />
             </View>
 
-            <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ตำแหน่ง / บทบาท</Text>
-            <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 mb-3">
-              <TextInput className="text-slate-800 font-ibm-bold text-sm h-11" value={role} onChangeText={setRole} placeholder="เช่น ผู้ช่วยเก็บผลผลิต" placeholderTextColor="#a0aec0" />
+            <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">ตำแหน่ง / บทบาท</Text>
+            <View className="bg-page rounded-card border border-line px-3 mb-3">
+              <TextInput className="text-ink font-kanit-medium text-body h-11" value={role} onChangeText={setRole} placeholder="เช่น ผู้ช่วยเก็บผลผลิต" placeholderTextColor={colors.ink4} />
             </View>
 
-            <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">เบอร์โทร</Text>
-            <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 mb-4">
-              <TextInput className="text-slate-800 font-ibm-bold text-sm h-11" value={phone} onChangeText={setPhone} placeholder="08x-xxx-xxxx" placeholderTextColor="#a0aec0" keyboardType="phone-pad" />
+            <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">เบอร์โทร</Text>
+            <View className="bg-page rounded-card border border-line px-3 mb-4">
+              <TextInput className="text-ink font-kanit-medium text-body h-11" value={phone} onChangeText={setPhone} placeholder="08x-xxx-xxxx" placeholderTextColor={colors.ink4} keyboardType="phone-pad" />
             </View>
 
             <View className="flex-row" style={{ gap: 10 }}>
-              <TouchableOpacity onPress={() => setModalVisible(false)} className="flex-1 bg-slate-100 rounded-xl py-3 items-center">
-                <Text className="text-sm font-ibm-bold text-slate-600">ยกเลิก</Text>
+              <TouchableOpacity onPress={() => setModalVisible(false)} className="flex-1 bg-page rounded-card py-3 items-center">
+                <Text className="text-body font-kanit-medium text-ink-2">ยกเลิก</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={handleAdd} disabled={isSaving} className="flex-1 bg-[#5b8c4d] rounded-xl py-3 items-center">
-                {isSaving ? <ActivityIndicator size="small" color="#fff" /> : <Text className="text-sm font-ibm-bold text-white">เพิ่ม</Text>}
+              <TouchableOpacity onPress={handleAdd} disabled={isSaving} className="flex-1 bg-brand rounded-card py-3 items-center">
+                {isSaving ? <ActivityIndicator size="small" color={colors.card} /> : <Text className="text-body font-kanit-medium text-white">เพิ่ม</Text>}
               </TouchableOpacity>
             </View>
           </View>

@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -7,6 +7,8 @@ import { loginStart } from '../../../lib/authFlow';
 import { toThaiMessage } from '../../../lib/errors';
 import { purgeLegacySessionKeys } from '../../../lib/secureStorage';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 export default function LoginScreen() {
   const router = useRouter();
   const { setSessionFromFlow } = useAuth();
@@ -64,23 +66,8 @@ export default function LoginScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับหน้าเดิม</Text>
-          </TouchableOpacity>
-        </Link>
-
-        <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">plook pinto</Text>
-        </View>
-
-        <TouchableOpacity className="p-1" accessibilityLabel="การแจ้งเตือน">
-          <FontAwesome name="bell" size={22} color="#5b8c4d" />
-        </TouchableOpacity>
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title="เข้าสู่ระบบ" onBackPress={() => router.navigate('/account')} />
 
       <ScrollView
         className="flex-1"
@@ -89,24 +76,24 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View className="items-center mt-6">
-          <Text className="text-2xl font-ibm-bold text-[#5b8c4d]">ลงชื่อเข้าใช้</Text>
-          <Text className="text-xs font-ibm-bold text-slate-500 mt-1">ยินดีต้อนรับกลับมา!</Text>
+          <Text className="text-h1 font-kanit-medium text-brand">ลงชื่อเข้าใช้</Text>
+          <Text className="text-small font-kanit-medium text-ink-3 mt-1">ยินดีต้อนรับกลับมา!</Text>
         </View>
 
-        <View className="mx-4 mt-5 bg-white rounded-xl border border-slate-200 p-4 relative pt-10">
+        <View className="mx-4 mt-5 bg-white rounded-card border border-line p-4 relative pt-10">
           <View className="absolute -top-7 left-0 right-0 items-center">
-            <FontAwesome name="user" size={26} color="#5b8c4d" />
+            <Ionicons name="person-outline" size={26} color={colors.brand} />
           </View>
 
-          <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden mb-4 mt-2">
-            <View className="w-12 h-12 items-center justify-center border-r border-slate-200/60">
-              <FontAwesome name="user-o" size={18} color="#5b8c4d" />
+          <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden mb-4 mt-2">
+            <View className="w-12 h-12 items-center justify-center border-r border-line/60">
+              <Ionicons name="person-outline" size={18} color={colors.brand} />
             </View>
             <View className="flex-1 px-3 py-1">
               <TextInput
-                className="text-slate-800 font-ibm-bold text-sm h-6 p-0"
+                className="text-ink font-kanit-medium text-body h-6 p-0"
                 placeholder="ชื่อผู้ใช้หรืออีเมล"
-                placeholderTextColor="#a0aec0"
+                placeholderTextColor={colors.ink4}
                 value={identifier}
                 onChangeText={setIdentifier}
                 autoCapitalize="none"
@@ -116,19 +103,19 @@ export default function LoginScreen() {
                 accessibilityLabel="ชื่อผู้ใช้หรืออีเมล"
                 editable={!loading}
               />
-              <Text className="text-[10px] text-slate-400 font-ibm">ชื่อผู้ใช้หรืออีเมลของบัญชีคุณ</Text>
+              <Text className="text-caption text-ink-3 font-kanit">ชื่อผู้ใช้หรืออีเมลของบัญชีคุณ</Text>
             </View>
           </View>
 
-          <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden mb-5">
-            <View className="w-12 h-12 items-center justify-center border-r border-slate-200/60">
-              <FontAwesome name="lock" size={20} color="#5b8c4d" />
+          <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden mb-5">
+            <View className="w-12 h-12 items-center justify-center border-r border-line/60">
+              <Ionicons name="lock-closed-outline" size={20} color={colors.brand} />
             </View>
             <View className="flex-1 px-3 py-1">
               <TextInput
-                className="text-slate-800 font-ibm-bold text-sm h-6 p-0"
+                className="text-ink font-kanit-medium text-body h-6 p-0"
                 placeholder="กรอกรหัสผ่าน"
-                placeholderTextColor="#a0aec0"
+                placeholderTextColor={colors.ink4}
                 secureTextEntry={!isPasswordVisible}
                 value={password}
                 onChangeText={setPassword}
@@ -138,7 +125,7 @@ export default function LoginScreen() {
                 accessibilityLabel="รหัสผ่าน"
                 editable={!loading}
               />
-              <Text className="text-[10px] text-slate-400 font-ibm">รหัสผ่านของบัญชีคุณ</Text>
+              <Text className="text-caption text-ink-3 font-kanit">รหัสผ่านของบัญชีคุณ</Text>
             </View>
             <TouchableOpacity
               className="w-12 h-12 items-center justify-center"
@@ -146,21 +133,21 @@ export default function LoginScreen() {
               accessibilityRole="button"
               accessibilityLabel={isPasswordVisible ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
             >
-              <FontAwesome name={isPasswordVisible ? 'eye-slash' : 'eye'} size={16} color="#5b8c4d" />
+              <FontAwesome name={isPasswordVisible ? 'eye-slash' : 'eye'} size={16} color={colors.brand} />
             </TouchableOpacity>
           </View>
 
           <TouchableOpacity
-            className="bg-[#6b9649] rounded-xl py-3 items-center justify-center active:bg-[#587d3c]"
+            className="bg-brand rounded-card py-3 items-center justify-center active:bg-brand"
             onPress={handleLogin}
             disabled={loading}
             accessibilityRole="button"
             accessibilityState={{ disabled: loading, busy: loading }}
           >
             {loading ? (
-              <ActivityIndicator size="small" color="#ffffff" />
+              <ActivityIndicator size="small" color={colors.card} />
             ) : (
-              <Text className="text-base font-ibm-bold text-white tracking-wide">ตกลง</Text>
+              <Text className="text-title font-kanit-medium text-white tracking-wide">ตกลง</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -168,15 +155,15 @@ export default function LoginScreen() {
         <View className="items-center mt-6">
           <Link href="/login/forgot-password" asChild>
             <TouchableOpacity className="mb-4" accessibilityRole="link">
-              <Text className="text-xs font-ibm-bold text-[#5b8c4d]">ลืมรหัสผ่าน?</Text>
+              <Text className="text-small font-kanit-medium text-brand">ลืมรหัสผ่าน?</Text>
             </TouchableOpacity>
           </Link>
 
           <View className="flex-row items-center">
-            <Text className="text-xs font-ibm-bold text-slate-500">ยังไม่มีบัญชี? </Text>
+            <Text className="text-small font-kanit-medium text-ink-3">ยังไม่มีบัญชี? </Text>
             <Link href="/register" asChild>
               <TouchableOpacity accessibilityRole="link">
-                <Text className="text-xs font-ibm-bold text-[#5b8c4d]">สมัครสมาชิก</Text>
+                <Text className="text-small font-kanit-medium text-brand">สมัครสมาชิก</Text>
               </TouchableOpacity>
             </Link>
           </View>

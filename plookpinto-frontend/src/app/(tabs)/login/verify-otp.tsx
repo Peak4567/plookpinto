@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as Device from 'expo-device';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
@@ -22,6 +22,8 @@ import { toThaiMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 const RESEND_COOLDOWN_SECONDS = 60;
 const OTP_LENGTH = 6;
 
@@ -205,32 +207,30 @@ export default function VerifyOtpScreen() {
   const busy = isVerifying || isResending;
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={handleBack} disabled={isVerifying} className="flex-row items-center p-1" accessibilityRole="button">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <Text className="text-lg font-ibm-bold text-slate-800">ยืนยันรหัส OTP</Text>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader
+        title="ยืนยันรหัส OTP"
+        onBackPress={() => {
+          if (!isVerifying) handleBack();
+        }}
+      />
 
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          <View className="bg-white rounded-xl border border-slate-200 p-5 mb-6">
+          <View className="bg-white rounded-card border border-line p-5 mb-6">
             <View className="items-center">
-              <FontAwesome name="envelope-o" size={32} color="#5b8c4d" />
-              <Text className="text-lg font-ibm-bold text-slate-800 mt-3 text-center">กรอกรหัสยืนยัน</Text>
-              <Text className="text-xs font-ibm text-slate-500 mt-1.5 text-center">
+              <Ionicons name="mail-outline" size={32} color={colors.brand} />
+              <Text className="text-lg font-kanit-medium text-ink mt-3 text-center">กรอกรหัสยืนยัน</Text>
+              <Text className="text-small font-kanit text-ink-3 mt-1.5 text-center">
                 เราได้ส่งรหัส OTP {OTP_LENGTH} หลักไปที่ {maskedEmail || 'อีเมลของคุณ'}
               </Text>
             </View>
 
-            <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 overflow-hidden px-3 mt-5">
+            <View className="bg-page rounded-card border border-line overflow-hidden px-3 mt-5">
               <TextInput
-                className="text-slate-800 font-ibm-bold text-xl h-12 text-center tracking-[8px]"
+                className="text-ink font-kanit-medium text-h2 h-12 text-center tracking-[8px]"
                 placeholder="------"
-                placeholderTextColor="#a0aec0"
+                placeholderTextColor={colors.ink4}
                 keyboardType="number-pad"
                 maxLength={OTP_LENGTH}
                 value={code}
@@ -247,12 +247,12 @@ export default function VerifyOtpScreen() {
               disabled={busy}
               accessibilityRole="button"
               accessibilityState={{ disabled: busy, busy: isVerifying }}
-              className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c] mt-5"
+              className="bg-brand rounded-card py-3.5 items-center justify-center active:bg-brand mt-5"
             >
               {isVerifying ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+                <ActivityIndicator size="small" color={colors.card} />
               ) : (
-                <Text className="text-base font-ibm-bold text-white">ยืนยัน</Text>
+                <Text className="text-title font-kanit-medium text-white">ยืนยัน</Text>
               )}
             </TouchableOpacity>
 
@@ -263,7 +263,7 @@ export default function VerifyOtpScreen() {
               accessibilityState={{ disabled: busy || cooldown > 0 }}
               className="items-center mt-4 py-2"
             >
-              <Text className={`text-xs font-ibm-bold ${cooldown > 0 ? 'text-slate-400' : 'text-[#5b8c4d]'}`}>
+              <Text className={`text-small font-kanit-medium ${cooldown > 0 ? 'text-ink-3' : 'text-brand'}`}>
                 {isResending
                   ? 'กำลังส่งรหัส...'
                   : cooldown > 0

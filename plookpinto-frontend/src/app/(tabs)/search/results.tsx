@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -6,6 +6,7 @@ import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
 import { escapeLike, firstParam } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
 interface Product {
   id: number;
   name: string;
@@ -87,26 +88,26 @@ export default function SearchResultsScreen() {
   }, [products, activeTab]);
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="pt-14 pb-2 px-4 bg-white flex-row items-center border-b border-slate-100 z-10">
+    <View className="flex-1 bg-page">
+      <View className="pt-14 pb-2 px-4 bg-white flex-row items-center border-b border-line z-10">
         <TouchableOpacity onPress={() => router.back()} className="mr-3">
-          <FontAwesome name="arrow-left" size={20} color="#5b8c4d" />
+          <Ionicons name="arrow-back" size={20} color={colors.brand} />
         </TouchableOpacity>
-        <View className="flex-1 flex-row items-center bg-slate-100 rounded-xl px-4 py-2 border border-slate-200">
-          <FontAwesome name="search" size={16} color="#5b8c4d" />
-          <Text className="font-ibm-bold ml-3 text-slate-800 flex-1">{q}</Text>
+        <View className="flex-1 flex-row items-center bg-page rounded-card px-4 py-2 border border-line">
+          <Ionicons name="search-outline" size={16} color={colors.brand} />
+          <Text className="font-kanit-medium ml-3 text-ink flex-1">{q}</Text>
         </View>
       </View>
 
-      <View className="bg-white flex-row border-b border-slate-200">
+      <View className="bg-white flex-row border-b border-line">
         {TABS.map((tab) => (
           <TouchableOpacity
             key={tab}
             onPress={() => setActiveTab(tab)}
-            className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-[#5b8c4d]' : 'border-transparent'}`}
+            className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-brand' : 'border-transparent'}`}
           >
             <View className="flex-row items-center">
-              <Text className={`font-ibm-bold text-xs ${activeTab === tab ? 'text-[#5b8c4d]' : 'text-slate-500'}`}>
+              <Text className={`font-kanit-medium text-small ${activeTab === tab ? 'text-brand' : 'text-ink-3'}`}>
                 {tab}
               </Text>
             </View>
@@ -117,22 +118,22 @@ export default function SearchResultsScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 8 }}>
         {isLoading ? (
           <View className="py-10 items-center justify-center">
-            <ActivityIndicator size="large" color="#5b8c4d" />
+            <ActivityIndicator size="large" color={colors.brand} />
           </View>
         ) : hasError ? (
           <View className="py-10 items-center justify-center px-6">
-            <Text className="font-ibm-bold text-slate-500 text-center">โหลดผลการค้นหาไม่สำเร็จ</Text>
+            <Text className="font-kanit-medium text-ink-3 text-center">โหลดผลการค้นหาไม่สำเร็จ</Text>
             <TouchableOpacity
               onPress={() => setRetryKey((k) => k + 1)}
-              className="mt-4 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+              className="mt-4 bg-brand px-6 py-2.5 rounded-card"
             >
-              <Text className="font-ibm-bold text-white text-sm">ลองอีกครั้ง</Text>
+              <Text className="font-kanit-medium text-white text-body">ลองอีกครั้ง</Text>
             </TouchableOpacity>
           </View>
         ) : sortedProducts.length > 0 ? (
           <View className="flex-row flex-wrap justify-between">
             {sortedProducts.map((item) => (
-              <View key={item.id} className="w-[49%] bg-white rounded-xl mb-2 overflow-hidden border border-slate-200">
+              <View key={item.id} className="w-[49%] bg-white rounded-card mb-2 overflow-hidden border border-line">
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => openProductDetail(router, item)}
@@ -140,23 +141,23 @@ export default function SearchResultsScreen() {
                   {item.image_url ? (
                     <Image
                       source={{ uri: item.image_url }}
-                      className="w-full h-40 bg-slate-100"
+                      className="w-full h-40 bg-page"
                       resizeMode="cover"
                     />
                   ) : (
-                    <View className="w-full h-40 bg-slate-100 items-center justify-center">
-                      <FontAwesome name="image" size={24} color="#b1c2a3" />
+                    <View className="w-full h-40 bg-page items-center justify-center">
+                      <Ionicons name="image-outline" size={24} color={colors.ink4} />
                     </View>
                   )}
                   <View className="p-2">
-                    <Text className="font-ibm-bold text-xs text-slate-800 mb-2" numberOfLines={2}>
+                    <Text className="font-kanit-medium text-small text-ink mb-2" numberOfLines={2}>
                       {item.name}
                     </Text>
                     <View className="flex-row items-center justify-between mt-1">
-                      <Text className="font-ibm-bold text-sm text-[#5b8c4d]">
+                      <Text className="font-kanit-medium text-body text-brand">
                         ฿{Number(item.price).toLocaleString()}
                       </Text>
-                      <Text className="font-ibm text-[9px] text-slate-400">
+                      <Text className="font-kanit text-caption text-ink-3">
                         ขายแล้ว {item.sold || 0}
                       </Text>
                     </View>
@@ -167,7 +168,7 @@ export default function SearchResultsScreen() {
           </View>
         ) : (
           <View className="py-10 items-center justify-center">
-            <Text className="font-ibm-bold text-slate-400">ไม่พบสินค้าที่ค้นหา</Text>
+            <Text className="font-kanit-medium text-ink-3">ไม่พบสินค้าที่ค้นหา</Text>
           </View>
         )}
       </ScrollView>
