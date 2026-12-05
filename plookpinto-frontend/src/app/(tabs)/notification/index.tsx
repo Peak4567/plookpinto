@@ -9,7 +9,7 @@ import { formatDate } from '../../../lib/format';
 import { isAllowedRoute } from '../../../lib/routes';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const PAGE_SIZE = 30;
 
 type FilterKey = 'all' | 'unread';
@@ -380,12 +380,15 @@ export default function NotificationScreen() {
             <View className="py-4 items-center">
               <ActivityIndicator size="small" color={colors.brand} />
             </View>
-          ) : null
+          ) : (
+            <DoodleFill />
+          )
         }
+        ListFooterComponentStyle={{ flexGrow: 1 }}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.4}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} colors={[colors.brand]} />}
-        contentContainerStyle={visibleItems.length === 0 ? { flexGrow: 1 } : { paddingBottom: 40 }}
+        contentContainerStyle={visibleItems.length === 0 ? { flexGrow: 1 } : { flexGrow: 1, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       />
     </View>

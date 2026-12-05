@@ -21,7 +21,7 @@ export function DoodleFill({ minHeight = 80 }: DoodleFillProps) {
       pointerEvents="none"
       onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
     >
-      {height >= minHeight && <DoodleBackdrop top={0} height={height} fullOnly />}
+      {height >= minHeight && <DoodleBackdrop top={12} height={height - 12} fullOnly pattern="scatter" words />}
     </View>
   );
 }

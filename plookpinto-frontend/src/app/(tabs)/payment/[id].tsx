@@ -9,7 +9,7 @@ import { callRpc } from '../../../lib/api/core';
 import { getPaymentConfig, getPaymentStatus, mockPay, requestQr } from '../../../lib/payments';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const POLL_INTERVAL_MS = 4000;
 
 type ViewState = 'loading' | 'ready' | 'paid' | 'expired' | 'error';
@@ -192,7 +192,7 @@ export default function PaymentScreen() {
       )}
 
       {viewState === 'paid' && (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           <View className="bg-white rounded-sheet border border-line p-6 items-center">
             <View className="w-20 h-20 rounded-full bg-brand-soft items-center justify-center">
               <Ionicons name="checkmark-circle" size={52} color={colors.brand} />
@@ -229,6 +229,7 @@ export default function PaymentScreen() {
           <TouchableOpacity onPress={goBack} className="mt-5 bg-brand py-3.5 rounded-card items-center">
             <Text className="font-kanit-medium text-white text-body">ดูคำสั่งซื้อ</Text>
           </TouchableOpacity>
+          <DoodleFill />
         </ScrollView>
       )}
 
@@ -253,7 +254,7 @@ export default function PaymentScreen() {
       )}
 
       {viewState === 'ready' && payment && (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           <View className="bg-white rounded-sheet border border-line p-5 items-center">
             <View className="bg-brand px-5 py-2 rounded-full mb-3 flex-row items-center">
               <Ionicons name="qr-code-outline" size={14} color={colors.card} />
@@ -338,6 +339,7 @@ export default function PaymentScreen() {
           <TouchableOpacity onPress={goBack} className="mt-4 py-2.5 items-center">
             <Text className="font-kanit-medium text-small text-ink-3">ชำระภายหลัง (ไปที่ประวัติการสั่งซื้อ)</Text>
           </TouchableOpacity>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

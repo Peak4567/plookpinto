@@ -31,7 +31,7 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { ORDER_STATUS_COLOR, ORDER_STATUS_LABEL } from '../../../../lib/shipping';
 
 import { colors } from '../../../../theme/tokens';
-import { HeaderBackdrop, ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, HeaderBackdrop, ScreenHeader } from '../../../../components/ui';
 /** The list auto-refreshes every 15 s while the screen is focused. */
 const AUTO_REFRESH_MS = 15_000;
 
@@ -506,6 +506,8 @@ export default function StaffPickupScreen() {
           renderItem={renderOrder}
           extraData={busy}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, flexGrow: 1 }}
+          ListFooterComponent={<DoodleFill />}
+          ListFooterComponentStyle={{ flexGrow: 1 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(false)} tintColor={colors.brand} />}
           ListHeaderComponent={
             loadError ? (

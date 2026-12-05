@@ -16,7 +16,7 @@ import { getSignedUrl } from '../../../../lib/supabase';
 import { formatThaiDateShort, formatTimeHM } from '../../../../lib/format';
 
 import { colors } from '../../../../theme/tokens';
-import { HeaderBackdrop, ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, HeaderBackdrop, ScreenHeader } from '../../../../components/ui';
 type Tab = 'new' | 'history';
 
 /** Staff QC: entry point to record a new check, and the staff's own records of the last 7 days.
@@ -72,7 +72,7 @@ export default function StaffQcScreen() {
       </HeaderBackdrop>
 
       {tab === 'new' ? (
-        <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 16 }}>
           <TouchableOpacity
             onPress={() => router.push('/staff/qc/new' as Href)}
             className="bg-brand rounded-card py-5 items-center flex-row justify-center active:bg-brand-dark"
@@ -84,10 +84,11 @@ export default function StaffQcScreen() {
             เลือกสินค้า ระบุจำนวนที่รับผ่านและตีกลับ หากตีกลับต้องระบุเหตุผลและแนบรูปหลักฐาน 1–5 รูป
             ระบบจะตัดสต็อกตามจำนวนที่ตีกลับโดยอัตโนมัติ
           </Text>
+          <DoodleFill />
         </ScrollView>
       ) : (
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -129,6 +130,7 @@ export default function StaffQcScreen() {
               onToggle={() => setExpandedId((prev) => (prev === r.id ? null : r.id))}
             />
           ))}
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

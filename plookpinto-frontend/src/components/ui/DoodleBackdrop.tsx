@@ -51,6 +51,28 @@ const WORDS: WordItem[] = [
   { word: 'สดใหม่', x: 300, y: 350, rotate: -6, color: colors.brand },
 ];
 
+// "scatter" pattern, as in the Figma mockups: a loose cluster across the whole width, words mixed in.
+// Only for areas nothing is drawn over (DoodleFill: the empty space at the end of a page).
+const SCATTER_HEIGHT = 330;
+const SCATTER_ICONS: IconItem[] = [
+  { kind: 'sun', x: 36, y: 8, size: 30, rotate: 0, color: colors.star },
+  { kind: 'apple', x: 300, y: 4, size: 28, rotate: 10, color: colors.sale },
+  { kind: 'egg', x: 246, y: 74, size: 28, rotate: -8, color: colors.warn },
+  { kind: 'heart', x: 112, y: 104, size: 28, rotate: 12, color: colors.sale },
+  { kind: 'sprout', x: 346, y: 112, size: 28, rotate: -10, color: colors.brand },
+  { kind: 'leaf', x: 196, y: 160, size: 32, rotate: -12, color: colors.brand },
+  { kind: 'star', x: 312, y: 196, size: 18, rotate: 0, color: colors.star },
+  { kind: 'flower', x: 54, y: 214, size: 30, rotate: 6, color: colors.sale },
+  { kind: 'drop', x: 268, y: 270, size: 26, rotate: -8, color: colors.info },
+  { kind: 'star', x: 150, y: 292, size: 16, rotate: 0, color: colors.star },
+];
+const SCATTER_WORDS: WordItem[] = [
+  { word: 'ปลูกเอง', x: 140, y: 16, rotate: -6, color: colors.warn },
+  { word: 'สดใหม่', x: 20, y: 150, rotate: 6, color: colors.brand },
+  { word: 'ไร้สาร!', x: 280, y: 236, rotate: 8, color: colors.sale },
+  { word: 'ออร์แกนิก', x: 70, y: 280, rotate: -4, color: colors.brand },
+];
+
 function IconShape({ kind, size, color }: { kind: IconKind; size: number; color: string }) {
   const sw = (1.6 * 24) / size; // keep the on-screen line ~1.6px whatever the doodle size
   const common = { stroke: color, strokeWidth: sw, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -102,29 +124,36 @@ function IconShape({ kind, size, color }: { kind: IconKind; size: number; color:
   }
 }
 
-function WordDoodle({ item, left, top }: { item: WordItem; left: number; top: number }) {
+function WordDoodle({ item, left, top, areaWidth }: { item: WordItem; left: number; top: number; areaWidth: number }) {
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  // A wide holder lets the label take its natural one-line width; once measured, it is pulled back
+  // inside the right edge so it is never cut off or wrapped.
+  const x = box ? Math.max(4, Math.min(left, areaWidth - box.w - 8)) : left;
   return (
-    <View
-      onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      style={{ position: 'absolute', left, top, paddingHorizontal: 9, paddingVertical: 2, transform: [{ rotate: `${item.rotate}deg` }] }}
-    >
-      {box && (
-        <Svg style={{ position: 'absolute', left: 0, top: 0 }} width={box.w} height={box.h}>
-          <Rect
-            x={0.75}
-            y={0.75}
-            width={box.w - 1.5}
-            height={box.h - 1.5}
-            rx={(box.h - 1.5) / 2}
-            fill="none"
-            stroke={item.color}
-            strokeWidth={1.4}
-            strokeDasharray="4 3"
-          />
-        </Svg>
-      )}
-      <Text style={{ fontFamily: 'Kanit-Bold', fontSize: 11, lineHeight: 17, color: item.color }}>{item.word}</Text>
+    <View style={{ position: 'absolute', left: x, top, width: 220, alignItems: 'flex-start', opacity: box ? 1 : 0 }}>
+      <View
+        onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+        style={{ paddingHorizontal: 9, paddingVertical: 2, transform: [{ rotate: `${item.rotate}deg` }] }}
+      >
+        {box && (
+          <Svg style={{ position: 'absolute', left: 0, top: 0 }} width={box.w} height={box.h}>
+            <Rect
+              x={0.75}
+              y={0.75}
+              width={box.w - 1.5}
+              height={box.h - 1.5}
+              rx={(box.h - 1.5) / 2}
+              fill="none"
+              stroke={item.color}
+              strokeWidth={1.4}
+              strokeDasharray="4 3"
+            />
+          </Svg>
+        )}
+        <Text numberOfLines={1} style={{ fontFamily: 'Kanit-Bold', fontSize: 11, lineHeight: 17, color: item.color }}>
+          {item.word}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -142,20 +171,28 @@ export interface DoodleBackdropProps {
   words?: boolean;
   /** Skip any doodle that would be cut by the bottom of the area (draw whole doodles only). */
   fullOnly?: boolean;
+  /** 'edges' (default): icons hug the left/right edges, safe behind content. 'scatter': the Figma
+   * cluster across the full width — only where nothing is drawn on top. */
+  pattern?: 'edges' | 'scatter';
 }
 
-export function DoodleBackdrop({ top = 0, height, opacity = 0.6, words = false, fullOnly = false }: DoodleBackdropProps) {
+export function DoodleBackdrop({ top = 0, height, opacity = 0.6, words = false, fullOnly = false, pattern = 'edges' }: DoodleBackdropProps) {
+  const scatter = pattern === 'scatter';
+  const tileHeight = scatter ? SCATTER_HEIGHT : TILE_HEIGHT;
+  const icons = scatter ? SCATTER_ICONS : ICONS;
+  const wordItems = scatter ? SCATTER_WORDS : WORDS;
   const { height: windowHeight } = useWindowDimensions();
   // Measure our own width (the parent may be padded), so right-edge doodles are never cut off.
   const [width, setWidth] = useState(0);
   const areaHeight = height ?? Math.max(0, windowHeight - top);
   const scaleX = width / TILE_WIDTH;
-  const tiles = Math.max(1, Math.ceil(areaHeight / TILE_HEIGHT));
+  // The scatter cluster is drawn once (as in the mockups); the edge pattern repeats down the area.
+  const tiles = scatter ? 1 : Math.max(1, Math.ceil(areaHeight / tileHeight));
 
   const nodes: React.ReactNode[] = [];
   for (let t = 0; width > 0 && t < tiles; t++) {
-    const offsetY = t * TILE_HEIGHT;
-    ICONS.forEach((it, i) => {
+    const offsetY = t * tileHeight;
+    icons.forEach((it, i) => {
       if (offsetY + it.y + (fullOnly ? it.size + 6 : 0) > areaHeight) return;
       nodes.push(
         <View
@@ -168,9 +205,9 @@ export function DoodleBackdrop({ top = 0, height, opacity = 0.6, words = false, 
         </View>
       );
     });
-    (words ? WORDS : []).forEach((w, i) => {
+    (words ? wordItems : []).forEach((w, i) => {
       if (offsetY + w.y + (fullOnly ? 26 : 0) > areaHeight) return;
-      nodes.push(<WordDoodle key={`w${t}-${i}`} item={w} left={Math.min(w.x * scaleX, width - 86)} top={offsetY + w.y} />);
+      nodes.push(<WordDoodle key={`w${t}-${i}`} item={w} left={w.x * scaleX} top={offsetY + w.y} areaWidth={width} />);
     });
   }
 

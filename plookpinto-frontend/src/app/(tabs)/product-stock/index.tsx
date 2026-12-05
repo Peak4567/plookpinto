@@ -19,7 +19,7 @@ import { supabase } from '../../../lib/supabase';
 import { parseIntStrict } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const LOW_STOCK_THRESHOLD = 5;
 const MAX_DELTA = 100000;
 const MAX_NOTE = 200;
@@ -220,7 +220,7 @@ export default function ProductStockScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
           <View className="mx-4 bg-white rounded-card border border-line p-4 mb-4">
             <Text className="text-small font-kanit-medium text-ink-3 uppercase tracking-wider mb-2">สรุปคลังสินค้า</Text>
             <View className="flex-row justify-between pt-2">
@@ -281,6 +281,7 @@ export default function ProductStockScreen() {
               })}
             </View>
           )}
+          <DoodleFill />
         </ScrollView>
       )}
 
