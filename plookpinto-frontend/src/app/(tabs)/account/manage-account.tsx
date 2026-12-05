@@ -11,7 +11,7 @@ import { supabase, uploadPublicFile } from '../../../lib/supabase';
 import type { ProfileGender } from '../../../types/api';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 type Gender = ProfileGender;
 type Tab = 'profile' | 'address';
 
@@ -292,7 +292,7 @@ export default function ManageAccountScreen() {
       ) : (
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ paddingBottom: 60 }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 60 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -522,6 +522,7 @@ export default function ManageAccountScreen() {
               )}
             </TouchableOpacity>
           </View>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

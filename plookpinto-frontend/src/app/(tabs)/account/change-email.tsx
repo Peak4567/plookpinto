@@ -8,7 +8,7 @@ import { supabase } from '../../../lib/supabase';
 import { isValidEmail } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 export default function ChangeEmailScreen() {
   const router = useRouter();
   const { ready, profile } = useRequireAuth();
@@ -109,7 +109,7 @@ export default function ChangeEmailScreen() {
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <View className="flex-row items-center justify-center mb-3">
             <View className={`w-6 h-6 rounded-full items-center justify-center ${challenge ? 'bg-brand-line' : 'bg-brand'}`}>
               {challenge ? (
@@ -211,6 +211,7 @@ export default function ChangeEmailScreen() {
 
             {error ? <Text className="font-kanit text-small text-sale mt-3">{error}</Text> : null}
           </View>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

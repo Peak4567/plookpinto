@@ -23,7 +23,7 @@ import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const RESEND_COOLDOWN_SECONDS = 60;
 const OTP_LENGTH = 6;
 
@@ -208,7 +208,7 @@ export default function VerifyOtpScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader
+      <ScreenHeader tone="main" tail={240}
         title="ยืนยันรหัส OTP"
         onBackPress={() => {
           if (!isVerifying) handleBack();
@@ -216,7 +216,7 @@ export default function VerifyOtpScreen() {
       />
 
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
           <View className="bg-white rounded-card border border-line p-5 mb-6">
             <View className="items-center">
               <Ionicons name="mail-outline" size={32} color={colors.brand} />
@@ -272,6 +272,7 @@ export default function VerifyOtpScreen() {
               </Text>
             </TouchableOpacity>
           </View>
+          <DoodleFill />
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

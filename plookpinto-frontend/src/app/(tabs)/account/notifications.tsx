@@ -6,7 +6,7 @@ import { ActivityIndicator, Alert, Linking, Platform, ScrollView, Switch, Text, 
 import { disablePush, enablePush, getPushState, type PushState } from '../../../lib/push';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 /** Notification kinds a user can receive (DESIGN-V3 C.4 producer table). */
 const NOTIFICATION_TYPES: { title: string; desc: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
   { title: 'ชำระเงินสำเร็จ', desc: 'เมื่อการชำระเงินของคำสั่งซื้อได้รับการยืนยัน', icon: 'checkmark-circle-outline' },
@@ -114,7 +114,7 @@ export default function NotificationsScreen() {
           <ActivityIndicator size="large" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {renderStatus()}
 
           <View className="bg-white rounded-card border border-line p-4 flex-row items-center justify-between">
@@ -155,6 +155,7 @@ export default function NotificationsScreen() {
           <Text className="text-caption font-kanit text-ink-3 mt-4 px-1 leading-5">
             ระบบจะไม่ขออนุญาตการแจ้งเตือนโดยอัตโนมัติ การแจ้งเตือนจะเริ่มทำงานเมื่อคุณเปิดสวิตช์นี้เท่านั้น
           </Text>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

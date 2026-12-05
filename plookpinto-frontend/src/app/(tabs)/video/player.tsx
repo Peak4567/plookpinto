@@ -40,7 +40,7 @@ export default function VideoPlayerScreen() {
   return (
     <View className="flex-1 bg-white">
       {/* ─── Top bar ─── */}
-      <ScreenHeader title={params.title}/>
+      <ScreenHeader title={params.title} variant="plain" />
 
       <ScrollView showsVerticalScrollIndicator={false} className="flex-1 bg-white">
         {/* ─── YouTube Player ─── */}

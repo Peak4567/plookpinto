@@ -7,7 +7,7 @@ import { describeCouponDiscount, listMyCoupons, type Coupon } from '../../../lib
 import { toThaiMessage } from '../../../lib/errors';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 /** Buyer view of personal coupons (`list_my_coupons`). Funder and sponsor are never shown. */
 export default function MyCouponsScreen() {
   const router = useRouter();
@@ -55,7 +55,7 @@ export default function MyCouponsScreen() {
       ) : (
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ padding: 16, paddingBottom: 60 }}
+          contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 60 }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={colors.brand} />}
         >
@@ -119,6 +119,7 @@ export default function MyCouponsScreen() {
               กรอกรหัสคูปองในหน้าตะกร้าสินค้าตอนชำระเงินเพื่อรับส่วนลด
             </Text>
           )}
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

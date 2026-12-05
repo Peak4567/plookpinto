@@ -26,7 +26,7 @@ import { getPublicSettings } from '../../../lib/settings';
 import { supabase } from '../../../lib/supabase';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const TABS = [
   { id: 'all', title: 'ทั้งหมด' },
   { id: 'pending', title: 'ที่ต้องชำระ' },
@@ -198,7 +198,7 @@ export default function OrderHistoryScreen() {
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 12 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: 120, paddingTop: 12 }} showsVerticalScrollIndicator={false}>
           {filtered.length === 0 ? (
             <View className="items-center justify-center py-20">
               <Ionicons name="basket-outline" size={28} color={colors.ink4} />
@@ -359,6 +359,7 @@ export default function OrderHistoryScreen() {
               );
             })
           )}
+          <DoodleFill />
         </ScrollView>
       )}
 

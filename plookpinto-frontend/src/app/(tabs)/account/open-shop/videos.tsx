@@ -10,7 +10,7 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { supabase, uploadPublicFile } from '../../../../lib/supabase';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 interface ShopVideo {
   id: number;
   video_url: string;
@@ -118,14 +118,14 @@ export default function ShopVideosScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title={'ช่องวิดีโอของร้าน'}/>
+      <ScreenHeader tone="work" title={'ช่องวิดีโอของร้าน'}/>
 
       {isLoading ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           <TouchableOpacity
             onPress={pickVideo}
             className="bg-brand rounded-card py-3 items-center flex-row justify-center mb-4"
@@ -169,6 +169,7 @@ export default function ShopVideosScreen() {
               </View>
             ))
           )}
+          <DoodleFill />
         </ScrollView>
       )}
 

@@ -28,7 +28,7 @@ import {
 import { toThaiMessage } from '../../../lib/errors';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const PAGE_SIZE = 20;
 
 export default function ShopRatingScreen() {
@@ -200,7 +200,7 @@ export default function ShopRatingScreen() {
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
           <ReviewList
             summary={summary}
             items={items}
@@ -214,6 +214,7 @@ export default function ShopRatingScreen() {
             headerExtra={filterChips}
             renderItemFooter={renderFooter}
           />
+          <DoodleFill />
         </ScrollView>
       )}
 

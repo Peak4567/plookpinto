@@ -16,7 +16,7 @@ import { getSignedUrl } from '../../../../lib/supabase';
 import { formatThaiDateShort, formatTimeHM } from '../../../../lib/format';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { HeaderBackdrop, ScreenHeader } from '../../../../components/ui';
 type Tab = 'new' | 'history';
 
 /** Staff QC: entry point to record a new check, and the staff's own records of the last 7 days.
@@ -61,15 +61,15 @@ export default function StaffQcScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <View className="bg-card border-b border-line">
+      <HeaderBackdrop tone="work">
         <ScreenHeader title="ตรวจรับ / ตีกลับสินค้า" variant="transparent" />
         <View className="px-4 pb-3">
-        <View className="flex-row bg-page rounded-card p-1">
+        <View className="flex-row bg-card rounded-card p-1">
           {tabButton('new', 'บันทึกใหม่')}
           {tabButton('history', 'ประวัติ 7 วัน')}
         </View>
         </View>
-      </View>
+      </HeaderBackdrop>
 
       {tab === 'new' ? (
         <ScrollView contentContainerStyle={{ padding: 16 }}>

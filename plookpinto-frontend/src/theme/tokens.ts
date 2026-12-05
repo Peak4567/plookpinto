@@ -10,9 +10,14 @@ export const colors = {
   brandLine: '#C8E6C9',
   sale: '#D92D20',
   saleSoft: '#FEECEB',
-  headerFrom: '#FCE4EC',
-  headerTo: '#FFFFFF',
-  page: '#F5F5F5',
+  /** Background gradient stops (top → bottom). The last stop equals `page` so the gradient melts
+   * into the page with no visible seam. */
+  headerFrom: '#F8BBD0',
+  headerMid: '#FDE3EC',
+  /** Lighter top stop for seller / staff work screens. */
+  headerSoft: '#FFF1F5',
+  headerTo: '#F6F6F6',
+  page: '#F6F6F6',
   card: '#FFFFFF',
   line: '#EEEEEE',
   ink: '#1F1F1F',
@@ -26,6 +31,10 @@ export const colors = {
   /** Rating-star fill; not in the phase-0 palette spec, added here (not hardcoded in a screen) since
    * `ProductCard`/`ProductSlideSheet`-style star ratings need a gold tone. */
   star: '#F59E0B',
+  /** Pastel tile fills for designed promo tiles and category circles. */
+  tileGreen: '#DDF3D9',
+  tileYellow: '#FFF1C2',
+  tilePink: '#FFDCE7',
 } as const;
 
 export type ColorToken = keyof typeof colors;
@@ -33,6 +42,7 @@ export type ColorToken = keyof typeof colors;
 export const radii = {
   card: 8,
   sheet: 12,
+  section: 14,
 } as const;
 
 export const fontSizes = {

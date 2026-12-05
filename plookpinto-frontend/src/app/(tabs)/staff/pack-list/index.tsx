@@ -6,7 +6,7 @@ import { staffPackList, type StaffPackListOutput } from '../../../../lib/api/sta
 import { toThaiMessage } from '../../../../lib/errors';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, HeaderBackdrop, ScreenHeader } from '../../../../components/ui';
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
 function shiftDate(iso: string, delta: number): string {
@@ -59,10 +59,10 @@ export default function StaffPackListScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <View className="bg-card border-b border-line">
+      <HeaderBackdrop tone="work">
         <ScreenHeader title="รายการแพ็ก" variant="transparent" />
         <View className="px-4 pb-3">
-        <View className="flex-row items-center justify-between mt-3">
+        <View className="flex-row items-center justify-between mt-1 bg-card rounded-section">
           <TouchableOpacity
             onPress={() => setDate(shiftDate(currentDate, -1))}
             disabled={!currentDate}
@@ -89,7 +89,7 @@ export default function StaffPackListScreen() {
           </TouchableOpacity>
         )}
         </View>
-      </View>
+      </HeaderBackdrop>
 
       {!data && loading ? (
         <View className="flex-1 items-center justify-center">
@@ -105,7 +105,7 @@ export default function StaffPackListScreen() {
         </View>
       ) : (
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load(date)} tintColor={colors.brand} />}
         >
           {loadError && (
@@ -161,6 +161,7 @@ export default function StaffPackListScreen() {
               ))}
             </>
           )}
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

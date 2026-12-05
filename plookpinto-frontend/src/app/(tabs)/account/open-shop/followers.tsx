@@ -7,7 +7,7 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 /** Row of `get_my_shop_followers()` (names/avatars only; no email or phone). */
 interface FollowerRow {
   user_id: number;
@@ -78,14 +78,14 @@ export default function ShopFollowersScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title={'ผู้ติดตามร้าน'}/>
+      <ScreenHeader tone="work" title={'ผู้ติดตามร้าน'}/>
 
       {!ready || isLoading ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           <Text className="text-small font-kanit-medium text-ink-3 mb-3">ผู้ติดตามทั้งหมด {followers.length} คน</Text>
 
           {followers.length === 0 ? (
@@ -116,6 +116,7 @@ export default function ShopFollowersScreen() {
               </View>
             ))
           )}
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

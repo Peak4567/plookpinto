@@ -15,7 +15,7 @@ import { supabase } from '../../../lib/supabase';
 import { escapeLike, roundMoney } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const DEFAULT_HOME_DELIVERY_FEE = 50;
 
 function formatShippingAddress(user: Record<string, string | null | undefined>) {
@@ -413,7 +413,7 @@ export default function CartScreen() {
       />
 
       {items.length === 0 ? (
-        <View className="flex-1 items-center justify-center px-8 bg-white">
+        <View className="flex-1 items-center justify-center px-8">
           <View className="w-24 h-24 rounded-full bg-brand-soft border border-brand-line items-center justify-center mb-5">
             <Ionicons name="basket-outline" size={40} color={colors.brand} />
           </View>
@@ -432,7 +432,7 @@ export default function CartScreen() {
         </View>
       ) : (
         <>
-          <ScrollView className="flex-1" contentContainerStyle={{ padding: 12, paddingBottom: 20 }}>
+          <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 12, paddingBottom: 20 }}>
             {items.map((item) => (
               <View key={item.product_id} className="bg-white rounded-card border border-brand-soft p-3 mb-3 flex-row items-center">
                 <View className="w-[72px] h-[72px] rounded-card bg-page overflow-hidden mr-3">
@@ -554,6 +554,7 @@ export default function CartScreen() {
                 )}
               </View>
             )}
+            <DoodleFill />
           </ScrollView>
 
           <View className="bg-white border-t border-brand-soft px-4 pt-3 pb-8">

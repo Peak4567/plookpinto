@@ -5,7 +5,7 @@ import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { supabase } from '../../../lib/supabase';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 interface Promo {
   id: number;
   code: string;
@@ -54,7 +54,7 @@ export default function PromotionsScreen() {
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1 p-4" contentContainerStyle={{ paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1 p-4" contentContainerStyle={{ flexGrow: 1, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
           {promos.length === 0 ? (
             <View className="bg-white rounded-card border border-dashed border-line p-8 items-center">
               <Ionicons name="gift-outline" size={26} color={colors.ink4} />
@@ -88,6 +88,7 @@ export default function PromotionsScreen() {
           <Text className="text-caption font-kanit-medium text-ink-3 text-center mt-2">
             กรอกโค้ดนี้ในหน้าตะกร้าสินค้าตอนชำระเงินเพื่อรับส่วนลด
           </Text>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

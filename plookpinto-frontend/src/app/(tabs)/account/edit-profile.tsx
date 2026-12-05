@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 export default function EditProfileScreen() {
   const router = useRouter();
   const [name, setName] = useState('พีค ศรัณยกร'); // พีคสามารถเปลี่ยนค่าเริ่มต้นตรงนี้ได้ครับ
@@ -25,7 +25,7 @@ export default function EditProfileScreen() {
       {/* ส่วนหัว Header */}
       <ScreenHeader title={'แก้ไขโปรไฟล์'}/>
 
-      <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false}>
+      <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
         {/* โซนแก้ไขรูปภาพโปรไฟล์ */}
         <View className="items-center my-6">
           <TouchableOpacity className="w-28 h-28 bg-page rounded-full items-center justify-center border border-dashed border-line relative">
@@ -58,6 +58,7 @@ export default function EditProfileScreen() {
         >
           <Text className="text-title font-kanit-medium text-white">บันทึกโปรไฟล์</Text>
         </TouchableOpacity>
+        <DoodleFill />
       </ScrollView>
     </View>
   );

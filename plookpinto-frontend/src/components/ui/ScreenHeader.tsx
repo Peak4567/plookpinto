@@ -4,6 +4,8 @@ import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/tokens';
+import type { BackdropTone } from './GradientBackdrop';
+import { HeaderBackdrop } from './HeaderBackdrop';
 
 export interface ScreenHeaderProps {
   title: string;
@@ -11,9 +13,18 @@ export interface ScreenHeaderProps {
   subtitle?: string;
   /** Extra content in the right-hand slot (e.g. an action button). */
   right?: React.ReactNode;
-  /** 'default' = white background with a bottom line; 'transparent' = no background/line, for use
-   * over a custom (e.g. gradient) backdrop. Default 'default'. */
-  variant?: 'default' | 'transparent';
+  /** 'gradient' (default) = pink gradient that melts into the page
+   * background; 'plain' = white background with a bottom line; 'transparent' = no background,
+   * for use inside a parent that already paints one (e.g. a `HeaderBackdrop` around header + controls). */
+  variant?: 'gradient' | 'plain' | 'transparent';
+  /** Gradient strength for the 'gradient' variant: 'sub' (default) or 'work' (paler, seller/staff). */
+  tone?: BackdropTone;
+  /** Line doodles along the edges of the gradient tail (welcome screens only). Default false. */
+  doodles?: boolean;
+  /** Include dashed word labels in the doodles (welcome screens only). Default false. */
+  doodleWords?: boolean;
+  /** How far the gradient continues below the bar (welcome screens use a tall one). Default 86. */
+  tail?: number;
   onBackPress?: () => void;
   /** Pad for the status bar / notch. Default true; pass false when a parent already applies the top
    * safe-area inset (e.g. inside `Screen`). */
@@ -21,7 +32,18 @@ export interface ScreenHeaderProps {
 }
 
 /** Back + title + optional right-side slot for sub-screens. */
-export function ScreenHeader({ title, subtitle, right, variant = 'default', onBackPress, safeTop = true }: ScreenHeaderProps) {
+export function ScreenHeader({
+  title,
+  subtitle,
+  right,
+  variant = 'gradient',
+  tone = 'sub',
+  doodles = false,
+  tail,
+  doodleWords,
+  onBackPress,
+  safeTop = true,
+}: ScreenHeaderProps) {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -32,10 +54,9 @@ export function ScreenHeader({ title, subtitle, right, variant = 'default', onBa
     else router.replace('/home');
   };
 
-  const containerClass =
-    variant === 'transparent' ? 'bg-transparent' : 'bg-card border-b border-line';
+  const containerClass = variant === 'plain' ? 'bg-card border-b border-line' : 'bg-transparent';
 
-  return (
+  const bar = (
     <View
       className={`flex-row items-center px-4 pb-3 ${containerClass}`}
       style={{ paddingTop: (safeTop ? insets.top : 0) + 12 }}
@@ -61,6 +82,13 @@ export function ScreenHeader({ title, subtitle, right, variant = 'default', onBa
       </View>
       <View style={{ minWidth: 40, alignItems: 'flex-end' }}>{right}</View>
     </View>
+  );
+
+  if (variant !== 'gradient') return bar;
+  return (
+    <HeaderBackdrop tone={tone} doodles={doodles} doodleWords={doodleWords} tail={tail}>
+      {bar}
+    </HeaderBackdrop>
   );
 }
 

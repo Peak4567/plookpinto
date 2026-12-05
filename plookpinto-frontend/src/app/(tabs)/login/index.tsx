@@ -8,7 +8,7 @@ import { toThaiMessage } from '../../../lib/errors';
 import { purgeLegacySessionKeys } from '../../../lib/secureStorage';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 export default function LoginScreen() {
   const router = useRouter();
   const { setSessionFromFlow } = useAuth();
@@ -67,23 +67,31 @@ export default function LoginScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title="เข้าสู่ระบบ" onBackPress={() => router.navigate('/account')} />
+      <ScreenHeader title="เข้าสู่ระบบ" tone="main" doodles doodleWords tail={300} onBackPress={() => router.navigate('/account')} />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View className="items-center mt-6">
-          <Text className="text-h1 font-kanit-medium text-brand">ลงชื่อเข้าใช้</Text>
-          <Text className="text-small font-kanit-medium text-ink-3 mt-1">ยินดีต้อนรับกลับมา!</Text>
+        {/* Welcome block on the tall gradient (type C) */}
+        <View className="items-center mt-2">
+          <View
+            className="w-20 h-20 rounded-section bg-card items-center justify-center"
+            style={{ elevation: 2, shadowColor: colors.ink, shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } }}
+          >
+            <Ionicons name="leaf-outline" size={40} color={colors.brand} />
+          </View>
+          <Text className="text-h1 font-kanit-bold text-brand mt-3">plook pinto</Text>
+          <Text className="text-small font-kanit text-ink-2 mt-0.5">ตลาดผักสดของโรงเรียน ยินดีต้อนรับกลับมา</Text>
         </View>
 
-        <View className="mx-4 mt-5 bg-white rounded-card border border-line p-4 relative pt-10">
-          <View className="absolute -top-7 left-0 right-0 items-center">
-            <Ionicons name="person-outline" size={26} color={colors.brand} />
-          </View>
+        <View
+          className="mx-4 mt-5 bg-white rounded-section p-4"
+          style={{ elevation: 2, shadowColor: colors.ink, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } }}
+        >
+          <Text className="text-h2 font-kanit-bold text-ink mb-3">ลงชื่อเข้าใช้</Text>
 
           <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden mb-4 mt-2">
             <View className="w-12 h-12 items-center justify-center border-r border-line/60">
@@ -168,6 +176,7 @@ export default function LoginScreen() {
             </Link>
           </View>
         </View>
+        <DoodleFill />
       </ScrollView>
     </View>
   );

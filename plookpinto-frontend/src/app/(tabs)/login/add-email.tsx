@@ -17,7 +17,7 @@ import { toThaiMessage } from '../../../lib/errors';
 import { firstParam, isValidEmail } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 /**
  * Legacy account without a real email (AUTH-MIGRATION-DESIGN §A.4). Reached from `login/index.tsx`
  * when `login_start` returns `{step:'add_email'}`. On success the OTP goes to the new address.
@@ -67,10 +67,10 @@ export default function AddEmailScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title={'เพิ่มอีเมล'}/>
+      <ScreenHeader tone="main" tail={240} title={'เพิ่มอีเมล'}/>
 
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
           <View className="bg-white rounded-card border border-line p-5 mb-6">
             <Text className="text-h2 font-kanit-medium text-brand mb-1">เพิ่มอีเมลเพื่อยืนยันตัวตน</Text>
             <Text className="text-small font-kanit text-ink-3 mb-5">
@@ -110,6 +110,7 @@ export default function AddEmailScreen() {
               )}
             </TouchableOpacity>
           </View>
+          <DoodleFill />
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

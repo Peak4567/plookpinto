@@ -8,7 +8,7 @@ import { clearTrustedDeviceSecret } from '../../../lib/secureStorage';
 import type { TrustedDevice } from '../../../types/api';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 function formatDate(iso: string | null): string {
   if (!iso) return '-';
   const d = new Date(iso);
@@ -82,7 +82,7 @@ export default function TrustedDevicesScreen() {
       ) : (
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -136,6 +136,7 @@ export default function TrustedDevicesScreen() {
               ))}
             </View>
           )}
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

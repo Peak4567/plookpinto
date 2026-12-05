@@ -4,7 +4,7 @@ import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 interface StaffEntry {
   id: string;
   title: string;
@@ -50,9 +50,9 @@ export default function StaffHubScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title={'งานทีมงาน'}/>
+      <ScreenHeader tone="work" title={'งานทีมงาน'}/>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         {ENTRIES.map((entry) => (
           <TouchableOpacity
             key={entry.id}
@@ -71,6 +71,7 @@ export default function StaffHubScreen() {
             <Ionicons name="chevron-forward" size={12} color={colors.ink4} />
           </TouchableOpacity>
         ))}
+        <DoodleFill />
       </ScrollView>
     </View>
   );

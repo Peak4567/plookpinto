@@ -8,7 +8,7 @@ import { supabase } from '../../../../lib/supabase';
 import { parseIntStrict } from '../../../../lib/validate';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 interface ShopRow {
   id: number;
   shop_name: string | null;
@@ -118,7 +118,7 @@ export default function EditShopScreen() {
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}>
           <View className="bg-white rounded-card border border-line p-4">
             <View className="mb-4">
               <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">ชื่อร้านค้า <Text className="text-sale">*</Text></Text>
@@ -146,6 +146,7 @@ export default function EditShopScreen() {
                     <Text className={`text-small font-kanit-medium ${category === c ? 'text-white' : 'text-ink-2'}`}>{c}</Text>
                   </TouchableOpacity>
                 ))}
+                <DoodleFill />
               </ScrollView>
             </View>
 

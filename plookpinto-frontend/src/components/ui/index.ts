@@ -1,5 +1,10 @@
 export { Screen, type ScreenProps } from './Screen';
 export { GradientHeader, type GradientHeaderProps } from './GradientHeader';
+export { GradientBackdrop, type GradientBackdropProps, type BackdropTone } from './GradientBackdrop';
+export { DoodleBackdrop, type DoodleBackdropProps } from './DoodleBackdrop';
+export { HeaderBackdrop, type HeaderBackdropProps } from './HeaderBackdrop';
+export { DoodleFill, type DoodleFillProps } from './DoodleFill';
+export { Section, type SectionProps } from './Section';
 export { ScreenHeader, type ScreenHeaderProps } from './ScreenHeader';
 export { SearchPill, type SearchPillProps } from './SearchPill';
 export { IconShortcut, type IconShortcutProps } from './IconShortcut';

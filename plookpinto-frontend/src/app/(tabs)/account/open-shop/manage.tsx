@@ -8,7 +8,7 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 interface Shop {
   shop_name: string;
   category: string | null;
@@ -111,14 +111,14 @@ export default function ManageShopScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title={'จัดการร้านค้า'}/>
+      <ScreenHeader tone="work" title={'จัดการร้านค้า'}/>
 
       {isLoading ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {shop && (
             <View className="mx-4 mt-4 bg-white rounded-card border border-line p-4">
               <View className="flex-row items-start justify-between">
@@ -248,6 +248,7 @@ export default function ManageShopScreen() {
               );
             })
           )}
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

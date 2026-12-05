@@ -31,7 +31,7 @@ import { prepareProductImage } from '../../../../lib/image';
 import { uploadPrivateFile } from '../../../../lib/supabase';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 /** Server limits (DESIGN-V3 C.9): qty 0..100000 each, 1–5 photos when rejected > 0. */
 const MAX_QTY = 100_000;
 const MAX_PHOTOS = 5;
@@ -321,9 +321,9 @@ export default function StaffQcNewScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title="บันทึกการตรวจรับ" />
+      <ScreenHeader tone="work" title="บันทึกการตรวจรับ" />
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         {/* 1. Product */}
         <Text className="font-kanit-medium text-body text-ink-2 mb-2">1. เลือกสินค้า</Text>
         {product ? (
@@ -571,6 +571,7 @@ export default function StaffQcNewScreen() {
             ))}
           </>
         )}
+        <DoodleFill />
       </ScrollView>
     </View>
   );

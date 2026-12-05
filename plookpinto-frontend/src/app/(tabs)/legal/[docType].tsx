@@ -9,7 +9,7 @@ import { formatDate } from '../../../lib/format';
 import { firstParam } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const DOC_TYPES: LegalDocType[] = ['terms', 'privacy', 'seller_mou'];
 
 function isLegalDocType(value: string): value is LegalDocType {
@@ -89,7 +89,7 @@ export default function LegalDocumentScreen() {
           )}
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }}>
           <View className="bg-white rounded-card border border-line p-4">
             <Text className="text-title font-kanit-medium text-ink" selectable>
               {doc.title}
@@ -100,6 +100,7 @@ export default function LegalDocumentScreen() {
             <View className="h-px bg-page my-3" />
             <MarkdownView source={doc.content_md} />
           </View>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

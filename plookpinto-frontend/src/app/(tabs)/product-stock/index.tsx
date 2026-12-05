@@ -206,7 +206,7 @@ export default function ProductStockScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title={'สินค้าคงเหลือ'}/>
+      <ScreenHeader tone="work" title={'สินค้าคงเหลือ'}/>
 
       {isLoading ? (
         <View className="flex-1 items-center justify-center">

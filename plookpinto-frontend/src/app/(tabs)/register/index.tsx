@@ -9,7 +9,7 @@ import { toThaiMessage } from '../../../lib/errors';
 import { isValidEmail } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,30}$/;
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -123,11 +123,11 @@ export default function RegisterScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title="สมัครสมาชิก" onBackPress={() => router.navigate('/account')} />
+      <ScreenHeader tone="main" doodles tail={240} title="สมัครสมาชิก" onBackPress={() => router.navigate('/account')} />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -288,6 +288,7 @@ export default function RegisterScreen() {
             </TouchableOpacity>
           </Link>
         </View>
+        <DoodleFill />
       </ScrollView>
     </View>
   );

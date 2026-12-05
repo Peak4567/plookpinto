@@ -4,7 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { Image } from 'expo-image';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
-import { Badge, GradientHeader } from '../../../components/ui';
+import { Badge, DoodleFill, GradientHeader } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
 import { useInbox } from '../../../context/InboxContext';
 import { useAppUpdate } from '../../../lib/appUpdate';
@@ -87,7 +87,7 @@ export default function AccountScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <GradientHeader>
+      <GradientHeader tail={110}>
         <View className="px-4 pt-2 pb-5">
           <View className="flex-row items-center justify-between">
             <Text className="text-h2 font-kanit-bold text-ink">บัญชีของฉัน</Text>
@@ -150,7 +150,7 @@ export default function AccountScreen() {
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 20 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 20 }}
         showsVerticalScrollIndicator={false}
       >
 
@@ -322,6 +322,7 @@ export default function AccountScreen() {
             )}
           </TouchableOpacity>
         </View>
+        <DoodleFill />
       </ScrollView>
 
       <BottomNavigation />

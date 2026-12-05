@@ -79,8 +79,17 @@ export default function BottomNavigation() {
 
   return (
     <View
-      className="bg-card border-t border-line flex-row items-center"
-      style={{ paddingBottom: Math.max(insets.bottom, 10), paddingTop: 8 }}
+      className="bg-card flex-row items-center"
+      style={{
+        paddingBottom: Math.max(insets.bottom, 10),
+        paddingTop: 8,
+        // soft shadow on top instead of a hairline, so the raised + button stands out
+        elevation: 8,
+        shadowColor: colors.ink,
+        shadowOpacity: 0.06,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: -2 },
+      }}
       accessibilityRole="tablist"
     >
       {firstHalf.map(renderTab)}

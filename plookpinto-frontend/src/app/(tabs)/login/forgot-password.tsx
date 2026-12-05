@@ -16,7 +16,7 @@ import { authRecoverComplete, authRecoverStart } from '../../../lib/api/auth';
 import { toThaiMessage } from '../../../lib/errors';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const RESEND_COOLDOWN_SECONDS = 60;
 const OTP_LENGTH = 6;
 const MIN_PASSWORD_LENGTH = 8;
@@ -112,10 +112,10 @@ export default function ForgotPasswordScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title={'กู้คืนรหัสผ่าน'}/>
+      <ScreenHeader tone="main" tail={240} title={'กู้คืนรหัสผ่าน'}/>
 
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
           {step === 'identifier' ? (
             <View className="bg-white rounded-card border border-line p-5 mb-6">
               <Text className="text-h2 font-kanit-medium text-brand mb-1">พบปัญหาในการเข้าสู่ระบบ?</Text>
@@ -233,6 +233,7 @@ export default function ForgotPasswordScreen() {
               </TouchableOpacity>
             </View>
           )}
+          <DoodleFill />
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

@@ -6,7 +6,7 @@ import { toThaiMessage } from '../../../lib/errors';
 import { formatDateTime } from '../../../lib/format';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 /** Adjustments the shop still owes (deducted from its next payouts). Shown in the payout area. */
 function PayoutAdjustmentsSection() {
   const [items, setItems] = useState<PayoutAdjustment[] | null>(null);
@@ -107,11 +107,11 @@ export default function IncomeScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title={'รายได้ของร้าน'}/>
+      <ScreenHeader tone="work" title={'รายได้ของร้าน'}/>
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 120, paddingTop: 16 }}
         showsVerticalScrollIndicator={false}
       >
         <View className="mx-4 bg-brand rounded-card p-5">
@@ -190,6 +190,7 @@ export default function IncomeScreen() {
             </View>
           ))}
         </View>
+        <DoodleFill />
       </ScrollView>
     </View>
   );

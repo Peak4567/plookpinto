@@ -20,7 +20,7 @@ import { formatDateTime } from '../../../../lib/format';
 import { CARRIER_LABEL, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL, type OrderStatus } from '../../../../lib/shipping';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 interface PickupOrder {
   id: number;
   order_no: string;
@@ -133,7 +133,7 @@ export default function StaffPickupScreen() {
   const filtered = tabOrders(activeTab);
 
   const header = (
-    <ScreenHeader title={'รับของจากร้าน'}/>
+    <ScreenHeader tone="work" title={'รับของจากร้าน'}/>
   );
 
   if (authStatus === 'signedOut') {
@@ -208,7 +208,7 @@ export default function StaffPickupScreen() {
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {filtered.length === 0 ? (
             <View className="items-center justify-center py-20">
               <Ionicons name="file-tray-outline" size={28} color={colors.ink4} />
@@ -289,6 +289,7 @@ export default function StaffPickupScreen() {
               );
             })
           )}
+          <DoodleFill />
         </ScrollView>
       )}
 

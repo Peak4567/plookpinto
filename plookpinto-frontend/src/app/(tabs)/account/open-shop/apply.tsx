@@ -13,7 +13,7 @@ import { uploadPrivateFile } from '../../../../lib/supabase';
 import { parseIntStrict } from '../../../../lib/validate';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'สมุนไพร', 'ไข่/นม', 'ต้นกล้า', 'ปุ๋ย', 'เครื่องมือ', 'แปรรูป', 'อื่นๆ'];
 
 type ShopStatus = 'pending' | 'approved' | 'rejected';
@@ -292,7 +292,7 @@ export default function ApplyShopScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}>
 
           {status === 'pending' && (
             <View className="bg-warn-soft border border-amber-200 rounded-card p-4 mb-4 flex-row items-center">
@@ -357,6 +357,7 @@ export default function ApplyShopScreen() {
                     </Text>
                   </TouchableOpacity>
                 ))}
+                <DoodleFill />
               </ScrollView>
             </View>
 

@@ -31,7 +31,7 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { ORDER_STATUS_COLOR, ORDER_STATUS_LABEL } from '../../../../lib/shipping';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { HeaderBackdrop, ScreenHeader } from '../../../../components/ui';
 /** The list auto-refreshes every 15 s while the screen is focused. */
 const AUTO_REFRESH_MS = 15_000;
 
@@ -410,12 +410,12 @@ export default function StaffPickupScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <View className="bg-card border-b border-line">
+      <HeaderBackdrop tone="work">
         <ScreenHeader title="รับของที่โรงเรียน" variant="transparent" />
         <View className="px-4 pb-3">
 
         {/* Date with ◀ ▶ arrows */}
-        <View className="flex-row items-center justify-between mt-3">
+        <View className="flex-row items-center justify-between mt-1 bg-card rounded-section">
           <TouchableOpacity
             onPress={() => setDate(shiftDate(currentDate, -1))}
             disabled={!currentDate}
@@ -444,7 +444,7 @@ export default function StaffPickupScreen() {
           </TouchableOpacity>
         )}
 
-        <View className="flex-row items-center bg-page border border-line rounded-card px-3 mt-2">
+        <View className="flex-row items-center bg-card border border-line rounded-full px-3 mt-2">
           <Ionicons name="search-outline" size={14} color={colors.ink4} />
           <TextInput
             value={searchText}
@@ -463,7 +463,7 @@ export default function StaffPickupScreen() {
           )}
         </View>
         </View>
-      </View>
+      </HeaderBackdrop>
 
       {/* Status filter chips with counts */}
       <View>

@@ -7,7 +7,7 @@ import { callRpc } from '../../../lib/api/core';
 import { toThaiMessage } from '../../../lib/errors';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const TYPES: { key: string; label: string; icon: any }[] = [
   { key: 'payment', label: 'การชำระเงิน', icon: 'card-outline' },
   { key: 'shipping', label: 'การจัดส่ง', icon: 'car-outline' },
@@ -59,7 +59,7 @@ export default function ReportProblemScreen() {
     <View className="flex-1 bg-page">
       <ScreenHeader title={'แจ้งรายงานปัญหา'}/>
 
-      <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}>
         <View className="bg-white rounded-card border border-line p-4">
           <Text className="text-small font-kanit-medium text-ink-3 mb-2">ประเภทปัญหา</Text>
           <View className="flex-row flex-wrap mb-4" style={{ gap: 8 }}>
@@ -114,6 +114,7 @@ export default function ReportProblemScreen() {
             <Text className="text-title font-kanit-medium text-white">ส่งรายงานปัญหา</Text>
           )}
         </TouchableOpacity>
+        <DoodleFill />
       </ScrollView>
     </View>
   );

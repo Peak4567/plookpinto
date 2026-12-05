@@ -7,7 +7,7 @@ import { supabase } from '../../../lib/supabase';
 import { toThaiMessage } from '../../../lib/errors';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 function AddressField({
   label,
   placeholder,
@@ -127,7 +127,7 @@ export default function EditAddressScreen() {
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
           <View className="bg-white rounded-card border border-line p-4 mb-6">
             <AddressField label="บ้านเลขที่" placeholder="เช่น 123/4" value={houseNumber} onChangeText={setHouseNumber} />
             <AddressField label="หมู่บ้าน / หมู่ที่" placeholder="เช่น หมู่บ้านพฤกษา หมู่ 5" value={village} onChangeText={setVillage} />
@@ -163,6 +163,7 @@ export default function EditAddressScreen() {
               <Text className="text-title font-kanit-medium text-white">บันทึกที่อยู่</Text>
             )}
           </TouchableOpacity>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

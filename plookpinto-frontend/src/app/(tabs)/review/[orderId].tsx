@@ -36,7 +36,7 @@ import { uploadPublicFile } from '../../../lib/supabase';
 import { firstParam, parseIntStrict } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 type PhotoItem = { kind: 'remote'; path: string } | { kind: 'local'; uri: string };
 
 /** FORBIDDEN from the server carries a specific Thai reason in `details` (e.g. admin-hidden review). */
@@ -398,7 +398,7 @@ export default function ReviewOrderScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {!reviewsEnabled ? (
             <View className="bg-warn-soft border border-amber-200 rounded-card p-3 mb-4">
               <Text className="font-kanit-medium text-small text-warn">ระบบรีวิวปิดอยู่ชั่วคราว</Text>
@@ -416,6 +416,7 @@ export default function ReviewOrderScreen() {
           ) : (
             items.map(renderLine)
           )}
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

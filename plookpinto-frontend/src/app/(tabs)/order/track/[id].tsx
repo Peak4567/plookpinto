@@ -25,7 +25,7 @@ import { getPublicSettings } from '../../../../lib/settings';
 import { supabase } from '../../../../lib/supabase';
 import type { OrderPickup } from '../../../../types/api';
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 const TILE_SIZE = 256;
@@ -491,7 +491,7 @@ export default function OrderTrackScreen() {
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {isSchool ? (
             <View className="mx-4 mt-4 bg-white rounded-card border border-line p-4 flex-row items-start">
               <View className="w-9 h-9 rounded-full bg-brand-soft items-center justify-center">
@@ -749,6 +749,7 @@ export default function OrderTrackScreen() {
               <Text className="font-kanit-medium text-small text-ink-2 ml-2">ขอคืนสินค้า</Text>
             </TouchableOpacity>
           )}
+          <DoodleFill />
         </ScrollView>
       )}
 

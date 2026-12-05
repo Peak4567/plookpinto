@@ -27,7 +27,7 @@ import { supabase } from '../../../../lib/supabase';
 import { parseIntStrict, parseMoney, roundMoney } from '../../../../lib/validate';
 
 import { colors } from '../../../../theme/tokens';
-import { ScreenHeader } from '../../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 /**
  * Seller limits (PORT-V3-PLAN §1 / §8.3). The server enforces them in `seller_create_coupon` and
  * `seller_set_coupon_active`; these values only drive the hints and client-side validation.
@@ -220,14 +220,14 @@ export default function SellerCouponsScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title={'คูปองส่วนลดของร้าน'}/>
+      <ScreenHeader tone="work" title={'คูปองส่วนลดของร้าน'}/>
 
       {isLoading ? (
         <View className="items-center mt-10">
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
           <View className="bg-white rounded-card border border-line p-4 mb-3">
             <Text className="font-kanit-medium text-small text-ink-2 mb-2">เงื่อนไขการสร้างคูปอง</Text>
             <Text className="font-kanit text-caption text-ink-3 leading-5">
@@ -436,6 +436,7 @@ export default function SellerCouponsScreen() {
               );
             })
           )}
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

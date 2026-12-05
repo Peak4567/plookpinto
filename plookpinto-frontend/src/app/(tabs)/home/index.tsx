@@ -11,7 +11,7 @@ import {
   ProductCard,
   PromoTile,
   Screen,
-  SectionHeader,
+  Section,
   Skeleton,
   TabBar,
 } from '../../../components/ui';
@@ -27,8 +27,8 @@ const GRID_GAP = 10;
 const GRID_PADDING = 16;
 const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP) / 2;
 const PROMO_GAP = 10;
-const PROMO_WIDE_WIDTH = SCREEN_WIDTH - GRID_PADDING * 2 - PROMO_GAP * 2 - 120;
-const PROMO_NARROW_WIDTH = 120;
+const PROMO_WIDE_WIDTH = SCREEN_WIDTH - GRID_PADDING * 2 - PROMO_GAP * 2 - 2 * 96;
+const PROMO_NARROW_WIDTH = 96;
 const ALL_CATEGORY = 'ทั้งหมด';
 const MAX_RECOMMENDED = 10;
 
@@ -214,6 +214,7 @@ export default function HomeScreen() {
       >
         {/* ── Header + quick shortcuts (shares the header's gradient background) ── */}
         <Header
+          tail={170}
           footer={
             <View className="flex-row justify-around px-2 pb-3" style={{ gap: 4 }}>
               <IconShortcut icon="receipt-outline" label="คำสั่งซื้อ" onPress={() => router.push('/history')} />
@@ -238,52 +239,70 @@ export default function HomeScreen() {
           }
         />
 
-        {/* ── White content: promo tiles + category circles + recommended rail ── */}
-        <View className="bg-page">
-          {!adsLoading && ads.length > 0 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              className="pt-3"
-              contentContainerStyle={{ paddingHorizontal: GRID_PADDING, gap: PROMO_GAP }}
-            >
-              {ads.map((ad, i) => (
-                <PromoTile
-                  key={ad.id}
-                  imageUrl={ad.image_url}
-                  width={i === 0 ? PROMO_WIDE_WIDTH : PROMO_NARROW_WIDTH}
-                />
-              ))}
-            </ScrollView>
-          )}
+        {/* ── Promo tiles on the gradient, then white section boxes ── */}
+        <View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            className="pt-1"
+            contentContainerStyle={{ paddingHorizontal: GRID_PADDING, gap: PROMO_GAP }}
+          >
+            <PromoTile
+              width={PROMO_WIDE_WIDTH}
+              tone="green"
+              kicker="ผักสดส่งตรงจากสวน"
+              title="ราคาดี"
+              caption="จากแปลงผักของโรงเรียน"
+              cta="ดูเลย"
+              onPress={() => router.push('/search')}
+            />
+            <PromoTile
+              width={PROMO_NARROW_WIDTH}
+              tone="yellow"
+              kicker="คูปอง"
+              title="ส่วนลด"
+              caption="เก็บไว้ใช้ได้"
+              onPress={() => router.push('/coupons')}
+            />
+            <PromoTile
+              width={PROMO_NARROW_WIDTH}
+              tone="pink"
+              kicker="โปรโมชั่น"
+              title="วันนี้"
+              caption="ดูโปรทั้งหมด"
+              onPress={() => router.push('/promotions')}
+            />
+            {!adsLoading &&
+              ads.map((ad) => <PromoTile key={ad.id} imageUrl={ad.image_url} width={PROMO_WIDE_WIDTH} />)}
+          </ScrollView>
 
           {categories.length > 1 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              className="pt-4"
-              contentContainerStyle={{ paddingHorizontal: GRID_PADDING, gap: 14 }}
-            >
-              {categories
-                .filter((c) => c !== ALL_CATEGORY)
-                .map((cat) => (
-                  <CategoryCircle
-                    key={cat}
-                    label={cat}
-                    selected={selectedCategory === cat}
-                    onPress={() => setSelectedCategory(cat)}
-                  />
-                ))}
-            </ScrollView>
-          )}
-
-          {recommended.length > 0 && (
-            <View className="pt-4 pb-1">
-              <SectionHeader title="แนะนำผักสด" />
+            <Section title="หมวดหมู่" padding={0} style={{ marginTop: 12 }}>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ paddingHorizontal: GRID_PADDING, gap: 10 }}
+                contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 12, gap: 6 }}
+              >
+                {categories
+                  .filter((c) => c !== ALL_CATEGORY)
+                  .map((cat) => (
+                    <CategoryCircle
+                      key={cat}
+                      label={cat}
+                      selected={selectedCategory === cat}
+                      onPress={() => setSelectedCategory(cat)}
+                    />
+                  ))}
+              </ScrollView>
+            </Section>
+          )}
+
+          {recommended.length > 0 && (
+            <Section title="แนะนำผักสด" padding={0} style={{ marginTop: 12, marginBottom: 12 }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12, gap: 10 }}
               >
                 {recommended.map((item) => {
                   const r = ratingFor(item.shop_id);
@@ -309,7 +328,7 @@ export default function HomeScreen() {
                   );
                 })}
               </ScrollView>
-            </View>
+            </Section>
           )}
         </View>
 
@@ -322,7 +341,7 @@ export default function HomeScreen() {
         </View>
 
         {/* ── Product grid ── */}
-        <View className="bg-page pt-3" style={{ paddingHorizontal: GRID_PADDING }}>
+        <View className="pt-3" style={{ paddingHorizontal: GRID_PADDING }}>
           {loading ? (
             <View className="flex-row" style={{ gap: GRID_GAP }}>
               {[0, 1].map((col) => (

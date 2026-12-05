@@ -7,7 +7,7 @@ import { useCart } from '../../../context/CartContext';
 import { useAppUpdate } from '../../../lib/appUpdate';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 type SettingsItem = { id: string; title: string; icon: any; href?: string };
 
 const ACCOUNT_ITEMS: SettingsItem[] = [
@@ -132,7 +132,7 @@ export default function SettingsScreen() {
     <View className="flex-1 bg-page">
       <ScreenHeader title={'การตั้งค่า'}/>
 
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <SettingsGroup items={ACCOUNT_ITEMS} notReady={notReady} />
         <SettingsGroup items={PREFERENCE_ITEMS} notReady={notReady} />
         <SettingsGroup items={SUPPORT_ITEMS} notReady={notReady} />
@@ -184,6 +184,7 @@ export default function SettingsScreen() {
             <Text className="text-small font-kanit-medium text-sale">ออกจากระบบทุกอุปกรณ์</Text>
           </TouchableOpacity>
         </View>
+        <DoodleFill />
       </ScrollView>
     </View>
   );

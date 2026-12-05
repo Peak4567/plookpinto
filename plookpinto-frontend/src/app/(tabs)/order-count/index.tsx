@@ -3,7 +3,7 @@ import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 export default function OrderCountScreen() {
   const orderStats = [
     { id: 1, title: 'คำสั่งซื้อที่รอชำระเงิน', count: 2, icon: 'card-outline' as const, color: colors.star },
@@ -15,9 +15,9 @@ export default function OrderCountScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScreenHeader title={'จำนวนคำสั่งซื้อ'}/>
+      <ScreenHeader tone="work" title={'จำนวนคำสั่งซื้อ'}/>
 
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
         <View className="mx-4 bg-white rounded-card border border-line p-5 mb-4 items-center">
           <Text className="text-small font-kanit-medium text-ink-3 uppercase tracking-wider">คำสั่งซื้อรวมทั้งหมด</Text>
           <Text className="text-4xl font-kanit-medium text-ink mt-2">152</Text>
@@ -37,6 +37,7 @@ export default function OrderCountScreen() {
             </View>
           ))}
         </View>
+        <DoodleFill />
       </ScrollView>
     </View>
   );

@@ -9,7 +9,7 @@ import { toThaiMessage } from '../../../lib/errors';
 import { BANKS } from '../../../lib/shipping';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 interface BankAccountRow {
   bank_code: string | null;
   account_no: string | null;
@@ -98,7 +98,7 @@ export default function BankAccountScreen() {
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <View className="bg-plook-soft border border-plook-mint rounded-sheet p-3.5 flex-row items-start">
             <Ionicons name="information-circle-outline" size={14} color={colors.brand} style={{ marginTop: 2 }} />
             <Text className="font-kanit text-caption text-ink-2 ml-2 flex-1 leading-5">
@@ -160,6 +160,7 @@ export default function BankAccountScreen() {
               <Text className="font-kanit-medium text-white text-body">บันทึกบัญชี</Text>
             )}
           </TouchableOpacity>
+          <DoodleFill />
         </ScrollView>
       )}
       {stepUp.modal}

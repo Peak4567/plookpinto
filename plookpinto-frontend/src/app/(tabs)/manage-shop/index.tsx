@@ -12,7 +12,7 @@ import {
 import BottomNavigation from '../../../components/BottomNavigation';
 import ProductSlideSheet from '../../../components/ProductSlideSheet';
 import { StarRating } from '../../../components/StarRating';
-import { EmptyState, GradientHeader, ProductCard, SectionHeader, Skeleton } from '../../../components/ui';
+import { DoodleFill, EmptyState, GradientHeader, ProductCard, Section, Skeleton } from '../../../components/ui';
 import { useAuth } from '../../../context/AuthContext';
 import { listProducts } from '../../../lib/api/products';
 import { getShopRatingSummary, type ReviewSummary } from '../../../lib/api/reviews';
@@ -23,7 +23,9 @@ import { firstParam } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const CARD_WIDTH = (SCREEN_WIDTH - 12 * 2 - 8) / 2;
+// The grid sits inside a Section (12px side margin + SECTION_PAD inner padding on each side).
+const SECTION_PAD = 10;
+const CARD_WIDTH = (SCREEN_WIDTH - 12 * 2 - SECTION_PAD * 2 - 8) / 2;
 
 interface Product {
   id: number;
@@ -187,9 +189,9 @@ export default function PlookPintoShopScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}>
         {/* ── Header ── */}
-        <GradientHeader>
+        <GradientHeader tail={140}>
         <View className="pt-2 pb-4 px-4">
           <View className="flex-row items-center justify-between mb-3.5">
             <TouchableOpacity
@@ -272,7 +274,7 @@ export default function PlookPintoShopScreen() {
 
         {/* ── Shop switcher ── */}
         {shops.length > 0 && (
-          <View className="bg-card py-2.5 border-b border-line">
+          <View className="py-2.5">
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -287,7 +289,7 @@ export default function PlookPintoShopScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
                     className={`px-3.5 py-1.5 rounded-full border ${
-                      isSelected ? 'bg-brand-soft border-brand' : 'bg-page border-page'
+                      isSelected ? 'bg-brand-soft border-brand' : 'bg-card border-line'
                     }`}
                   >
                     <Text className={`text-small ${isSelected ? 'font-kanit-medium text-brand' : 'font-kanit text-ink-2'}`}>
@@ -296,16 +298,18 @@ export default function PlookPintoShopScreen() {
                   </TouchableOpacity>
                 );
               })}
+              <DoodleFill />
             </ScrollView>
           </View>
         )}
 
         {/* ── Product grid ── */}
-        <View className="px-3 mt-3">
-          <SectionHeader
-            title="สินค้าทั้งหมด"
-            right={<Text className="font-kanit text-ink-3 text-small">{products.length} รายการ</Text>}
-          />
+        <Section
+          title="สินค้าทั้งหมด"
+          right={<Text className="font-kanit text-ink-3 text-small">{products.length} รายการ</Text>}
+          padding={SECTION_PAD}
+          style={{ marginTop: 4 }}
+        >
 
           {loading ? (
             <View className="flex-row flex-wrap justify-between">
@@ -347,7 +351,7 @@ export default function PlookPintoShopScreen() {
               ))}
             </View>
           )}
-        </View>
+        </Section>
       </ScrollView>
 
       <ProductSlideSheet

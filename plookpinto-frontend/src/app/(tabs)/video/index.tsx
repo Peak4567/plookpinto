@@ -13,9 +13,9 @@ import {
 } from 'react-native';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { HeaderBackdrop, ScreenHeader } from '../../../components/ui';
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const THUMB_HEIGHT = Math.round(SCREEN_WIDTH * 9 / 20);
+const THUMB_HEIGHT = Math.round(((SCREEN_WIDTH - 24) * 9) / 16);
 
 export interface Video {
   id: string;
@@ -139,14 +139,14 @@ export default function VideoIndexScreen() {
   };
 
   return (
-    <View className="flex-1 bg-white">
-      {/* ─── Header ─── */}
-      <View className="bg-card border-b border-line">
+    <View className="flex-1 bg-page">
+      {/* ─── Header (tall pink backdrop, type A) ─── */}
+      <HeaderBackdrop tone="main" tail={150}>
         <ScreenHeader title="วิดีโอเกษตร" variant="transparent" onBackPress={() => router.push('/(tabs)/home')} />
         <View className="px-4 pb-3">
 
         {/* Search Bar */}
-        <View className="flex-row items-center bg-page rounded-card px-4 py-2.5 border border-line">
+        <View className="flex-row items-center bg-card rounded-full px-4 py-2.5 border border-line">
           <Ionicons name="search-outline" size={15} color={colors.ink4} />
           <TextInput
             className="flex-1 ml-3 font-kanit text-ink text-body"
@@ -165,10 +165,10 @@ export default function VideoIndexScreen() {
           )}
         </View>
         </View>
-      </View>
+      </HeaderBackdrop>
 
       {/* ─── Video List ─── */}
-      <ScrollView showsVerticalScrollIndicator={false} className="flex-1 bg-white">
+      <ScrollView showsVerticalScrollIndicator={false} className="flex-1" contentContainerStyle={{ paddingTop: 4 }}>
         {filteredVideos.length === 0 ? (
           <View className="items-center py-20">
             <Ionicons name="search-outline" size={36} color={colors.ink4} />
@@ -180,12 +180,12 @@ export default function VideoIndexScreen() {
               key={video.id}
               onPress={() => handleVideoPress(video)}
               activeOpacity={0.9}
-              className="mb-2 bg-white"
+              className="mb-3 mx-3 bg-card rounded-section overflow-hidden"
             >
               {/* Thumbnail */}
               <Image
                 source={{ uri: `https://img.youtube.com/vi/${video.id}/mqdefault.jpg` }}
-                style={{ width: SCREEN_WIDTH, height: THUMB_HEIGHT }}
+                style={{ width: SCREEN_WIDTH - 24, height: THUMB_HEIGHT }}
                 resizeMode="cover"
                 className="bg-page"
               />
@@ -210,8 +210,6 @@ export default function VideoIndexScreen() {
                   <Ionicons name="ellipsis-vertical" size={13} color={colors.ink4} />
                 </TouchableOpacity>
               </View>
-              {/* Divider */}
-              <View className="h-px bg-page mx-3" />
             </TouchableOpacity>
           ))
         )}

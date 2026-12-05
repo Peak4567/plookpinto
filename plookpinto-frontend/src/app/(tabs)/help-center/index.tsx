@@ -4,7 +4,7 @@ import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 export default function HelpCenterScreen() {
   const faqs = [
     { id: 1, question: 'วิธีลงทะเบียนเปิดร้านค้าสำหรับผู้ขายใหม่' },
@@ -17,7 +17,7 @@ export default function HelpCenterScreen() {
     <View className="flex-1 bg-page">
       <ScreenHeader title={'ศูนย์ช่วยเหลือ'}/>
 
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
         <View className="mx-4 bg-white rounded-card border border-line p-4 mb-4">
           <Text className="text-small font-kanit-medium text-ink-3 uppercase tracking-wider mb-3">คำถามที่พบบ่อย (FAQ)</Text>
           <View className="border border-line rounded-card overflow-hidden">
@@ -45,6 +45,7 @@ export default function HelpCenterScreen() {
             </TouchableOpacity>
           </Link>
         </View>
+        <DoodleFill />
       </ScrollView>
     </View>
   );

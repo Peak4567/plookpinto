@@ -10,7 +10,7 @@ import { toThaiMessage } from '../../../lib/errors';
 import { isValidThaiPhone } from '../../../lib/validate';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 /**
  * Phone change. There is no SMS OTP, so ownership of the ACCOUNT is verified instead: `change_my_phone`
  * requires a fresh step-up (email OTP, same mechanism as bank account / email change). The phone is
@@ -59,7 +59,7 @@ export default function ChangePhoneScreen() {
           <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <View className="bg-white rounded-card border border-line p-4">
             <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">เบอร์โทรศัพท์ปัจจุบัน</Text>
             <Text className="text-body font-kanit-medium text-ink mb-4">{profile?.phone || 'ยังไม่ได้ระบุเบอร์โทรศัพท์'}</Text>
@@ -107,6 +107,7 @@ export default function ChangePhoneScreen() {
 
             {error ? <Text className="font-kanit text-small text-sale mt-3">{error}</Text> : null}
           </View>
+          <DoodleFill />
         </ScrollView>
       )}
 

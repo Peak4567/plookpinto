@@ -28,7 +28,7 @@ import { toThaiMessage } from '../../../lib/errors';
 import { formatThaiDateShort } from '../../../lib/format';
 
 import { colors } from '../../../theme/tokens';
-import { ScreenHeader } from '../../../components/ui';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const REASON_MAX = 500;
 
 interface PrivacyData {
@@ -201,7 +201,7 @@ export default function PrivacyScreen() {
           </TouchableOpacity>
         </View>
       ) : data ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {/* Current documents */}
           <View className="bg-white rounded-card border border-line mb-4 overflow-hidden">
             <Text className="text-body font-kanit-medium text-ink px-4 pt-4 pb-2">เอกสารที่ใช้บังคับ</Text>
@@ -333,6 +333,7 @@ export default function PrivacyScreen() {
               )}
             </View>
           </View>
+          <DoodleFill />
         </ScrollView>
       ) : null}
     </View>

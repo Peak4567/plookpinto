@@ -3,12 +3,14 @@ import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Dimensions, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EmptyState, Price, ProductCard, SearchPill, SectionHeader, Skeleton } from '../../../components/ui';
+import { DoodleFill, EmptyState, HeaderBackdrop, Price, ProductCard, SearchPill, Section, Skeleton } from '../../../components/ui';
 import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
 
 import { colors } from '../../../theme/tokens';
-const CARD_WIDTH = (Dimensions.get('window').width - 12 * 2 - 8) / 2;
+// The grid sits inside a Section (12px side margin + SECTION_PAD inner padding on each side).
+const SECTION_PAD = 10;
+const CARD_WIDTH = (Dimensions.get('window').width - 12 * 2 - SECTION_PAD * 2 - 8) / 2;
 
 interface Product {
   id: number;
@@ -71,7 +73,8 @@ export default function SearchScreen() {
 
   return (
     <View className="flex-1 bg-page">
-      <View className="bg-card border-b border-line px-3 pb-3 flex-row items-center" style={{ paddingTop: insets.top + 8 }}>
+      <HeaderBackdrop>
+      <View className="px-3 pb-3 flex-row items-center" style={{ paddingTop: insets.top + 8 }}>
         <TouchableOpacity
           onPress={() => router.back()}
           accessibilityRole="button"
@@ -90,12 +93,12 @@ export default function SearchScreen() {
           onSubmit={() => handleSearch(query)}
         />
       </View>
+      </HeaderBackdrop>
 
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
         {query.trim() === '' ? (
           <>
-            <View className="bg-card px-4 pt-4 pb-2 mb-2">
-              <Text className="text-body font-kanit-medium text-ink mb-3">ค้นหายอดนิยม</Text>
+            <Section title="ค้นหายอดนิยม" style={{ marginBottom: 12 }}>
               {loading ? (
                 <View className="flex-row flex-wrap" style={{ gap: 8 }}>
                   {[72, 96, 64, 88, 80].map((w, i) => (
@@ -116,14 +119,11 @@ export default function SearchScreen() {
                   ))}
                 </View>
               )}
-            </View>
+            </Section>
 
-            <View className="pt-3 pb-8">
-              <View className="px-3">
-                <SectionHeader title="สินค้าแนะนำ" />
-              </View>
+            <Section title="สินค้าแนะนำ" padding={SECTION_PAD} style={{ marginBottom: 24 }}>
               {loading ? (
-                <View className="flex-row flex-wrap justify-between px-3">
+                <View className="flex-row flex-wrap justify-between">
                   {[0, 1, 2, 3].map((i) => (
                     <View key={i} style={{ width: CARD_WIDTH, marginBottom: 8 }}>
                       <Skeleton width={CARD_WIDTH} height={CARD_WIDTH + 70} borderRadius={8} />
@@ -135,7 +135,7 @@ export default function SearchScreen() {
               ) : products.length === 0 ? (
                 <EmptyState icon="basket-outline" title="ยังไม่มีสินค้าในระบบ" />
               ) : (
-                <View className="flex-row flex-wrap justify-between px-3">
+                <View className="flex-row flex-wrap justify-between">
                   {products.map((item) => (
                     <View key={item.id} style={{ width: CARD_WIDTH, marginBottom: 8 }}>
                       <ProductCard
@@ -152,10 +152,10 @@ export default function SearchScreen() {
                   ))}
                 </View>
               )}
-            </View>
+            </Section>
           </>
         ) : (
-          <View className="bg-card">
+          <View className="bg-card rounded-section mx-3 overflow-hidden">
             {suggestions.length > 0 ? (
               suggestions.map((item) => (
                 <TouchableOpacity
@@ -177,6 +177,7 @@ export default function SearchScreen() {
             )}
           </View>
         )}
+        <DoodleFill />
       </ScrollView>
     </View>
   );
