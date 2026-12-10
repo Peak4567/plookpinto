@@ -1,0 +1,44 @@
+#!/bin/sh
+# PlookPinto Git pre-push hook:
+# Automatically logs every pushed commit into Google Sheets ("PlookPinto | Log Update").
+# Never blocks `git push` if offline or credentials are not configured yet.
+
+remote="$1"
+url="$2"
+zero="0000000000000000000000000000000000000000"
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "⚠️ [changelog-hook] Node.js not found on PATH; skipping Google Sheets sync."
+  exit 0
+fi
+
+if [ ! -f "scripts/sync-changelog-sheet.mjs" ]; then
+  exit 0
+fi
+
+while read local_ref local_sha remote_ref remote_sha; do
+  # Skip branch deletion pushes
+  if [ "$local_sha" = "$zero" ] || [ -z "$local_sha" ]; then
+    continue
+  fi
+
+  branch_name=$(echo "$local_ref" | sed 's|^refs/heads/||')
+
+  if [ "$remote_sha" = "$zero" ] || [ -z "$remote_sha" ]; then
+    # New branch pushed for the first time: diff against origin/main if available
+    base_sha=$(git merge-base origin/main "$local_sha" 2>/dev/null || echo "")
+    if [ -n "$base_sha" ] && [ "$base_sha" != "$local_sha" ]; then
+      from_sha="$base_sha"
+    else
+      from_sha="${local_sha}~1"
+    fi
+  else
+    from_sha="$remote_sha"
+  fi
+
+  echo "📊 [changelog-hook] Syncing pushed commits ($branch_name) to Google Sheets..."
+  node scripts/sync-changelog-sheet.mjs --from "$from_sha" --to "$local_sha" --branch "$branch_name" || \
+    echo "⚠️ [changelog-hook] Sheet sync encountered an error, continuing git push."
+done
+
+exit 0

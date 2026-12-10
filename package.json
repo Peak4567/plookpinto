@@ -19,7 +19,8 @@
     "build:admin": "npm run build --prefix plookpinto-admin",
     "typecheck:admin": "npm run typecheck --prefix plookpinto-admin",
     "changelog:preview": "node scripts/sync-changelog-sheet.mjs --dry-run",
-    "changelog:sync": "node scripts/sync-changelog-sheet.mjs"
+    "changelog:sync": "node scripts/sync-changelog-sheet.mjs",
+    "setup:hooks": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@types/multer": "^2.1.0",

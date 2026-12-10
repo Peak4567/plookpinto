@@ -3,7 +3,7 @@ name: Sync Changelog to Google Sheets
 on:
   push:
     branches:
-      - main
+      - "**"
   workflow_dispatch:
     inputs:
       from_sha:

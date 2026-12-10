@@ -2,21 +2,62 @@
 /**
  * PlookPinto Automated Changelog -> Google Sheets Sync
  *
- * Automatically inspects git commits pushed to `main`, maps changed files to
- * human-readable Thai screen/page/API names, computes the next SemVer version
- * and Log ID, and appends rows to the "รายละเอียดการอัปเดต" tab (plus adds
- * any new version to "ภาพรวมเวอร์ชั่น").
+ * Automatically inspects git commits pushed (via local `.githooks/pre-push` or
+ * GitHub Actions), maps changed files to human-readable Thai screen/page/API
+ * names, computes the next SemVer version and Log ID, and appends rows to the
+ * "รายละเอียดการอัปเดต" tab (plus adds any new version to "ภาพรวมเวอร์ชั่น").
  *
  * Authentication modes (checked in order):
- *   1. GOOGLE_SERVICE_ACCOUNT_JSON  (Google Sheets API v4 via RS256 JWT, zero deps)
- *   2. GSHEET_WEBHOOK_URL           (Google Apps Script Web App webhook)
- *   3. --dry-run                    (Print generated rows without writing)
+ *   1. GOOGLE_SERVICE_ACCOUNT_JSON / GOOGLE_SERVICE_ACCOUNT_FILE (Sheets API v4)
+ *   2. GSHEET_WEBHOOK_URL                                        (Apps Script Web App)
+ *   3. --dry-run                                                 (Preview without writing)
  */
 
 import { execSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+/** Load simple KEY=VALUE lines from local env files without overwriting existing env vars. */
+function loadLocalEnvFiles() {
+  const candidates = [
+    path.join(REPO_ROOT, '.env.gsheet.local'),
+    path.join(REPO_ROOT, '.env.local'),
+    path.join(REPO_ROOT, '.env'),
+  ];
+  for (const filePath of candidates) {
+    if (!fs.existsSync(filePath)) continue;
+    try {
+      const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#')) continue;
+        const eqIdx = line.indexOf('=');
+        if (eqIdx <= 0) continue;
+        const key = line.slice(0, eqIdx).trim();
+        let val = line.slice(eqIdx + 1).trim();
+        if (
+          (val.startsWith('"') && val.endsWith('"')) ||
+          (val.startsWith("'") && val.endsWith("'"))
+        ) {
+          val = val.slice(1, -1);
+        }
+        if (key && !(key in process.env)) {
+          process.env[key] = val;
+        }
+      }
+    } catch {
+      // Ignore unreadable env file
+    }
+  }
+}
+
+loadLocalEnvFiles();
 
 const DEFAULT_SPREADSHEET_ID = '19YQJZ56GGhHZBSlPIDJy5u6FQpazf2QwNSX4I778j4k';
 const DETAIL_SHEET = 'รายละเอียดการอัปเดต';
@@ -41,8 +82,19 @@ const REPO_URL =
     : 'https://github.com/Peak4567/plookpinto';
 
 function git(cmd) {
-  return execSync(`git ${cmd}`, { encoding: 'utf8' }).trim();
+  return execSync(`git ${cmd}`, { encoding: 'utf8', cwd: REPO_ROOT }).trim();
 }
+
+const CURRENT_BRANCH =
+  getArg('--branch') ||
+  process.env.GITHUB_REF_NAME ||
+  (() => {
+    try {
+      return git('branch --show-current');
+    } catch {
+      return 'main';
+    }
+  })();
 
 /** Map file path to a human-readable Thai page/module label. */
 function describeFile(filePath) {
@@ -62,13 +114,14 @@ function describeFile(filePath) {
       [/^order\/track\//, 'หน้าติดตามพัสดุ (order/track)'],
       [/^history\//, 'หน้าประวัติคำสั่งซื้อ (history)'],
       [/^review\//, 'หน้ารีวิวสินค้า (review)'],
-      [/^login\//, 'หน้าเข้าสู่ระบบ/OTP (login)'],
+      [/^login\//, 'หน้าเข้าสู่ระบบ (login)'],
       [/^register\//, 'หน้าสมัครสมาชิก (register)'],
+      [/^account\/wallet/, 'หน้ากระเป๋าเงินและเติมเงิน QR (account/wallet)'],
       [/^account\/open-shop\/add-product/, 'หน้าเพิ่ม/แก้ไขสินค้า (open-shop/add-product)'],
       [/^account\/open-shop\//, 'หน้าร้านค้าเกษตรกร (open-shop)'],
       [/^account\/bank-account/, 'หน้าบัญชีธนาคารรับเงิน (bank-account)'],
-      [/^account\/change-email/, 'หน้าเปลี่ยนอีเมล OTP (change-email)'],
-      [/^account\/change-phone/, 'หน้าเปลี่ยนเบอร์โทร OTP (change-phone)'],
+      [/^account\/change-email/, 'หน้าเปลี่ยนอีเมล (change-email)'],
+      [/^account\/change-phone/, 'หน้าเปลี่ยนเบอร์โทร (change-phone)'],
       [/^account\//, 'หน้าบัญชีผู้ใช้ (account)'],
       [/^manage-shop\//, 'หน้าจัดการร้านค้า/สินค้า (manage-shop)'],
       [/^product-stock\//, 'หน้าสต็อกสินค้า (product-stock)'],
@@ -120,8 +173,14 @@ function describeFile(filePath) {
   }
 
   // Backend
+  if (p.startsWith('plookpinto-backend/src/payments/providers/')) {
+    return `Payment Provider (${path.posix.basename(p)})`;
+  }
   if (p.startsWith('plookpinto-backend/src/payments/')) {
-    return `Payment API (${path.posix.basename(p)})`;
+    return `Payment/Wallet API (${path.posix.basename(p)})`;
+  }
+  if (p === 'plookpinto-backend/src/auth-routes.ts') {
+    return 'Auth API (auth-routes.ts)';
   }
   if (p.startsWith('plookpinto-backend/')) {
     return `Backend (${path.posix.basename(p)})`;
@@ -136,6 +195,9 @@ function describeFile(filePath) {
   }
   if (p.startsWith('supabase/')) {
     return `Supabase (${path.posix.basename(p)})`;
+  }
+  if (p.startsWith('scripts/') || p.startsWith('.githooks/')) {
+    return `Automation Script (${path.posix.basename(p)})`;
   }
 
   return p;
@@ -158,18 +220,21 @@ function classifyModule(files, subject) {
     if (/^(order|orders|tracking|shipping)$/.test(scope)) return 'Order Tracking';
     if (/^(return|refund|ticket|support)$/.test(scope)) return 'Return & Ticket';
     if (/^(home|search|product|products|shop)$/.test(scope)) return 'Home & Search';
-    if (/^(backend|cron|db|migration|ci|dev|infra)$/.test(scope)) return 'Cron & Backend';
+    if (/^(backend|cron|db|migration|ci|dev|infra|hooks)$/.test(scope)) return 'Cron & Backend';
   }
 
   // 2. Fall back to path/subject heuristics
   const all = files.join('\n').toLowerCase();
-  if (/\b(otp|auth|login|register|rls|step-up|password|session)\b/.test(s) || /\/(login|register|account\/change-|auth)/.test(all)) {
+  if (/\b(payment|qr|kbank|truemoney|wallet|topup)\b/.test(s)) {
+    return 'Checkout & QR';
+  }
+  if (/\b(otp|auth|login|register|rls|step-up|password|session)\b/.test(s)) {
     return 'Auth & Account';
   }
   if (/plookpinto-admin\/|\/(admin|staff)\//.test(all)) {
     return 'Admin & Staff';
   }
-  if (/\/payment\/|payments\/|checkout|qr/.test(all) || /\b(qr|checkout|payment)\b/.test(s)) {
+  if (/\/payment\/|payments\/|checkout|qr/.test(all)) {
     return 'Checkout & QR';
   }
   if (/payout|escrow|wallet|bank-account|income/.test(all) || /\b(escrow|payout)\b/.test(s)) {
@@ -187,7 +252,7 @@ function classifyModule(files, subject) {
   if (/\/(home|search)\//.test(all) && !/components\/ui\//.test(all)) {
     return 'Home & Search';
   }
-  if (/plookpinto-backend\/|supabase\/|scripts\/|\.github\//.test(all)) {
+  if (/plookpinto-backend\/|supabase\/|scripts\/|\.github\/|\.githooks\//.test(all)) {
     return 'Cron & Backend';
   }
   if (/plookpinto-frontend\//.test(all)) {
@@ -202,8 +267,8 @@ function classifyType(subject, body, files) {
   if (/breaking change|^[a-z]+(\([^)]+\))?!:/.test(text)) return 'Breaking Change';
   if (/\b(security|rls|jwt|csrf|xss|auth bypass|step-up|hardening|vulnerability)\b/.test(text)) return 'Security';
   if (/^fix(\([^)]+\))?:|\b(fix|bug|แก้บั๊ก|แก้ไข|error|crash)\b/.test(text)) return 'Bug Fix';
-  if (/^feat(\([^)]+\))?:|\b(add|implement|สร้าง|เพิ่ม)\b/.test(text)) return 'Feature';
-  if (files.some((f) => f.includes('supabase/migrations/'))) return 'Improvement';
+  if (/^feat(\([^)]+\))?:|\b(add|implement|สร้าง|เพิ่ม|update)\b/.test(text)) return 'Feature';
+  if (files.some((f) => f.includes('supabase/migrations/'))) return 'Feature';
   return 'Improvement';
 }
 
@@ -304,7 +369,6 @@ function getCommitsToLog() {
     const filesRaw = git(`diff-tree --no-commit-id --name-only -r ${hash}`);
     const files = filesRaw ? filesRaw.split(/\r?\n/).filter(Boolean) : [];
 
-    // Skip changelog-sync-only automated commits to avoid loops
     if (files.length === 0) continue;
 
     commits.push({
@@ -320,8 +384,103 @@ function getCommitsToLog() {
   return commits;
 }
 
+/** Rank changed files so user-facing pages, APIs, and migrations appear first in sheet summaries. */
+function filePriority(filePath) {
+  const p = filePath.replace(/\\/g, '/');
+  if (/package-lock\.json$|__tests__\/|\.test\.tsx?$/.test(p)) return 90;
+  if (/^plookpinto-frontend\/src\/app\/\(tabs\)\//.test(p)) return 10;
+  if (/^plookpinto-admin\/src\/app\/.*page\.tsx$/.test(p)) return 12;
+  if (/^plookpinto-backend\/src\/(payments\/|auth-routes)/.test(p)) return 15;
+  if (/^supabase\/migrations\//.test(p)) return 18;
+  if (/^plookpinto-admin\/src\/app\/actions\//.test(p)) return 25;
+  if (/^supabase\/functions\//.test(p)) return 28;
+  if (/^plookpinto-frontend\/src\/(components|lib|theme)\//.test(p)) return 35;
+  if (/^scripts\/|^\.githooks\/|^\.github\//.test(p)) return 45;
+  return 60;
+}
+
+function summarizeChangedAreas(files) {
+  const sorted = [...files].sort((a, b) => filePriority(a) - filePriority(b));
+  const primary = sorted.filter((f) => filePriority(f) < 90);
+  const pool = primary.length > 0 ? primary : sorted;
+  const uniqueAreas = [...new Set(pool.map(describeFile))];
+  const shown = uniqueAreas.slice(0, 8).join(', ');
+  const remaining = files.length - Math.min(uniqueAreas.length, 8);
+  return remaining > 0 ? `${shown} และอีก ${remaining} ไฟล์ (รวม ${files.length} ไฟล์)` : shown;
+}
+
+function buildRowsForCommits(commits, existingDetailRows, overviewValues) {
+  let maxLogNum = 0;
+  const loggedHashes = new Set();
+  for (const row of existingDetailRows) {
+    const m = String(row[0] || '').match(/^LOG-(\d+)$/i);
+    if (m) maxLogNum = Math.max(maxLogNum, Number(m[1]));
+    const note = String(row[10] || '');
+    for (const hMatch of note.matchAll(/\b[0-9a-f]{7,40}\b/gi)) {
+      loggedHashes.add(hMatch[0].toLowerCase());
+    }
+  }
+
+  const freshCommits = commits.filter(
+    (c) => !loggedHashes.has(c.shortHash.toLowerCase()) && !loggedHashes.has(c.hash.toLowerCase()),
+  );
+  if (freshCommits.length === 0) {
+    return { freshCommits: [], newRows: [], existingVersions: [], totalRowIndex: -1, filterRowIndex: -1, targetVersion: '' };
+  }
+
+  const existingVersions = [];
+  let totalRowIndex = -1;
+  let filterRowIndex = -1;
+  for (let i = 0; i < overviewValues.length; i++) {
+    const colB = String(overviewValues[i]?.[1] || '').trim();
+    if (colB === 'รวมทั้งหมด') totalRowIndex = i;
+    if (colB === 'เลือกเวอร์ชั่น:') filterRowIndex = i;
+    if (i >= 2 && (totalRowIndex === -1 || i < totalRowIndex) && /^v\d+\.\d+\.\d+$/.test(colB)) {
+      existingVersions.push(colB);
+    }
+  }
+
+  const currentLatestVersion = existingVersions[0] || 'v1.2.0';
+  const commitTypes = freshCommits.map((c) => classifyType(c.subject, c.body, c.files));
+  const explicitVersion = (process.env.RELEASE_VERSION || getArg('--version') || '').trim();
+  const targetVersion = explicitVersion || bumpSemver(currentLatestVersion, commitTypes);
+  const branchTag = CURRENT_BRANCH && CURRENT_BRANCH !== 'main' ? ` [branch: ${CURRENT_BRANCH}]` : '';
+
+  const newRows = freshCommits.map((c, idx) => {
+    const logId = `LOG-${String(maxLogNum + idx + 1).padStart(3, '0')}`;
+    const moduleName = classifyModule(c.files, c.subject);
+    const updateType = classifyType(c.subject, c.body, c.files);
+    const owner = classifyOwner(c.files, moduleName);
+    const impact = summarizeImpact(c.files);
+    const techSummary = summarizeChangedAreas(c.files);
+
+    return [
+      logId,
+      targetVersion,
+      c.date,
+      moduleName,
+      updateType,
+      c.subject,
+      techSummary,
+      impact,
+      'Released',
+      owner,
+      `Commit: ${c.shortHash} (${c.author})${branchTag} ${REPO_URL}/commit/${c.hash}`,
+    ];
+  });
+
+  return {
+    freshCommits,
+    newRows,
+    existingVersions,
+    totalRowIndex,
+    filterRowIndex,
+    targetVersion,
+  };
+}
+
 // ---------------------------------------------------------------------------
-// Google Sheets API v4 (Service Account JWT, zero external dependencies)
+// Auth Mode 1: Google Sheets API v4 (Service Account JWT, zero external deps)
 // ---------------------------------------------------------------------------
 
 function base64Url(input) {
@@ -387,78 +546,25 @@ async function sheetsApi(token, endpoint, options = {}) {
 async function syncViaServiceAccount(commits, saJson) {
   const token = await getServiceAccountToken(saJson);
 
-  // 1. Read existing detail rows (Log IDs, versions, notes) & overview rows
   const [detailRes, overviewRes] = await Promise.all([
     sheetsApi(token, `/values/${encodeURIComponent(`'${DETAIL_SHEET}'!A2:K`)}`),
     sheetsApi(token, `/values/${encodeURIComponent(`'${OVERVIEW_SHEET}'!A1:B30`)}`),
   ]);
 
-  const existingDetailRows = detailRes.values || [];
-  let maxLogNum = 0;
-  const loggedHashes = new Set();
-  for (const row of existingDetailRows) {
-    const m = String(row[0] || '').match(/^LOG-(\d+)$/i);
-    if (m) maxLogNum = Math.max(maxLogNum, Number(m[1]));
-    const note = String(row[10] || '');
-    for (const hMatch of note.matchAll(/\b[0-9a-f]{7,40}\b/gi)) {
-      loggedHashes.add(hMatch[0].toLowerCase());
-    }
-  }
+  const {
+    freshCommits,
+    newRows,
+    existingVersions,
+    totalRowIndex,
+    filterRowIndex,
+    targetVersion,
+  } = buildRowsForCommits(commits, detailRes.values || [], overviewRes.values || []);
 
-  const freshCommits = commits.filter(
-    (c) => !loggedHashes.has(c.shortHash.toLowerCase()) && !loggedHashes.has(c.hash.toLowerCase()),
-  );
   if (freshCommits.length === 0) {
     console.log('✅ All commits in this push are already logged in Google Sheets.');
     return;
   }
 
-  // Determine latest version from overview sheet B3:B
-  const overviewValues = overviewRes.values || [];
-  const existingVersions = [];
-  let totalRowIndex = -1; // 0-based row index of "รวมทั้งหมด"
-  let filterRowIndex = -1; // 0-based row index of "เลือกเวอร์ชั่น:"
-  for (let i = 0; i < overviewValues.length; i++) {
-    const colB = String(overviewValues[i]?.[1] || '').trim();
-    if (colB === 'รวมทั้งหมด') totalRowIndex = i;
-    if (colB === 'เลือกเวอร์ชั่น:') filterRowIndex = i;
-    if (i >= 2 && (totalRowIndex === -1 || i < totalRowIndex) && /^v\d+\.\d+\.\d+$/.test(colB)) {
-      existingVersions.push(colB);
-    }
-  }
-
-  const currentLatestVersion = existingVersions[0] || 'v1.2.0';
-  const commitTypes = freshCommits.map((c) => classifyType(c.subject, c.body, c.files));
-  const explicitVersion = (process.env.RELEASE_VERSION || getArg('--version') || '').trim();
-  const targetVersion = explicitVersion || bumpSemver(currentLatestVersion, commitTypes);
-
-  const newRows = freshCommits.map((c, idx) => {
-    const logId = `LOG-${String(maxLogNum + idx + 1).padStart(3, '0')}`;
-    const moduleName = classifyModule(c.files, c.subject);
-    const updateType = classifyType(c.subject, c.body, c.files);
-    const owner = classifyOwner(c.files, moduleName);
-    const impact = summarizeImpact(c.files);
-    const uniqueAreas = [...new Set(c.files.map(describeFile))];
-    const techSummary =
-      uniqueAreas.slice(0, 8).join(', ') +
-      (uniqueAreas.length > 8 ? ` และอีก ${uniqueAreas.length - 8} ไฟล์ (รวม ${c.files.length} ไฟล์)` : '');
-
-    return [
-      logId,
-      targetVersion,
-      c.date,
-      moduleName,
-      updateType,
-      c.subject,
-      techSummary,
-      impact,
-      'Released',
-      owner,
-      `Commit: ${c.shortHash} (${c.author}) ${REPO_URL}/commit/${c.hash}`,
-    ];
-  });
-
-  // 2. Append new rows to รายละเอียดการอัปเดต
   await sheetsApi(
     token,
     `/values/${encodeURIComponent(`'${DETAIL_SHEET}'!A:K`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
@@ -469,10 +575,7 @@ async function syncViaServiceAccount(commits, saJson) {
   );
   console.log(`✅ Appended ${newRows.length} row(s) (${targetVersion}) to '${DETAIL_SHEET}'.`);
 
-  // 3. If targetVersion is new, insert row at top of ภาพรวมเวอร์ชั่น (row 3 -> index 2) and copy formulas
   if (!existingVersions.includes(targetVersion) && totalRowIndex > 2) {
-    // Insert 1 row at index 3 (row 4, inside the SUM/validation range) then shift version labels down cleanly
-    // Inserting at index 3 guarantees Google Sheets auto-expands SUM(D3:Dn) and ONE_OF_RANGE($B$3:$B$n)!
     const insertAt = 3;
     await sheetsApi(token, ':batchUpdate', {
       method: 'POST',
@@ -512,7 +615,6 @@ async function syncViaServiceAccount(commits, saJson) {
       }),
     });
 
-    // Place newest version at top (B3), shift previous versions to B4..
     const updatedVersions = [targetVersion, ...existingVersions].map((v) => [v]);
     await sheetsApi(
       token,
@@ -523,7 +625,6 @@ async function syncViaServiceAccount(commits, saJson) {
       },
     );
 
-    // Update dynamic filter selector (shifted down by 1 row) to newest version
     if (filterRowIndex >= 0) {
       const newFilterRow1Based = filterRowIndex + 2;
       await sheetsApi(
@@ -540,11 +641,12 @@ async function syncViaServiceAccount(commits, saJson) {
 }
 
 // ---------------------------------------------------------------------------
-// Google Apps Script Webhook mode (optional simpler alternative)
+// Auth Mode 2: Google Apps Script Webhook (1-minute setup, works locally + CI)
 // ---------------------------------------------------------------------------
 
 async function syncViaWebhook(commits, webhookUrl) {
   const commitTypes = commits.map((c) => classifyType(c.subject, c.body, c.files));
+  const branchTag = CURRENT_BRANCH && CURRENT_BRANCH !== 'main' ? ` [branch: ${CURRENT_BRANCH}]` : '';
   const payload = {
     secret: process.env.GSHEET_WEBHOOK_SECRET || '',
     bumpHint: commitTypes.includes('Breaking Change')
@@ -557,10 +659,7 @@ async function syncViaWebhook(commits, webhookUrl) {
       const moduleName = classifyModule(c.files, c.subject);
       const updateType = classifyType(c.subject, c.body, c.files);
       const owner = classifyOwner(c.files, moduleName);
-      const uniqueAreas = [...new Set(c.files.map(describeFile))];
-      const techSummary =
-        uniqueAreas.slice(0, 8).join(', ') +
-        (uniqueAreas.length > 8 ? ` และอีก ${uniqueAreas.length - 8} ไฟล์ (รวม ${c.files.length} ไฟล์)` : '');
+      const techSummary = summarizeChangedAreas(c.files);
 
       return {
         hash: c.shortHash,
@@ -572,7 +671,7 @@ async function syncViaWebhook(commits, webhookUrl) {
         impact: summarizeImpact(c.files),
         qaStatus: 'Released',
         owner,
-        notes: `Commit: ${c.shortHash} (${c.author}) ${REPO_URL}/commit/${c.hash}`,
+        notes: `Commit: ${c.shortHash} (${c.author})${branchTag} ${REPO_URL}/commit/${c.hash}`,
       };
     }),
   };
@@ -587,7 +686,7 @@ async function syncViaWebhook(commits, webhookUrl) {
   if (!res.ok) {
     throw new Error(`Webhook error ${res.status}: ${text}`);
   }
-  console.log('✅ Synced via Google Apps Script webhook:', text);
+  console.log('✅ Synced to Google Sheets via Apps Script webhook:', text);
 }
 
 async function main() {
@@ -601,25 +700,28 @@ async function main() {
     const preview = commits.map((c, idx) => {
       const moduleName = classifyModule(c.files, c.subject);
       const updateType = classifyType(c.subject, c.body, c.files);
-      const uniqueAreas = [...new Set(c.files.map(describeFile))];
       return {
         logId: `LOG-NEW-${idx + 1}`,
         date: c.date,
         module: moduleName,
         type: updateType,
         title: c.subject,
-        details: uniqueAreas.slice(0, 8).join(', '),
+        details: summarizeChangedAreas(c.files),
         impact: summarizeImpact(c.files),
         qaStatus: 'Released',
         owner: classifyOwner(c.files, moduleName),
-        notes: `Commit: ${c.shortHash} (${c.author})`,
+        notes: `Commit: ${c.shortHash} (${c.author}) [${CURRENT_BRANCH}]`,
       };
     });
     console.log(JSON.stringify(preview, null, 2));
     return;
   }
 
-  const saJson = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '').trim();
+  let saJson = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '').trim();
+  const saFile = (process.env.GOOGLE_SERVICE_ACCOUNT_FILE || '').trim();
+  if (!saJson && saFile && fs.existsSync(saFile)) {
+    saJson = fs.readFileSync(saFile, 'utf8').trim();
+  }
   const webhookUrl = (process.env.GSHEET_WEBHOOK_URL || '').trim();
 
   if (saJson) {
@@ -628,8 +730,11 @@ async function main() {
     await syncViaWebhook(commits, webhookUrl);
   } else {
     console.warn(
-      '⚠️ Neither GOOGLE_SERVICE_ACCOUNT_JSON nor GSHEET_WEBHOOK_URL is configured. ' +
-        'Add one of these GitHub Secrets to enable automatic Google Sheets changelog updates.',
+      '⚠️ [changelog-hook] ยังไม่ได้ตั้งค่า GSHEET_WEBHOOK_URL ใน .env.gsheet.local\n' +
+        '   วิธีเปิดใช้งานใน 1 นาที:\n' +
+        '   1) เปิด Google Sheet -> Extensions -> Apps Script -> วางโค้ดจาก scripts/google-apps-script-changelog.gs\n' +
+        '   2) กด Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone)\n' +
+        '   3) นำ URL ไปใส่ในไฟล์ .env.gsheet.local: GSHEET_WEBHOOK_URL=https://script.google.com/macros/s/.../exec',
     );
     process.exitCode = 0;
   }
