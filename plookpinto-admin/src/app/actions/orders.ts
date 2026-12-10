@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getAdminDbClient } from "@/lib/supabase/admin";
 import {
   type OrderRecord,
   type OrderKpis,
@@ -22,7 +22,6 @@ export async function getOrders(): Promise<{
       .order("id", { ascending: false });
 
     if (error) {
-      console.error("Failed to fetch live orders from Supabase:", error.message);
       return { data: [], error: error.message };
     }
 
@@ -33,35 +32,44 @@ export async function getOrders(): Promise<{
     const liveOrders: OrderRecord[] = dbOrders.map((o: any) => {
       const items = (o.order_items || []).map((item: any) => ({
         id: item.id,
-        product_name: item.product_name || "ผลผลิตเกษตร",
+        product_name: item.product_name || "Fresh Produce",
         quantity: item.qty || 1,
-        unit: "กก.",
+        unit: "unit",
         price_per_unit: parseFloat(item.price || "0"),
-        total_price: parseFloat(item.subtotal || "0") || parseFloat(item.price || "0") * (item.qty || 1),
-        storage_condition: "ห้องเย็น",
+        total_price:
+          parseFloat(item.subtotal || "0") ||
+          parseFloat(item.price || "0") * (item.qty || 1),
+        storage_condition: "Cold-Chain",
       }));
 
       return {
         id: o.id,
         order_no: o.order_no || `ORD-2026-${String(o.id).padStart(4, "0")}`,
-        customer_name: o.received_by || `ผู้ซื้อ #${o.user_id || o.id}`,
+        customer_name: o.received_by || `Customer #${o.user_id || o.id}`,
         customer_phone: "-",
-        farm_name: o.seller_username ? `สวนคุณ${o.seller_username}` : "สวนเครือข่าย Pinto",
-        farm_province: "เชียงใหม่",
-        items: items.length > 0 ? items : [{
-          id: o.id,
-          product_name: "ผลผลิตตามรายการสั่งซื้อ",
-          quantity: 1,
-          unit: "ชุด",
-          price_per_unit: parseFloat(o.total_amount || "0"),
-          total_price: parseFloat(o.total_amount || "0"),
-          storage_condition: "คลังแห้ง",
-        }],
+        farm_name: o.seller_username ? `@${o.seller_username}` : "PlookPinto Farm",
+        farm_province: "Thailand",
+        items:
+          items.length > 0
+            ? items
+            : [
+                {
+                  id: o.id,
+                  product_name: "Order Items",
+                  quantity: 1,
+                  unit: "set",
+                  price_per_unit: parseFloat(o.total_amount || "0"),
+                  total_price: parseFloat(o.total_amount || "0"),
+                  storage_condition: "Standard",
+                },
+              ],
         total_amount: parseFloat(o.total_amount || "0"),
         status: (o.status as OrderStatus) || "pending_payment",
         delivery_method: o.delivery_method === "pickup" ? "pickup" : "delivery",
-        delivery_address: o.shipping_address || "ศูนย์กระจายสินค้า Pinto Hub",
-        created_at: o.created_at ? new Date(o.created_at).toLocaleString("th-TH") : "วันนี้",
+        delivery_address: o.shipping_address || "Pinto Central Hub",
+        created_at: o.created_at
+          ? new Date(o.created_at).toLocaleString("en-US")
+          : "Today",
         notes: o.cancel_reason || undefined,
         waybill_no: o.tracking_number || undefined,
       };
@@ -69,8 +77,7 @@ export async function getOrders(): Promise<{
 
     return { data: liveOrders, error: null };
   } catch (err: any) {
-    console.error("Unexpected error fetching orders:", err);
-    return { data: [], error: err.message || "Failed to load orders" };
+    return { data: [], error: err?.message || "Failed to load orders" };
   }
 }
 
@@ -80,13 +87,11 @@ export async function getOrderKpis(): Promise<{
 }> {
   try {
     const supabase = await createClient();
-
     const { data: dbOrders, error } = await supabase
       .from("orders")
       .select("id, status");
 
     if (error) {
-      console.warn("Could not query order KPIs:", error.message);
       return {
         data: {
           total_orders: 0,
@@ -122,7 +127,7 @@ export async function getOrderKpis(): Promise<{
         in_transit_count: 0,
         completed_count: 0,
       },
-      error: err.message,
+      error: err?.message || "Failed to load order KPIs",
     };
   }
 }
@@ -133,17 +138,11 @@ export async function updateOrderStatusAction(
   note?: string
 ): Promise<{ success: boolean; error: string | null }> {
   try {
-    const adminClient = createAdminClient();
+    const db = await getAdminDbClient();
+    const updatePayload: Record<string, any> = { status: newStatus };
+    if (note) updatePayload.cancel_reason = note;
 
-    const updatePayload: Record<string, any> = {
-      status: newStatus,
-    };
-
-    if (note) {
-      updatePayload.cancel_reason = note;
-    }
-
-    const { error: updateError } = await adminClient
+    const { error: updateError } = await db
       .from("orders")
       .update(updatePayload)
       .eq("id", orderId);
@@ -155,7 +154,6 @@ export async function updateOrderStatusAction(
     revalidatePath("/orders");
     return { success: true, error: null };
   } catch (err: any) {
-    return { success: false, error: err.message || "Failed to update order status" };
+    return { success: false, error: err?.message || "Failed to update order status" };
   }
 }
-

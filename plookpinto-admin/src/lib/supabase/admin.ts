@@ -1,19 +1,17 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "./server";
 
 export function hasServiceRoleKey(): boolean {
-  return Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  return Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
 }
 
 export function createAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://ppuuyzsyroexgoluabon.supabase.co";
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.NODE_ENV !== "test") {
-    console.warn(
-      "[Supabase Admin] Warning: SUPABASE_SERVICE_ROLE_KEY is not configured in .env.local. " +
-      "Privileged operations requiring administrative bypass (e.g., auth.admin.createUser) will fail or fall back to anon permissions."
-    );
-  }
+  const supabaseUrl =
+    process.env.NEXT_PUBLIC_SUPABASE_URL || "https://ppuuyzsyroexgoluabon.supabase.co";
+  const serviceRoleKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    "";
 
   return createSupabaseClient(supabaseUrl, serviceRoleKey, {
     auth: {
@@ -23,3 +21,14 @@ export function createAdminClient() {
   });
 }
 
+/**
+ * Preferred DB client for Pinto Agri-Hub Server Actions:
+ * Uses the Service Role client when configured, otherwise uses the authenticated
+ * admin user's Supabase SSR session so RLS admin policies work seamlessly.
+ */
+export async function getAdminDbClient() {
+  if (hasServiceRoleKey()) {
+    return createAdminClient();
+  }
+  return await createClient();
+}

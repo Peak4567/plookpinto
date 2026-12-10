@@ -3,7 +3,8 @@ import { Link, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
-import { loginStart } from '../../../lib/authFlow';
+// [OTP DISABLED TEMPORARILY] import { loginStart } from '../../../lib/authFlow';
+import { loginDirect } from '../../../lib/authFlow';
 import { toThaiMessage } from '../../../lib/errors';
 import { purgeLegacySessionKeys } from '../../../lib/secureStorage';
 
@@ -33,6 +34,12 @@ export default function LoginScreen() {
     loadingRef.current = true;
     setLoading(true);
     try {
+      const profile = await loginDirect({ identifier: identifier.trim(), password });
+      setPassword('');
+      setSessionFromFlow(profile);
+      router.replace('/home');
+
+      /* [OTP DISABLED TEMPORARILY] Original OTP login flow:
       const result = await loginStart({ identifier: identifier.trim(), password });
       setPassword('');
 
@@ -57,6 +64,7 @@ export default function LoginScreen() {
           masked_email: result.masked_email,
         },
       });
+      */
     } catch (error) {
       Alert.alert('ล้มเหลว', toThaiMessage(error));
     } finally {
@@ -161,11 +169,13 @@ export default function LoginScreen() {
         </View>
 
         <View className="items-center mt-6">
+          {/* [OTP DISABLED TEMPORARILY] กู้คืนรหัสผ่านต้องใช้รหัส OTP ทางอีเมล
           <Link href="/login/forgot-password" asChild>
             <TouchableOpacity className="mb-4" accessibilityRole="link">
               <Text className="text-small font-kanit-medium text-brand">ลืมรหัสผ่าน?</Text>
             </TouchableOpacity>
           </Link>
+          */}
 
           <View className="flex-row items-center">
             <Text className="text-small font-kanit-medium text-ink-3">ยังไม่มีบัญชี? </Text>

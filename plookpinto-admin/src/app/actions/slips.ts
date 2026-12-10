@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { type PaymentSlipRecord, evaluateSlipAmountMatch } from "@/lib/slips/types";
+import { getAdminDbClient } from "@/lib/supabase/admin";
+import { type PaymentSlipRecord } from "@/lib/slips/types";
 
 export async function getPaymentSlips(): Promise<{
   data: PaymentSlipRecord[];
@@ -12,7 +12,6 @@ export async function getPaymentSlips(): Promise<{
   try {
     const supabase = await createClient();
 
-    // Query live pending payment orders
     const { data: dbOrders, error } = await supabase
       .from("orders")
       .select("id, order_no, total_amount, payment_method, status, created_at, user_id, order_items(*)")
@@ -20,7 +19,6 @@ export async function getPaymentSlips(): Promise<{
       .order("id", { ascending: false });
 
     if (error) {
-      console.error("Failed to fetch pending payment slips from Supabase:", error.message);
       return { data: [], error: error.message };
     }
 
@@ -28,7 +26,6 @@ export async function getPaymentSlips(): Promise<{
       return { data: [], error: null };
     }
 
-    // Query users for buyer names
     const userIds = dbOrders.map((o) => o.user_id).filter(Boolean);
     const { data: dbUsers } = await supabase
       .from("users")
@@ -43,11 +40,14 @@ export async function getPaymentSlips(): Promise<{
 
     const liveSlips: PaymentSlipRecord[] = dbOrders.map((o: any) => {
       const orderAmount = parseFloat(o.total_amount || "0") || 0;
-      const buyerInfo = userMap.get(o.user_id) || { name: `ผู้ซื้อ #${o.user_id || o.id}`, phone: "-" };
+      const buyerInfo = userMap.get(o.user_id) || {
+        name: `Customer #${o.user_id || o.id}`,
+        phone: "-",
+      };
       const items = (o.order_items || []).map((item: any) => ({
-        name: item.product_name || "ผลผลิตเกษตร",
+        name: item.product_name || "Fresh Produce",
         quantity: item.qty || 1,
-        unit: "กก.",
+        unit: "unit",
         price: parseFloat(item.price || "0"),
       }));
 
@@ -57,32 +57,37 @@ export async function getPaymentSlips(): Promise<{
         order_code: o.order_no || `#PT-26-${String(o.id).padStart(6, "0")}`,
         buyer_name: buyerInfo.name,
         buyer_phone: buyerInfo.phone,
-        bank_name: o.payment_method === "promptpay" ? "PromptPay" : "กสิกรไทย",
+        bank_name: o.payment_method === "promptpay" ? "PromptPay" : "KBank",
         transfer_amount: orderAmount,
         order_amount: orderAmount,
-        transfer_time: o.created_at ? new Date(o.created_at).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "วันนี้",
+        transfer_time: o.created_at
+          ? new Date(o.created_at).toLocaleTimeString("en-US", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "Today",
         status: "pending",
-        items: items.length > 0 ? items : [{ name: "ผลผลิตตามรายการสั่งซื้อ", quantity: 1, unit: "ชุด", price: orderAmount }],
+        items:
+          items.length > 0
+            ? items
+            : [{ name: "Order Items", quantity: 1, unit: "set", price: orderAmount }],
       };
     });
 
     return { data: liveSlips, error: null };
   } catch (err: any) {
-    console.error("Unexpected error fetching payment slips:", err);
-    return { data: [], error: err.message || "Failed to load payment slips" };
+    return { data: [], error: err?.message || "Failed to load payment slips" };
   }
 }
-
 
 export async function confirmSlipPayment(
   orderId: number,
   amount: number
 ): Promise<{ success: boolean; error: string | null }> {
   try {
-    const adminClient = createAdminClient();
+    const db = await getAdminDbClient();
 
-    // Try confirm_payment RPC or direct update
-    const { error: rpcError } = await adminClient.rpc("confirm_payment", {
+    const { error: rpcError } = await db.rpc("confirm_payment", {
       p_order_id: orderId,
       p_amount: amount,
       p_source: "admin_slip_verification",
@@ -90,14 +95,18 @@ export async function confirmSlipPayment(
     });
 
     if (rpcError) {
-      // Fallback direct order update
-      await adminClient.from("orders").update({ status: "paid" }).eq("id", orderId);
+      const { error: updErr } = await db
+        .from("orders")
+        .update({ status: "paid" })
+        .eq("id", orderId);
+      if (updErr) return { success: false, error: updErr.message };
     }
 
     revalidatePath("/slips");
+    revalidatePath("/orders");
     return { success: true, error: null };
   } catch (err: any) {
-    return { success: false, error: err.message || "Failed to confirm payment" };
+    return { success: false, error: err?.message || "Failed to confirm payment" };
   }
 }
 
@@ -106,16 +115,19 @@ export async function rejectSlipPayment(
   reason: string
 ): Promise<{ success: boolean; error: string | null }> {
   try {
-    const adminClient = createAdminClient();
+    const db = await getAdminDbClient();
 
-    await adminClient
+    const { error } = await db
       .from("orders")
       .update({ status: "cancelled", cancel_reason: reason })
       .eq("id", orderId);
 
+    if (error) return { success: false, error: error.message };
+
     revalidatePath("/slips");
+    revalidatePath("/orders");
     return { success: true, error: null };
   } catch (err: any) {
-    return { success: false, error: err.message || "Failed to reject slip" };
+    return { success: false, error: err?.message || "Failed to reject slip" };
   }
 }

@@ -10,15 +10,12 @@ import {
 
 describe("Finance, Cold-Chain Telemetry & Payout Logic", () => {
   it("detects temperature breach when sensor reading is out of bounds", () => {
-    // 4°C vehicle allows 1.0 to 5.0
     assert.equal(isTemperatureBreached("Cold-chain 4°C", 4.2), false);
     assert.equal(isTemperatureBreached("Cold-chain 4°C", 5.8), true);
 
-    // 10°C vehicle allows 8.0 to 12.0
     assert.equal(isTemperatureBreached("Cold-chain 10°C", 11.6), false);
     assert.equal(isTemperatureBreached("Cold-chain 10°C", 12.5), true);
 
-    // Ambient / Kerry has null temp and never breaches
     assert.equal(isTemperatureBreached("Kerry Express", null), false);
   });
 
@@ -46,17 +43,17 @@ describe("Finance, Cold-Chain Telemetry & Payout Logic", () => {
     const batches: PayoutBatch[] = [
       {
         id: "#44",
-        cycle_name: "รอบ #44 · 30 ต.ค. 2026",
+        cycle_name: "Batch #44 · Oct 30, 2026",
         farm_count: 58,
         total_amount: 1245000,
-        status: "รออนุมัติ",
+        status: "Pending Approval",
       },
     ];
 
     const csv = generateAccountingCsv(summary, batches);
     assert.match(csv, /Pinto Agri-Hub Accounting Summary/);
     assert.match(csv, /4892400/);
-    assert.match(csv, /รอบ #44 · 30 ต.ค. 2026/);
-    assert.match(csv, /รออนุมัติ/);
+    assert.match(csv, /Batch #44 · Oct 30, 2026/);
+    assert.match(csv, /Pending Approval/);
   });
 });

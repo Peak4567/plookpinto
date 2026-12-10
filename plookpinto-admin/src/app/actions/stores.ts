@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getAdminDbClient } from "@/lib/supabase/admin";
 import { type FarmStore, type StoreOperatingStatus } from "@/lib/stores/types";
 
 export async function getFarmStores(): Promise<{ data: FarmStore[]; error: string | null }> {
@@ -15,7 +15,6 @@ export async function getFarmStores(): Promise<{ data: FarmStore[]; error: strin
       .order("id", { ascending: false });
 
     if (error) {
-      console.error("Failed to fetch live farm stores from Supabase:", error.message);
       return { data: [], error: error.message };
     }
 
@@ -23,38 +22,35 @@ export async function getFarmStores(): Promise<{ data: FarmStore[]; error: strin
       return { data: [], error: null };
     }
 
-    // Query products to determine products count per shop
-    const { data: dbProducts } = await supabase
-      .from("products")
-      .select("id, added_by");
-
+    const { data: dbProducts } = await supabase.from("products").select("id, added_by");
     const productCount = (dbProducts || []).length;
 
     const liveStores: FarmStore[] = dbShops.map((s, idx) => {
-      const initials = (s.shop_name || "สวน").substring(0, 2);
+      const initials = (s.shop_name || "FM").substring(0, 2).toUpperCase();
       const isApproved = s.status === "approved";
-      const status: StoreOperatingStatus = isApproved ? "เปิดจำหน่าย" : "พักสวนชั่วคราว (รอฤดู)";
+      const status: StoreOperatingStatus = isApproved ? "Open" : "Paused";
       const isFairTrade = idx % 2 === 0;
 
       return {
         id: s.id,
         name: s.shop_name,
         initials,
-        location: s.address || "อ.แม่ริม จ.เชียงใหม่",
+        location: s.address || "School Farm Network",
         product_count: Math.max(1, Math.floor(productCount / (dbShops.length || 1))),
         commission_rate: isFairTrade ? 8 : 10,
         is_fair_trade: isFairTrade,
-        certifications: idx % 2 === 0 ? ["Organic Thailand", "GAP"] : ["มาตรฐาน GAP"],
+        certifications: idx % 2 === 0 ? ["Organic", "GAP"] : ["GAP Standard"],
         status,
-        avatar_bg: idx % 3 === 0 ? "bg-emerald-100" : idx % 2 === 0 ? "bg-amber-100" : "bg-sky-100",
-        avatar_text: idx % 3 === 0 ? "text-emerald-800" : idx % 2 === 0 ? "text-amber-800" : "text-sky-800",
+        avatar_bg:
+          idx % 3 === 0 ? "bg-[#E8F5E9]" : idx % 2 === 0 ? "bg-[#FEF3C7]" : "bg-[#DBEAFE]",
+        avatar_text:
+          idx % 3 === 0 ? "text-[#1B5E20]" : idx % 2 === 0 ? "text-[#B45309]" : "text-[#1D4ED8]",
       };
     });
 
     return { data: liveStores, error: null };
   } catch (err: any) {
-    console.error("Unexpected error fetching farm stores:", err);
-    return { data: [], error: err.message || "Failed to load farm stores" };
+    return { data: [], error: err?.message || "Failed to load stores" };
   }
 }
 
@@ -66,10 +62,13 @@ export async function updateFarmStore(
   }
 ): Promise<{ success: boolean; error: string | null }> {
   try {
-    const adminClient = createAdminClient();
+    const db = await getAdminDbClient();
+    const dbStatus =
+      updates.status === "Open" || (updates.status as string) === "เปิดจำหน่าย"
+        ? "approved"
+        : "suspended";
 
-    const dbStatus = updates.status === "เปิดจำหน่าย" ? "approved" : "suspended";
-    const { error: updateError } = await adminClient
+    const { error: updateError } = await db
       .from("shops")
       .update({ status: dbStatus })
       .eq("id", storeId);
@@ -81,7 +80,6 @@ export async function updateFarmStore(
     revalidatePath("/stores");
     return { success: true, error: null };
   } catch (err: any) {
-    return { success: false, error: err.message || "Failed to update store" };
+    return { success: false, error: err?.message || "Failed to update store" };
   }
 }
-

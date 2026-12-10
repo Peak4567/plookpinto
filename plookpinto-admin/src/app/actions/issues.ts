@@ -33,7 +33,6 @@ export async function getIssues(): Promise<{
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("[getIssues] query error:", error);
       return { data: [], error: error.message };
     }
 
@@ -41,7 +40,6 @@ export async function getIssues(): Promise<{
       return { data: [], error: null };
     }
 
-    // Fetch related users & shops
     const userIds = Array.from(new Set(tickets.map((t) => t.user_id).filter(Boolean)));
     const [{ data: users }, { data: shops }] = await Promise.all([
       supabase.from("users").select("id, username, first_name, last_name").in("id", userIds),
@@ -57,29 +55,29 @@ export async function getIssues(): Promise<{
       const customerName =
         [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
         user?.username ||
-        `ผู้ใช้ #${t.user_id}`;
+        `User #${t.user_id}`;
       const farmName = shop?.shop_name || "-";
 
-      let urgency: IssueUrgency = "กลาง";
-      if (t.type === "urgent" || t.type === "high" || t.type === "สูง") urgency = "สูง";
-      else if (t.type === "low" || t.type === "ต่ำ") urgency = "ต่ำ";
+      let urgency: IssueUrgency = "Medium";
+      if (t.type === "urgent" || t.type === "high" || t.type === "สูง") urgency = "High";
+      else if (t.type === "low" || t.type === "ต่ำ") urgency = "Low";
 
-      let status: IssueStatus = "เปิดอยู่";
+      let status: IssueStatus = "Open";
       if (t.status === "resolved" || t.status === "closed" || t.status === "ปิดแล้ว") {
-        status = "ปิดแล้ว";
+        status = "Resolved";
       } else if (t.status === "in_progress" || t.status === "กำลังดำเนินการ") {
-        status = "กำลังดำเนินการ";
+        status = "In Progress";
       }
 
       return {
         id: t.ticket_no || `#IS-${t.id}`,
-        title: t.subject || "แจ้งปัญหาผลผลิตและบริการ",
+        title: t.subject || "Produce Quality / Order Claim",
         customer_name: customerName,
         farm_name: farmName,
         order_id: t.order_id ? `ORD-${t.order_id}` : "-",
         urgency,
         status,
-        created_at: t.created_at ? new Date(t.created_at).toLocaleString("th-TH") : "-",
+        created_at: t.created_at ? new Date(t.created_at).toLocaleString("en-US") : "-",
         evidence_images: [],
         description: t.message || "",
         resolution_note: t.admin_note || undefined,
@@ -88,8 +86,7 @@ export async function getIssues(): Promise<{
 
     return { data: mapped, error: null };
   } catch (err: any) {
-    console.error("[getIssues] exception:", err);
-    return { data: [], error: err?.message || "ไม่สามารถโหลดข้อมูลแจ้งปัญหาได้" };
+    return { data: [], error: err?.message || "Failed to load issue claims" };
   }
 }
 
@@ -105,7 +102,6 @@ export async function getIssueKpis(): Promise<{
       .select("status, created_at");
 
     if (error) {
-      console.error("[getIssueKpis] query error:", error);
       return {
         data: {
           open_count: 0,
@@ -120,9 +116,7 @@ export async function getIssueKpis(): Promise<{
     }
 
     const items = tickets || [];
-    const openCount = items.filter(
-      (i) => i.status === "open" || i.status === "เปิดอยู่"
-    ).length;
+    const openCount = items.filter((i) => i.status === "open" || i.status === "เปิดอยู่").length;
     const inProgressCount = items.filter(
       (i) => i.status === "in_progress" || i.status === "กำลังดำเนินการ"
     ).length;
@@ -142,7 +136,6 @@ export async function getIssueKpis(): Promise<{
       error: null,
     };
   } catch (err: any) {
-    console.error("[getIssueKpis] exception:", err);
     return {
       data: {
         open_count: 0,
@@ -152,7 +145,7 @@ export async function getIssueKpis(): Promise<{
         satisfaction_score: 5.0,
         satisfaction_delta: "+0.0",
       },
-      error: err?.message || "ไม่สามารถคำนวณ KPI ได้",
+      error: err?.message || "Failed to compute issue KPIs",
     };
   }
 }
@@ -166,16 +159,13 @@ export async function resolveIssueAction(
     const supabase = await createClient();
 
     const dbStatus =
-      newStatus === "ปิดแล้ว"
+      newStatus === "Resolved" || (newStatus as string) === "ปิดแล้ว"
         ? "resolved"
-        : newStatus === "กำลังดำเนินการ"
+        : newStatus === "In Progress" || (newStatus as string) === "กำลังดำเนินการ"
         ? "in_progress"
         : "open";
 
-    const cleanNumericId = parseInt(
-      issueId.replace("#IS-", "").replace("IS-", ""),
-      10
-    );
+    const cleanNumericId = parseInt(issueId.replace("#IS-", "").replace("IS-", ""), 10);
 
     let query = supabase
       .from("tickets")
@@ -192,14 +182,12 @@ export async function resolveIssueAction(
 
     const { error } = await query;
     if (error) {
-      console.error("[resolveIssueAction] update error:", error);
       return { success: false, error: error.message };
     }
 
     revalidatePath("/chat/issues");
     return { success: true, error: null };
   } catch (err: any) {
-    console.error("[resolveIssueAction] exception:", err);
-    return { success: false, error: err?.message || "อัปเดตสถานะปัญหาไม่สำเร็จ" };
+    return { success: false, error: err?.message || "Failed to update ticket status" };
   }
 }

@@ -14,11 +14,11 @@ import {
   X,
   ArrowUpRight,
   ChevronDown,
-  Check,
   Settings,
   Sparkles,
   LogOut,
   PanelLeft,
+  Leaf,
 } from "lucide-react";
 import {
   searchPlatform,
@@ -39,89 +39,63 @@ export interface NotificationItem {
   unread: boolean;
 }
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "notif-1",
-    title: "อุณหภูมิเกินเกณฑ์ (LOG-8814)",
-    detail: "รถขนส่งสมาร์ทฟาร์ม สุพรรณบุรี อุณหภูมิขึ้นสูง 11.6°C (เกณฑ์ ≤ 10°C)",
-    time: "5 นาทีที่แล้ว",
-    href: "/reports",
-    type: "critical",
-    unread: true,
-  },
-  {
-    id: "notif-2",
-    title: "สลิปโอนเงินรอตรวจสอบ 5 รายการ",
-    detail: "คำสั่งซื้อ ORD-2026-0901 มียอดโอน ฿3,200 แนบสลิปใหม่รอเจ้าหน้าที่ยืนยัน",
-    time: "15 นาทีที่แล้ว",
-    href: "/slips",
-    type: "warning",
-    unread: true,
-  },
-  {
-    id: "notif-3",
-    title: "คำร้องเคลมผลผลิตใหม่ (#IS-2061)",
-    detail: "โรงแรมริมปิง แจ้งเมลอนมีรอยช้ำเกินเกณฑ์ 5% ขออนุมัติคืนเงิน Escrow",
-    time: "30 นาทีที่แล้ว",
-    href: "/chat/issues",
-    type: "critical",
-    unread: true,
-  },
-];
-
 const DEFAULT_RECENT_SEARCHES: string[] = [
-  "ตรวจสลิป",
-  "ตรวจสอบฟาร์ม",
-  "คำสั่งซื้อ",
-  "เมลอนฮิโกะ",
+  "Wallet & Gateways",
+  "Shop Review",
+  "Orders",
+  "Users",
 ];
 
 export function Header() {
   const router = useRouter();
   const { isCollapsed, toggleSidebar } = useSidebar();
 
-  // Notifications state
-  const [notifications, setNotifications] =
-    useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
 
-  // Search state
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
-  const [recentSearches, setRecentSearches] =
-    useState<string[]>(DEFAULT_RECENT_SEARCHES);
+  const [recentSearches, setRecentSearches] = useState<string[]>(DEFAULT_RECENT_SEARCHES);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Profile dropdown state
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("plookpinto@admin.com");
   const profileRef = useRef<HTMLDivElement>(null);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
   const searchResults = searchPlatform(searchQuery);
 
-  // Fetch live notifications from Supabase
   useEffect(() => {
-    getLiveHeaderNotifications().then((res) => {
-      if (res.data && res.data.length > 0) {
-        setNotifications(res.data);
-      }
-    });
+    getLiveHeaderNotifications()
+      .then((res) => {
+        if (res.data) {
+          setNotifications(res.data);
+        }
+      })
+      .catch(() => {});
+
+    const supabase = createClient();
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (data?.user?.email) {
+          setAdminEmail(data.user.email);
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  // Global notification listener
   useEffect(() => {
     const handleGlobalOpen = () => {
       setIsNotifOpen((prev) => !prev);
     };
     window.addEventListener("open-notifications", handleGlobalOpen);
-    return () =>
-      window.removeEventListener("open-notifications", handleGlobalOpen);
+    return () => window.removeEventListener("open-notifications", handleGlobalOpen);
   }, []);
 
-  // Global ⌘K / Ctrl+K keyboard shortcut
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -134,25 +108,15 @@ export function Header() {
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
   }, []);
 
-  // Click outside listener for all dropdowns
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (
-        notifRef.current &&
-        !notifRef.current.contains(event.target as Node)
-      ) {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
         setIsNotifOpen(false);
       }
-      if (
-        searchContainerRef.current &&
-        !searchContainerRef.current.contains(event.target as Node)
-      ) {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
         setIsSearchOpen(false);
       }
-      if (
-        profileRef.current &&
-        !profileRef.current.contains(event.target as Node)
-      ) {
+      if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
         setIsProfileOpen(false);
       }
     }
@@ -201,17 +165,12 @@ export function Header() {
       }
       return;
     }
-
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setSelectedIndex((prev) =>
-        prev < searchResults.length - 1 ? prev + 1 : 0
-      );
+      setSelectedIndex((prev) => (prev < searchResults.length - 1 ? prev + 1 : 0));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setSelectedIndex((prev) =>
-        prev > 0 ? prev - 1 : searchResults.length - 1
-      );
+      setSelectedIndex((prev) => (prev > 0 ? prev - 1 : searchResults.length - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (selectedIndex >= 0 && selectedIndex < searchResults.length) {
@@ -227,31 +186,40 @@ export function Header() {
   };
 
   return (
-    <header className="h-16 px-6 bg-[#151515] border-b border-[#2A2A2A] flex items-center justify-between shrink-0 relative z-30 transition-colors shadow-none select-none">
-      {/* Left: Brand Emblem + Title + Sidebar Collapse Toggle */}
+    <header
+      className="h-16 px-6 border-b border-[#E5EAE5] flex items-center justify-between shrink-0 relative z-30 select-none"
+      style={{
+        background: "linear-gradient(90deg, #FFFFFF 0%, #FFF7FA 55%, #F2FBF3 100%)",
+      }}
+    >
+      {/* Left: Brand Emblem + Title + Sidebar Collapse */}
       <div className="flex items-center gap-3 sm:gap-4">
-        <Link href="/" className="flex items-center gap-3 group select-none">
-          <div className="w-8 h-8 rounded-lg bg-[#45B887]/20 border border-[#45B887]/40 flex items-center justify-center text-[#45B887] font-bold text-lg group-hover:bg-[#45B887]/30 transition shadow-none">
-            P
+        <Link href="/" className="flex items-center gap-2.5 group select-none">
+          <div className="w-9 h-9 rounded-xl bg-[#2E7D32] text-white flex items-center justify-center shadow-sm group-hover:bg-[#1B5E20] transition">
+            <Leaf className="w-5 h-5" />
           </div>
-          <span className="text-base font-bold text-[#F5F5F5] tracking-wide">
-            Pinto Agri-Hub
-          </span>
+          <div>
+            <div className="text-sm font-bold text-[#1B5E20] leading-tight tracking-tight">
+              Pinto Agri-Hub
+            </div>
+            <div className="text-[10px] font-medium text-[#666666] leading-tight">
+              PlookPinto Admin Console
+            </div>
+          </div>
         </Link>
 
-        {/* Sidebar Collapse Toggle Button */}
         <button
           type="button"
           onClick={toggleSidebar}
-          aria-label={isCollapsed ? "ขยายแถบเมนู (Expand Sidebar)" : "พับแถบเมนู (Collapse Sidebar)"}
-          className="p-1.5 sm:p-2 rounded-xl bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] hover:text-[#F5F5F5] border border-[#2A2A2A] transition cursor-pointer select-none shadow-none ml-1"
-          title={isCollapsed ? "ขยายแถบเมนู (Expand)" : "พับแถบเมนู (Collapse)"}
+          aria-label={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+          className="p-2 rounded-xl bg-white hover:bg-[#E8F5E9] text-[#424242] hover:text-[#2E7D32] border border-[#E5EAE5] transition cursor-pointer ml-1"
+          title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
         >
           <PanelLeft className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Center/Right: Flat Search Input Box matching Image 2 */}
+      {/* Right: Search + Notifications + Profile */}
       <div className="flex items-center gap-3">
         <div
           ref={searchContainerRef}
@@ -260,17 +228,17 @@ export function Header() {
           }`}
         >
           <div
-            className={`flex items-center w-full px-3.5 py-1.5 border transition-all rounded-xl shadow-none ${
+            className={`flex items-center w-full px-3.5 py-2 border transition-all rounded-xl ${
               isSearchOpen
-                ? "bg-white dark:bg-[#202020] border-slate-300 dark:border-white/20"
-                : "bg-slate-100 dark:bg-[#202020] hover:bg-slate-200/60 dark:hover:bg-[#303030] border-slate-200 dark:border-[#2A2A2A]"
+                ? "bg-white border-[#2E7D32] ring-2 ring-[#2E7D32]/10"
+                : "bg-white/90 hover:bg-white border-[#E5EAE5]"
             }`}
           >
-            <Search className="w-4 h-4 text-slate-400 shrink-0 mr-2.5" />
+            <Search className="w-4 h-4 text-[#2E7D32] shrink-0 mr-2.5" />
             <input
               ref={searchInputRef}
               type="text"
-              placeholder="Search... ⌘K"
+              placeholder="Search pages, orders, stores... ⌘K"
               value={searchQuery}
               onFocus={() => {
                 setIsSearchOpen(true);
@@ -282,7 +250,7 @@ export function Header() {
                 setSelectedIndex(-1);
               }}
               onKeyDown={handleKeyDown}
-              className="w-full text-xs text-slate-800 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 bg-transparent focus:outline-none"
+              className="w-full text-xs text-[#1F1F1F] placeholder-[#9E9E9E] bg-transparent focus:outline-none"
             />
             {searchQuery ? (
               <button
@@ -292,25 +260,23 @@ export function Header() {
                   setSelectedIndex(-1);
                   searchInputRef.current?.focus();
                 }}
-                className="w-4 h-4 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center shrink-0 transition"
+                className="w-4 h-4 rounded-full text-[#666666] hover:text-[#1F1F1F] flex items-center justify-center shrink-0 transition"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             ) : (
-              <kbd className="hidden md:inline-flex items-center text-[10px] bg-slate-200 dark:bg-white/10 border border-slate-300 dark:border-white/10 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded font-mono font-medium shadow-none">
+              <kbd className="hidden md:inline-flex items-center text-[10px] bg-[#F6F6F6] border border-[#E5EAE5] text-[#666666] px-1.5 py-0.5 rounded font-mono font-medium">
                 ⌘K
               </kbd>
             )}
           </div>
 
-          {/* Autocomplete Dropdown - Flat Layer 2 Surface (#191919) */}
           {isSearchOpen && (
-            <div className="absolute left-0 top-full mt-1.5 w-full bg-white dark:bg-[#191919] border border-slate-200 dark:border-[#2A2A2A] rounded-2xl shadow-none overflow-hidden animate-in fade-in duration-100 z-50">
-              {/* Suggestions List */}
+            <div className="absolute left-0 top-full mt-1.5 w-full bg-white border border-[#E5EAE5] rounded-2xl shadow-lg overflow-hidden z-50">
               <div className="py-1.5 max-h-[380px] overflow-y-auto">
                 {searchResults.length === 0 ? (
-                  <div className="px-4 py-5 text-center text-xs text-slate-400 dark:text-slate-500">
-                    ไม่พบคำค้นหาที่ตรงกับ &ldquo;{searchQuery}&rdquo;
+                  <div className="px-4 py-5 text-center text-xs text-[#666666]">
+                    No results found for &ldquo;{searchQuery}&rdquo;
                   </div>
                 ) : (
                   searchResults.map((item, index) => {
@@ -322,35 +288,27 @@ export function Header() {
                         key={item.id}
                         onMouseEnter={() => setSelectedIndex(index)}
                         onClick={() => handleSelectSearchResult(item)}
-                        className={`px-3.5 py-2 flex items-center justify-between cursor-pointer transition-colors ${
-                          isSelected
-                            ? "bg-slate-100 dark:bg-[#303030]"
-                            : "hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                        className={`px-3.5 py-2.5 flex items-center justify-between cursor-pointer transition-colors ${
+                          isSelected ? "bg-[#E8F5E9]" : "hover:bg-[#F6F6F6]"
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0 pr-2">
                           <Search
                             className={`w-3.5 h-3.5 shrink-0 ${
-                              isSelected
-                                ? "text-emerald-500 dark:text-emerald-400"
-                                : "text-slate-400"
+                              isSelected ? "text-[#2E7D32]" : "text-[#9E9E9E]"
                             }`}
                           />
                           <div className="min-w-0 truncate">
                             <span className="text-xs leading-normal">
                               {parts.before && (
-                                <span className="font-normal text-slate-600 dark:text-slate-400">
+                                <span className="font-normal text-[#424242]">
                                   {parts.before}
                                 </span>
                               )}
-                              <span className="font-bold text-slate-900 dark:text-white">
-                                {parts.match}
-                              </span>
-                              <span className="font-semibold text-slate-800 dark:text-slate-300">
-                                {parts.after}
-                              </span>
+                              <span className="font-bold text-[#1B5E20]">{parts.match}</span>
+                              <span className="font-semibold text-[#1F1F1F]">{parts.after}</span>
                             </span>
-                            <span className="text-[11px] text-slate-400 dark:text-slate-500 block truncate">
+                            <span className="text-[11px] text-[#666666] block truncate">
                               {item.subtitle}
                             </span>
                           </div>
@@ -359,21 +317,19 @@ export function Header() {
                         <div className="shrink-0 flex items-center gap-2">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              item.category === "เมนูระบบ"
-                                ? "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300"
-                                : item.category === "ตรวจสอบ"
-                                ? "bg-amber-500/15 text-amber-500 dark:text-amber-400 border border-amber-500/30"
-                                : "bg-sky-500/15 text-sky-500 dark:text-sky-400 border border-sky-500/30"
+                              item.category === "Navigation"
+                                ? "bg-[#E8F5E9] text-[#1B5E20]"
+                                : item.category === "Review"
+                                ? "bg-[#FEF3C7] text-[#B45309]"
+                                : "bg-[#DBEAFE] text-[#1D4ED8]"
                             }`}
                           >
                             {item.category}
                           </span>
                           <ArrowUpRight
                             className={`w-3.5 h-3.5 ${
-                              isSelected
-                                ? "text-emerald-500 dark:text-emerald-400 opacity-100"
-                                : "text-slate-300 dark:text-slate-600 opacity-0 group-hover:opacity-100"
-                            } transition`}
+                              isSelected ? "text-[#2E7D32] opacity-100" : "text-[#9E9E9E] opacity-40"
+                            }`}
                           />
                         </div>
                       </div>
@@ -382,12 +338,11 @@ export function Header() {
                 )}
               </div>
 
-              {/* Recent Searches */}
               {!searchQuery && recentSearches.length > 0 && (
-                <div className="p-3 bg-slate-50 dark:bg-[#202020] border-t border-slate-200 dark:border-[#2A2A2A]">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <Clock className="w-3 h-3 text-slate-400" />
-                    <span>คำค้นหาล่าสุด</span>
+                <div className="p-3 bg-[#F6F6F6] border-t border-[#EEEEEE]">
+                  <div className="text-[10px] font-bold text-[#666666] uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <Clock className="w-3 h-3" />
+                    <span>Recent Searches</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {recentSearches.map((term, i) => (
@@ -397,13 +352,13 @@ export function Header() {
                           setSearchQuery(term);
                           searchInputRef.current?.focus();
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-white dark:bg-[#303030] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-emerald-500 hover:text-emerald-500 dark:hover:text-emerald-400 cursor-pointer shadow-none transition"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] bg-white border border-[#E5EAE5] text-[#424242] hover:border-[#2E7D32] hover:text-[#2E7D32] cursor-pointer transition"
                       >
                         <span>{term}</span>
                         <button
                           type="button"
                           onClick={(e) => handleRemoveRecent(e, term)}
-                          className="hover:text-rose-500 dark:hover:text-rose-400 p-0.5 rounded-full"
+                          className="hover:text-[#D92D20] p-0.5 rounded-full"
                         >
                           <X className="w-2.5 h-2.5" />
                         </button>
@@ -413,66 +368,43 @@ export function Header() {
                 </div>
               )}
 
-              {/* Keyboard Navigation Helper */}
-              <div className="px-3.5 py-2 bg-slate-50 dark:bg-[#151515] border-t border-slate-200 dark:border-[#2A2A2A] flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
-                <span>
-                  ใช้แป้นพิมพ์{" "}
-                  <kbd className="px-1 py-0.5 bg-white dark:bg-[#202020] border border-slate-200 dark:border-slate-700 rounded font-mono">
-                    ↑
-                  </kbd>{" "}
-                  <kbd className="px-1 py-0.5 bg-white dark:bg-[#202020] border border-slate-200 dark:border-slate-700 rounded font-mono">
-                    ↓
-                  </kbd>
-                </span>
-                <span>
-                  กด{" "}
-                  <kbd className="px-1 py-0.5 bg-white dark:bg-[#202020] border border-slate-200 dark:border-slate-700 rounded font-mono">
-                    Enter
-                  </kbd>{" "}
-                  เปิด •{" "}
-                  <kbd className="px-1 py-0.5 bg-white dark:bg-[#202020] border border-slate-200 dark:border-slate-700 rounded font-mono">
-                    Esc
-                  </kbd>{" "}
-                  ปิด
-                </span>
+              <div className="px-3.5 py-2 bg-white border-t border-[#EEEEEE] flex items-center justify-between text-[10px] text-[#666666]">
+                <span>Use ↑ ↓ keys to navigate</span>
+                <span>Enter to open · Esc to close</span>
               </div>
             </div>
           )}
         </div>
 
-        {/* Right Controls matching Image 2 */}
+        {/* Notifications + Profile */}
         <div className="flex items-center gap-2 sm:gap-2.5">
-          {/* Notification Button with red unread badge 1 */}
           <div className="relative" ref={notifRef}>
             <button
               type="button"
               onClick={() => setIsNotifOpen((prev) => !prev)}
-              className={`relative p-2 rounded-xl border transition cursor-pointer select-none shadow-none ${
+              className={`relative p-2 rounded-xl border transition cursor-pointer ${
                 isNotifOpen
-                  ? "bg-emerald-50 dark:bg-white/10 border-emerald-300 dark:border-white/20 text-emerald-700 dark:text-white"
-                  : "bg-slate-50 dark:bg-[#202020] border-slate-200 dark:border-[#2A2A2A] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#303030]"
+                  ? "bg-[#E8F5E9] border-[#C8E6C9] text-[#2E7D32]"
+                  : "bg-white border-[#E5EAE5] text-[#424242] hover:bg-[#E8F5E9] hover:text-[#2E7D32]"
               }`}
-              title="การแจ้งเตือน"
+              title="Notifications"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center font-bold shadow-none">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#D92D20] text-white text-[9px] flex items-center justify-center font-bold">
                   {unreadCount}
                 </span>
               )}
             </button>
 
             {isNotifOpen && (
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#191919] rounded-2xl shadow-none border border-slate-200 dark:border-[#2A2A2A] overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150">
-                {/* Notification Panel Header */}
-                <div className="p-3.5 border-b border-slate-100 dark:border-[#2A2A2A] bg-slate-50 dark:bg-[#202020] flex items-center justify-between">
+              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-lg border border-[#E5EAE5] overflow-hidden z-50">
+                <div className="p-3.5 border-b border-[#EEEEEE] bg-[#F6F6F6] flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-bold text-slate-800 dark:text-white">
-                      การแจ้งเตือนระบบ
-                    </h3>
+                    <h3 className="text-xs font-bold text-[#1F1F1F]">System Alerts</h3>
                     {unreadCount > 0 && (
-                      <span className="text-[10px] bg-rose-500/15 text-rose-500 dark:text-rose-400 font-bold px-2 py-0.5 rounded-full border border-rose-500/30">
-                        {unreadCount} ใหม่
+                      <span className="text-[10px] bg-[#FEECEB] text-[#D92D20] font-bold px-2 py-0.5 rounded-full border border-[#FECACA]">
+                        {unreadCount} new
                       </span>
                     )}
                   </div>
@@ -480,38 +412,35 @@ export function Header() {
                     <button
                       type="button"
                       onClick={handleMarkAllAsRead}
-                      className="text-[11px] text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 font-semibold flex items-center gap-1 hover:underline cursor-pointer"
+                      className="text-[11px] text-[#2E7D32] hover:text-[#1B5E20] font-semibold flex items-center gap-1 hover:underline cursor-pointer"
                     >
                       <CheckCheck className="w-3.5 h-3.5" />
-                      <span>อ่านทั้งหมด</span>
+                      <span>Mark all read</span>
                     </button>
                   )}
                 </div>
 
-                {/* Notification Items */}
-                <div className="max-h-[360px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+                <div className="max-h-[360px] overflow-y-auto divide-y divide-[#EEEEEE]">
                   {notifications.length === 0 ? (
-                    <div className="p-8 text-center text-xs text-slate-400 dark:text-slate-500">
-                      ไม่มีการแจ้งเตือนในขณะนี้
+                    <div className="p-8 text-center text-xs text-[#666666]">
+                      All caught up — no pending alerts right now.
                     </div>
                   ) : (
                     notifications.map((notif) => (
                       <div
                         key={notif.id}
                         onClick={() => handleSelectNotif(notif)}
-                        className={`p-3.5 hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors cursor-pointer flex items-start gap-3 relative ${
-                          notif.unread
-                            ? "bg-slate-50/50 dark:bg-white/[0.02]"
-                            : ""
+                        className={`p-3.5 hover:bg-[#F6F6F6] transition-colors cursor-pointer flex items-start gap-3 ${
+                          notif.unread ? "bg-[#E8F5E9]/35" : ""
                         }`}
                       >
                         <div
                           className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                             notif.type === "critical"
-                              ? "bg-rose-500/15 text-rose-500 dark:text-rose-400 border border-rose-500/30"
+                              ? "bg-[#FEECEB] text-[#D92D20] border border-[#FECACA]"
                               : notif.type === "warning"
-                              ? "bg-amber-500/15 text-amber-500 dark:text-amber-400 border border-amber-500/30"
-                              : "bg-sky-500/15 text-sky-500 dark:text-sky-400 border border-sky-500/30"
+                              ? "bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]"
+                              : "bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE]"
                           }`}
                         >
                           {notif.type === "critical" ? (
@@ -525,91 +454,77 @@ export function Header() {
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between mb-0.5">
-                            <h4
-                              className={`text-xs font-bold truncate ${
-                                notif.unread
-                                  ? "text-slate-900 dark:text-white"
-                                  : "text-slate-700 dark:text-slate-300"
-                              }`}
-                            >
+                            <h4 className="text-xs font-bold truncate text-[#1F1F1F]">
                               {notif.title}
                             </h4>
-                            <span className="text-[10px] text-slate-400 dark:text-slate-500 shrink-0 ml-2">
+                            <span className="text-[10px] text-[#666666] shrink-0 ml-2">
                               {notif.time}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                          <p className="text-[11px] text-[#666666] line-clamp-2 leading-relaxed">
                             {notif.detail}
                           </p>
                         </div>
 
                         {notif.unread && (
-                          <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1.5" />
+                          <span className="w-2 h-2 rounded-full bg-[#D92D20] shrink-0 mt-1.5" />
                         )}
                       </div>
                     ))
                   )}
                 </div>
 
-                {/* Footer */}
-                <div className="p-2.5 bg-slate-50 dark:bg-[#202020] border-t border-slate-100 dark:border-[#2A2A2A] text-center">
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
-                    คลิกที่รายการเพื่อเปิดหน้างานที่เกี่ยวข้อง
+                <div className="p-2.5 bg-[#F6F6F6] border-t border-[#EEEEEE] text-center">
+                  <span className="text-[10px] text-[#666666] font-medium">
+                    Click an alert to open the related module
                   </span>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Admin Profile Pill: PA Pinto Admin ∨ */}
           <div className="relative" ref={profileRef}>
             <button
               type="button"
               onClick={() => setIsProfileOpen((prev) => !prev)}
-              className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-full border border-slate-200 dark:border-[#2A2A2A] bg-slate-50 dark:bg-[#202020] hover:bg-slate-100 dark:hover:bg-[#303030] transition cursor-pointer select-none shadow-none"
+              className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-full border border-[#E5EAE5] bg-white hover:bg-[#E8F5E9] transition cursor-pointer"
             >
-              <div className="w-7 h-7 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-xs shrink-0">
+              <div className="w-7 h-7 rounded-full bg-[#E8F5E9] border border-[#C8E6C9] flex items-center justify-center text-[#1B5E20] font-bold text-xs shrink-0">
                 PA
               </div>
-              <span className="text-xs font-bold text-slate-800 dark:text-white hidden md:inline">
+              <span className="text-xs font-bold text-[#1F1F1F] hidden md:inline">
                 Pinto Admin
               </span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
+              <ChevronDown className="w-3 h-3 text-[#666666]" />
             </button>
 
             {isProfileOpen && (
-              <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-[#191919] rounded-2xl shadow-none border border-slate-200 dark:border-[#2A2A2A] p-2 z-50 animate-in fade-in zoom-in-95 duration-100">
-                <div className="px-3 py-2 border-b border-slate-100 dark:border-[#2A2A2A]/80 mb-1">
-                  <div className="text-xs font-bold text-slate-900 dark:text-white">
-                    Pinto Admin
-                  </div>
-                  <div className="text-[11px] text-emerald-500 dark:text-emerald-400 font-medium">
-                    Super Admin
-                  </div>
-                  <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-                    plookpinto@admin.com
-                  </div>
+              <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-lg border border-[#E5EAE5] p-2 z-50">
+                <div className="px-3 py-2 border-b border-[#EEEEEE] mb-1">
+                  <div className="text-xs font-bold text-[#1F1F1F]">Pinto Admin</div>
+                  <div className="text-[11px] text-[#2E7D32] font-semibold">Super Admin</div>
+                  <div className="text-[10px] text-[#666666] truncate">{adminEmail}</div>
                 </div>
 
                 <Link
                   href="/settings"
                   onClick={() => setIsProfileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition"
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-[#424242] hover:bg-[#E8F5E9] hover:text-[#1B5E20] transition"
                 >
-                  <Settings className="w-3.5 h-3.5 text-slate-400" />
-                  <span>ตั้งค่าระบบ & ทีมงาน</span>
+                  <Settings className="w-3.5 h-3.5 text-[#2E7D32]" />
+                  <span>Admin Settings & RBAC</span>
                 </Link>
 
                 <Link
                   href="/settings/ai"
                   onClick={() => setIsProfileOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition"
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-[#424242] hover:bg-[#E8F5E9] hover:text-[#1B5E20] transition"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-slate-400" />
-                  <span>ผู้ช่วย AI (Copilot)</span>
+                  <Sparkles className="w-3.5 h-3.5 text-[#2E7D32]" />
+                  <span>AI Assistant</span>
                 </Link>
 
-                <div className="border-t border-slate-100 dark:border-[#2A2A2A]/80 my-1" />
+                <div className="border-t border-[#EEEEEE] my-1" />
 
                 <button
                   type="button"
@@ -617,10 +532,10 @@ export function Header() {
                     setIsProfileOpen(false);
                     handleLogout();
                   }}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition cursor-pointer"
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#D92D20] hover:bg-[#FEECEB] transition cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span>ออกจากระบบ (Logout)</span>
+                  <span>Sign Out</span>
                 </button>
               </div>
             )}
@@ -630,4 +545,3 @@ export function Header() {
     </header>
   );
 }
-

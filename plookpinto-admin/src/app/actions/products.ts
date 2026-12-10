@@ -1,10 +1,12 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { 
-  type ProduceItem, 
-  type ProduceMetrics, 
-  calculateStockStatus 
+import { getAdminDbClient } from "@/lib/supabase/admin";
+import {
+  type ProduceItem,
+  type ProduceMetrics,
+  calculateStockStatus,
 } from "@/lib/products/types";
 
 export async function getProduceCatalog(): Promise<{
@@ -15,14 +17,12 @@ export async function getProduceCatalog(): Promise<{
   try {
     const supabase = await createClient();
 
-    // Query live products
     const { data: dbProducts, error } = await supabase
       .from("products")
       .select("id, name, price, stock, status, added_by")
       .order("id", { ascending: false });
 
     if (error) {
-      console.error("Failed to fetch live products from Supabase:", error.message);
       return {
         data: [],
         metrics: {
@@ -39,33 +39,34 @@ export async function getProduceCatalog(): Promise<{
     const liveItems: ProduceItem[] = (dbProducts || []).map((p, idx) => {
       const stockNum = typeof p.stock === "number" ? p.stock : parseInt(p.stock || "0", 10);
       const priceNum = typeof p.price === "number" ? p.price : parseFloat(p.price || "0");
-      const status = calculateStockStatus(stockNum, 10, p.status === "รออนุมัติ");
+      const isPending = p.status === "รออนุมัติ" || p.status === "pending";
+      const status = calculateStockStatus(stockNum, 10, isPending);
 
       return {
         id: p.id,
         name: p.name,
-        sku: `SKU-DB-${String(p.id).padStart(3, "0")}`,
-        farm_name: p.added_by ? `ฟาร์มคุณ${p.added_by}` : "สวนเครือข่าย Pinto",
-        category: idx % 2 === 0 ? "ผลไม้สด" : "ผักปลอดสาร",
+        sku: `SKU-${String(p.id).padStart(4, "0")}`,
+        farm_name: p.added_by ? `@${p.added_by}` : "PlookPinto Farm",
+        category: idx % 2 === 0 ? "Fresh Fruits" : "Organic Vegetables",
         certification: idx % 3 === 0 ? "Organic" : idx % 2 === 0 ? "GAP" : "Q-Mark",
-        price_per_kg: priceNum || 75,
+        price_per_kg: priceNum || 0,
         stock_quantity: stockNum,
-        stock_unit: "กก.",
-        storage_condition: idx % 2 === 0 ? "ห้องเย็น 2-4°C" : "ห้องเย็น 10°C",
+        stock_unit: "units",
+        storage_condition: idx % 2 === 0 ? "Cold-Chain 2–4°C" : "Cold-Chain 10°C",
         status,
       };
     });
 
-    // Compute metrics dynamically from live items
     const totalCount = liveItems.length;
     const organicGapCount = liveItems.filter(
       (i) => i.certification === "Organic" || i.certification === "GAP"
     ).length;
-    const organicPercent = totalCount > 0 ? Number(((organicGapCount / totalCount) * 100).toFixed(1)) : 0;
+    const organicPercent =
+      totalCount > 0 ? Number(((organicGapCount / totalCount) * 100).toFixed(1)) : 0;
     const coldChainStockTons = Number(
-      (liveItems.reduce((acc, curr) => acc + (curr.stock_quantity || 0), 0) / 1000).toFixed(1)
+      (liveItems.reduce((acc, curr) => acc + (curr.stock_quantity || 0), 0) / 1000).toFixed(2)
     );
-    const lowStockCount = liveItems.filter((i) => i.status === "สต็อกใกล้หมด").length;
+    const lowStockCount = liveItems.filter((i) => i.status === "Low Stock").length;
 
     return {
       data: liveItems,
@@ -79,7 +80,6 @@ export async function getProduceCatalog(): Promise<{
       error: null,
     };
   } catch (err: any) {
-    console.error("Unexpected error fetching produce catalog:", err);
     return {
       data: [],
       metrics: {
@@ -89,7 +89,25 @@ export async function getProduceCatalog(): Promise<{
         coldChainStockTons: 0,
         lowStockCount: 0,
       },
-      error: err.message,
+      error: err?.message || "Failed to load produce catalog",
     };
+  }
+}
+
+export async function updateProductStatusAction(
+  productId: number,
+  approve: boolean
+): Promise<{ success: boolean; error: string | null }> {
+  try {
+    const db = await getAdminDbClient();
+    const { error } = await db
+      .from("products")
+      .update({ status: approve ? "อนุมัติ" : "รออนุมัติ" })
+      .eq("id", productId);
+    if (error) return { success: false, error: error.message };
+    revalidatePath("/products");
+    return { success: true, error: null };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Failed to update product status" };
   }
 }

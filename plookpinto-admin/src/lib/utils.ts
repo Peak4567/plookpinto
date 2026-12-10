@@ -6,9 +6,12 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatBaht(amount: number): string {
-  return `฿${amount.toLocaleString("th-TH")}`;
+  return `฿${amount.toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 export function formatNumber(num: number): string {
-  return num.toLocaleString("th-TH");
+  return num.toLocaleString("en-US");
 }

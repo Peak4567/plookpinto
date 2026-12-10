@@ -2,12 +2,24 @@
   "name": "plook-pinto-app-monorepo",
   "version": "1.0.0",
   "scripts": {
-    "dev": "concurrently \"cd plookpinto-frontend && npx expo start\" \"npm run dev --prefix plookpinto-backend\" \"npm run dev --prefix plookpinto-admin\"",
+    "install:all": "npm install --prefix plookpinto-backend && npm install --prefix plookpinto-frontend && npm install --prefix plookpinto-admin",
+    "predev": "node scripts/prepare-dev.js 8001 8081 3000",
+    "dev": "node scripts/dev-runner.mjs",
+    "predev:mobile": "node scripts/prepare-dev.js 8001 8081",
+    "dev:mobile": "node scripts/dev-runner.mjs --mobile-only",
+    "predev:web": "node scripts/prepare-dev.js 8001 8081 3000",
+    "dev:web": "node scripts/dev-runner.mjs --no-android",
+    "predev:admin": "node scripts/prepare-dev.js 3000",
     "dev:admin": "npm run dev --prefix plookpinto-admin",
+    "predev:backend": "node scripts/prepare-dev.js 8001",
     "dev:backend": "npm run dev --prefix plookpinto-backend",
+    "predev:app": "node scripts/prepare-dev.js 8081",
     "dev:app": "cd plookpinto-frontend && npx expo start",
+    "android:install": "node scripts/build-android-dev.mjs",
     "build:admin": "npm run build --prefix plookpinto-admin",
-    "typecheck:admin": "npm run typecheck --prefix plookpinto-admin"
+    "typecheck:admin": "npm run typecheck --prefix plookpinto-admin",
+    "changelog:preview": "node scripts/sync-changelog-sheet.mjs --dry-run",
+    "changelog:sync": "node scripts/sync-changelog-sheet.mjs"
   },
   "devDependencies": {
     "@types/multer": "^2.1.0",

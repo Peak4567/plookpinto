@@ -1,11 +1,30 @@
 /**
- * Step-up (AUTH-MIGRATION-DESIGN §K Q6). `runWithStepUp(action, purpose)` runs `action`; when it
- * fails with `STEP_UP_REQUIRED`, asks for the OTP sent to the account email (`authStepUpStart`),
- * verifies it (`supabase.auth.verifyOtp`), completes the step-up (`authStepUpComplete`) and retries
- * `action` once. The caller renders the returned `modal` element once in its JSX.
+ * Step-up hook (`src/hooks/useStepUp.tsx`).
  *
- * Cancelling rejects with an Error whose message is `STEP_UP_CANCELLED` (use `isStepUpCancelled`).
+ * [OTP DISABLED TEMPORARILY]
+ * Step-up OTP verification is temporarily disabled: `runWithStepUp` executes `action()` directly
+ * and `modal` returns `null`. The original OTP step-up implementation is preserved in comments below.
  */
+import { useCallback } from 'react';
+import type { AuthStepUpPurpose } from '../types/api';
+
+const STEP_UP_CANCELLED = 'STEP_UP_CANCELLED';
+
+export function isStepUpCancelled(err: unknown): boolean {
+  return err instanceof Error && err.message === STEP_UP_CANCELLED;
+}
+
+export function useStepUp() {
+  const runWithStepUp = useCallback(async <T,>(action: () => Promise<T>, _purpose: AuthStepUpPurpose): Promise<T> => {
+    return action();
+  }, []);
+
+  return { runWithStepUp, modal: null };
+}
+
+/* ============================================================================
+ * [OTP DISABLED TEMPORARILY] Original Step-Up OTP Modal & Flow (preserved)
+ * ============================================================================
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -22,12 +41,6 @@ import { authStepUpStart } from '../lib/api/auth';
 import { runStepUp } from '../lib/authFlow';
 import { isStepUpRequired, toThaiMessage } from '../lib/errors';
 import type { AuthStepUpPurpose } from '../types/api';
-
-const STEP_UP_CANCELLED = 'STEP_UP_CANCELLED';
-
-export function isStepUpCancelled(err: unknown): boolean {
-  return err instanceof Error && err.message === STEP_UP_CANCELLED;
-}
 
 interface PendingStepUp {
   challengeId: string;
@@ -59,7 +72,7 @@ export function useStepUp() {
   }, []);
 
   const cancel = () => {
-    if (busy) return; // no dismiss while OTP verification is in flight
+    if (busy) return;
     pending?.reject(new Error(STEP_UP_CANCELLED));
     setPending(null);
     setError(null);
@@ -78,7 +91,7 @@ export function useStepUp() {
     }
     setBusy(true);
     setError(null);
-    setAuthBindPending(true); // the OTP session is transient until step_up_complete settles
+    setAuthBindPending(true);
     let verified = false;
     try {
       await runStepUp({
@@ -95,7 +108,6 @@ export function useStepUp() {
       void refreshProfile();
     } catch (err) {
       if (verified) {
-        // OTP already consumed: re-sync the session, close the modal and fail the action cleanly
         await refreshProfile();
         const failed = pending;
         setPending(null);
@@ -151,3 +163,4 @@ export function useStepUp() {
 
   return { runWithStepUp, modal };
 }
+============================================================================ */

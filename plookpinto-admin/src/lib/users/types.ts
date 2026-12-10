@@ -44,25 +44,10 @@ export function filterPlatformUsers(
   criteria: UserFilterCriteria
 ): PlatformUserRecord[] {
   return users.filter((u) => {
-    // 1. Tab filter
-    if (criteria.tab === "users" && u.level !== "user") {
-      return false;
-    }
-    if (criteria.tab === "admins_staff" && u.level !== "admin" && u.level !== "staff") {
-      return false;
-    }
-
-    // 2. Status filter
-    if (criteria.status && criteria.status !== "all" && u.status !== criteria.status) {
-      return false;
-    }
-
-    // 3. Level filter
-    if (criteria.level && criteria.level !== "all" && u.level !== criteria.level) {
-      return false;
-    }
-
-    // 4. Query filter
+    if (criteria.tab === "users" && u.level !== "user") return false;
+    if (criteria.tab === "admins_staff" && u.level !== "admin" && u.level !== "staff") return false;
+    if (criteria.status && criteria.status !== "all" && u.status !== criteria.status) return false;
+    if (criteria.level && criteria.level !== "all" && u.level !== criteria.level) return false;
     if (criteria.query && criteria.query.trim()) {
       const q = criteria.query.trim().toLowerCase();
       const fullName = `${u.first_name} ${u.last_name}`.toLowerCase();
@@ -70,7 +55,6 @@ export function filterPlatformUsers(
       const username = (u.username || "").toLowerCase();
       const phone = (u.phone || "").toLowerCase();
       const shop = (u.shop_name || "").toLowerCase();
-
       return (
         fullName.includes(q) ||
         email.includes(q) ||
@@ -79,7 +63,6 @@ export function filterPlatformUsers(
         shop.includes(q)
       );
     }
-
     return true;
   });
 }
@@ -88,28 +71,23 @@ export function validateNewUserPayload(
   payload: Partial<NewUserPayload>
 ): { valid: boolean; error?: string } {
   if (!payload.email || !payload.email.trim()) {
-    return { valid: false, error: "กรุณาระบุอีเมลผู้ใช้งาน" };
+    return { valid: false, error: "Please enter an email address." };
   }
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(payload.email.trim())) {
-    return { valid: false, error: "รูปแบบอีเมลไม่ถูกต้อง" };
+    return { valid: false, error: "Invalid email address format." };
   }
-
-  if (!payload.password || payload.password.length < 6) {
-    return { valid: false, error: "รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร" };
+  if (!payload.password || payload.password.length < 8) {
+    return { valid: false, error: "Password must be at least 8 characters long." };
   }
-
   if (!payload.first_name || !payload.first_name.trim()) {
-    return { valid: false, error: "กรุณาระบุชื่อจริง" };
+    return { valid: false, error: "Please enter a first name." };
   }
-
   if (!payload.last_name || !payload.last_name.trim()) {
-    return { valid: false, error: "กรุณาระบุนามสกุล" };
+    return { valid: false, error: "Please enter a last name." };
   }
-
   if (!payload.level) {
-    return { valid: false, error: "กรุณาระบุระดับผู้ใช้งาน" };
+    return { valid: false, error: "Please select an account level." };
   }
-
   return { valid: true };
 }

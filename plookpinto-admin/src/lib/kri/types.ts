@@ -39,7 +39,7 @@ export const DEFAULT_KRI_RULESET: KriRuleset = {
   },
   returnPolicy: {
     claim_window_hours: 24,
-    compensation_trigger: "ไม่ผ่าน QC",
+    compensation_trigger: "QC Failure",
     farm_penalty_percent: 3,
   },
 };
@@ -51,45 +51,32 @@ export function validateKriRules(rules: KriRuleset): {
   const errors: string[] = [];
 
   if (rules.coldChain.leafy_temp_min >= rules.coldChain.leafy_temp_max) {
-    errors.push("อุณหภูมิผักใบขั้นต่ำต้องน้อยกว่าอุณหภูมิสูงสุด");
+    errors.push("Leafy greens minimum temperature must be lower than maximum temperature.");
   }
-
   if (rules.coldChain.tropical_temp_min >= rules.coldChain.tropical_temp_max) {
-    errors.push("อุณหภูมิผลไม้เมืองร้อนขั้นต่ำต้องน้อยกว่าอุณหภูมิสูงสุด");
+    errors.push("Tropical fruit minimum temperature must be lower than maximum temperature.");
   }
-
   if (rules.coldChain.alert_duration_minutes <= 0) {
-    errors.push("ระยะเวลาแจ้งเตือนต้องมากกว่า 0 นาที");
+    errors.push("Alert duration must be greater than 0 minutes.");
   }
-
   if (rules.freshness.min_brix < 0 || rules.freshness.min_brix > 35) {
-    errors.push("ค่าความหวาน Brix ต้องอยู่ระหว่าง 0 ถึง 35");
+    errors.push("Minimum Brix sweetness must be between 0 and 35.");
   }
-
-  if (
-    rules.freshness.max_bruise_percent < 0 ||
-    rules.freshness.max_bruise_percent > 100
-  ) {
-    errors.push("เปอร์เซ็นต์รอยช้ำต้องอยู่ระหว่าง 0% ถึง 100%");
+  if (rules.freshness.max_bruise_percent < 0 || rules.freshness.max_bruise_percent > 100) {
+    errors.push("Maximum bruise tolerance must be between 0% and 100%.");
   }
-
   if (rules.freshness.max_harvest_age_hours <= 0) {
-    errors.push("อายุหลังเก็บเกี่ยวต้องมากกว่า 0 ชั่วโมง");
+    errors.push("Maximum harvest age must be greater than 0 hours.");
   }
-
   if (rules.returnPolicy.claim_window_hours <= 0) {
-    errors.push("ระยะเวลาแจ้งคืนต้องมากกว่า 0 ชั่วโมง");
+    errors.push("Claim window must be greater than 0 hours.");
   }
-
   if (
     rules.returnPolicy.farm_penalty_percent < 0 ||
     rules.returnPolicy.farm_penalty_percent > 50
   ) {
-    errors.push("ค่าปรับฟาร์มต้องอยู่ระหว่าง 0% ถึง 50%");
+    errors.push("Farm penalty rate must be between 0% and 50%.");
   }
 
-  return {
-    valid: errors.length === 0,
-    errors,
-  };
+  return { valid: errors.length === 0, errors };
 }

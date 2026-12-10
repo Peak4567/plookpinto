@@ -1,8 +1,8 @@
-export type IssueUrgency = "สูง" | "กลาง" | "ต่ำ";
-export type IssueStatus = "เปิดอยู่" | "กำลังดำเนินการ" | "ปิดแล้ว";
+export type IssueUrgency = "High" | "Medium" | "Low";
+export type IssueStatus = "Open" | "In Progress" | "Resolved";
 
 export interface IssueTicket {
-  id: string; // e.g. "#IS-2061"
+  id: string;
   title: string;
   customer_name: string;
   farm_name: string;
@@ -56,12 +56,12 @@ export function getUrgencyBadgeClasses(urgency: IssueUrgency): {
   text: string;
 } {
   switch (urgency) {
-    case "สูง":
-      return { bg: "bg-rose-50 text-rose-700 border-rose-200", text: "สูง" };
-    case "กลาง":
-      return { bg: "bg-amber-50 text-amber-700 border-amber-200", text: "กลาง" };
-    case "ต่ำ":
-      return { bg: "bg-blue-50 text-blue-700 border-blue-200", text: "ต่ำ" };
+    case "High":
+      return { bg: "bg-[#FEECEB] text-[#D92D20] border-[#FECACA]", text: "High" };
+    case "Medium":
+      return { bg: "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]", text: "Medium" };
+    case "Low":
+      return { bg: "bg-[#DBEAFE] text-[#1D4ED8] border-[#BFDBFE]", text: "Low" };
   }
 }
 
@@ -70,11 +70,11 @@ export function getStatusBadgeClasses(status: IssueStatus): {
   text: string;
 } {
   switch (status) {
-    case "เปิดอยู่":
-      return { bg: "bg-rose-50 text-rose-700 border-rose-200", text: "เปิดอยู่" };
-    case "กำลังดำเนินการ":
-      return { bg: "bg-amber-50 text-amber-700 border-amber-200", text: "กำลังดำเนินการ" };
-    case "ปิดแล้ว":
-      return { bg: "bg-emerald-50 text-emerald-700 border-emerald-200", text: "ปิดแล้ว" };
+    case "Open":
+      return { bg: "bg-[#FEECEB] text-[#D92D20] border-[#FECACA]", text: "Open" };
+    case "In Progress":
+      return { bg: "bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]", text: "In Progress" };
+    case "Resolved":
+      return { bg: "bg-[#E8F5E9] text-[#1B5E20] border-[#C8E6C9]", text: "Resolved" };
   }
 }

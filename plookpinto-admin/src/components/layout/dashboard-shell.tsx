@@ -20,7 +20,6 @@ export function useSidebar() {
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     try {
@@ -29,7 +28,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         setIsCollapsed(true);
       }
     } catch {}
-    setMounted(true);
   }, []);
 
   const toggleSidebar = () => {
@@ -44,11 +42,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <SidebarContext.Provider value={{ isCollapsed, toggleSidebar }}>
-      <div className="bg-[#101010] text-[#F5F5F5] min-h-screen flex flex-col h-screen overflow-hidden transition-colors duration-200">
+      <div className="bg-[#F6F6F6] text-[#1F1F1F] min-h-screen flex flex-col h-screen overflow-hidden">
         <Header />
         <div className="flex flex-1 min-h-0 overflow-hidden relative">
           <Sidebar />
-          <main className="flex-1 overflow-y-auto p-6 lg:p-8 bg-[#101010] text-[#F5F5F5]">
+          <main className="flex-1 overflow-y-auto p-6 lg:p-8 bg-[#F6F6F6] text-[#1F1F1F]">
             {children}
           </main>
         </div>

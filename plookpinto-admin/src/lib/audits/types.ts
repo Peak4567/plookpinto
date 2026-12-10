@@ -16,10 +16,10 @@ export interface StoreAuditRequest {
 
 export function validateRejectionReason(reason?: string): { valid: boolean; error?: string } {
   if (!reason || !reason.trim()) {
-    return { valid: false, error: "กรุณาระบุเหตุผลในการปฏิเสธคำขอ" };
+    return { valid: false, error: "Please enter a rejection reason." };
   }
   if (reason.trim().length > 500) {
-    return { valid: false, error: "เหตุผลยาวเกินไป (ไม่เกิน 500 ตัวอักษร)" };
+    return { valid: false, error: "Reason is too long (maximum 500 characters)." };
   }
   return { valid: true };
 }

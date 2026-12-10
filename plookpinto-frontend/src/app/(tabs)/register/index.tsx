@@ -2,7 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Link, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { authRegister } from '../../../lib/api/auth';
+import { useAuth } from '../../../context/AuthContext';
+// [OTP DISABLED TEMPORARILY] import { authRegister } from '../../../lib/api/auth';
+import { registerDirect } from '../../../lib/authFlow';
 import { ApiError } from '../../../lib/api/core';
 import { getCurrentLegalDocuments } from '../../../lib/api/legal';
 import { toThaiMessage } from '../../../lib/errors';
@@ -15,6 +17,7 @@ const MIN_PASSWORD_LENGTH = 8;
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { setSessionFromFlow } = useAuth();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -65,6 +68,22 @@ export default function RegisterScreen() {
       Alert.alert('แจ้งเตือน', 'รูปแบบอีเมลไม่ถูกต้อง');
       return;
     }
+    const domainTypoMap: Record<string, string> = {
+      'gmai.com': 'gmail.com',
+      'gmial.com': 'gmail.com',
+      'gnail.com': 'gmail.com',
+      'gmail.co': 'gmail.com',
+      'hotmai.com': 'hotmail.com',
+      'yaho.com': 'yahoo.com',
+    };
+    const emailDomain = trimmedEmail.split('@')[1]?.toLowerCase() ?? '';
+    if (domainTypoMap[emailDomain]) {
+      Alert.alert(
+        'ตรวจสอบอีเมลอีกครั้ง',
+        `คุณพิมพ์ "@${emailDomain}" — หมายถึง "@${domainTypoMap[emailDomain]}" ใช่หรือไม่ครับ? กรุณาแก้ไขอีเมลให้ถูกต้อง`,
+      );
+      return;
+    }
     if (password.length < MIN_PASSWORD_LENGTH || /\s/.test(password)) {
       Alert.alert('แจ้งเตือน', `รหัสผ่านต้องมีอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร และไม่มีเว้นวรรค`);
       return;
@@ -85,6 +104,19 @@ export default function RegisterScreen() {
     loadingRef.current = true;
     setLoading(true);
     try {
+      const profile = await registerDirect({
+        username: trimmedUsername,
+        email: trimmedEmail,
+        password,
+        accepted_terms_version: termsVersion,
+        accepted_privacy_version: privacyVersion,
+      });
+      setPassword('');
+      setConfirmPassword('');
+      setSessionFromFlow(profile);
+      router.replace('/home');
+
+      /* [OTP DISABLED TEMPORARILY] Original OTP registration flow:
       const result = await authRegister({
         username: trimmedUsername,
         email: trimmedEmail,
@@ -106,6 +138,7 @@ export default function RegisterScreen() {
           accepted_privacy_version: String(privacyVersion),
         },
       });
+      */
     } catch (error) {
       if (error instanceof ApiError && error.code === 'CONSENT_OUTDATED') {
         // Documents were republished while the form was open: re-read them and ask again.
@@ -176,7 +209,8 @@ export default function RegisterScreen() {
                 accessibilityLabel="อีเมล"
                 editable={!loading}
               />
-              <Text className="text-caption text-ink-3 font-kanit">ใช้รับรหัส OTP ยืนยันตัวตน</Text>
+              {/* [OTP DISABLED TEMPORARILY] เดิม: ใช้รับรหัส OTP ยืนยันตัวตน */}
+              <Text className="text-caption text-ink-3 font-kanit">ใช้สำหรับเข้าสู่ระบบและติดต่อบัญชี</Text>
             </View>
           </View>
 

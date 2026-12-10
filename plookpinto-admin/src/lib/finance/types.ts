@@ -1,25 +1,25 @@
 export type ShipmentStatus =
-  | "กำลังขนส่ง"
-  | "ส่งถึงแล้ว"
-  | "อุณหภูมิเกินเกณฑ์"
-  | "รอรับสินค้า";
+  | "In Transit"
+  | "Delivered"
+  | "Over Temp"
+  | "Awaiting Pickup";
 
 export interface ColdChainShipment {
-  id: string; // e.g. "LOG-8821"
+  id: string;
   origin_farm: string;
   destination: string;
-  vehicle_type: string; // "Cold-chain 4°C", "Cold-chain 10°C", "Kerry Express", "Cold-chain 13°C"
-  current_temp: number | null; // null for ambient Kerry
+  vehicle_type: string;
+  current_temp: number | null;
   status: ShipmentStatus;
   waybill_number: string;
 }
 
 export interface PayoutBatch {
-  id: string; // "#44"
-  cycle_name: string; // "รอบ #44 · 30 ต.ค. 2026"
+  id: string;
+  cycle_name: string;
   farm_count: number;
   total_amount: number;
-  status: "รออนุมัติ" | "โอนสำเร็จ";
+  status: "Pending Approval" | "Completed";
 }
 
 export interface FinancialSummary {
@@ -63,13 +63,13 @@ export function generateAccountingCsv(
 ): string {
   const lines: string[] = [];
   lines.push("Pinto Agri-Hub Accounting Summary");
-  lines.push(`ยอดขายรวม (GMV),${summary.gmv}`);
-  lines.push(`จ่ายเกษตรกร,${summary.farmer_payouts}`);
-  lines.push(`ค่าขนส่งรถเย็น,${summary.cold_chain_cost}`);
-  lines.push(`ค่าบรรจุภัณฑ์ & QC,${summary.packaging_qc_cost}`);
-  lines.push(`กำไรสุทธิ,${summary.net_profit}`);
+  lines.push(`Gross Merchandise Value (GMV),${summary.gmv}`);
+  lines.push(`Farmer Payouts,${summary.farmer_payouts}`);
+  lines.push(`Cold-Chain Logistics Cost,${summary.cold_chain_cost}`);
+  lines.push(`Packaging & QC Cost,${summary.packaging_qc_cost}`);
+  lines.push(`Net Platform Profit,${summary.net_profit}`);
   lines.push("");
-  lines.push("รอบการจ่ายเงิน,จำนวนฟาร์ม,ยอดโอน (บาท),สถานะ");
+  lines.push("Payout Cycle,Farms,Total Amount (THB),Status");
   for (const b of batches) {
     lines.push(`"${b.cycle_name}",${b.farm_count},${b.total_amount},${b.status}`);
   }

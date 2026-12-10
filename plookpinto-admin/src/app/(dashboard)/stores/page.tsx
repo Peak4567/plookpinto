@@ -1,255 +1,219 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { getFarmStores, updateFarmStore } from "@/app/actions/stores";
-import { type FarmStore, formatCommissionBadge } from "@/lib/stores/types";
-import { 
-  Store, 
-  MessageSquare, 
-  Edit3, 
-  UserPlus, 
-  Loader2, 
-  Check, 
-  X, 
+import {
+  Store,
+  Search,
+  RefreshCw,
   ShieldCheck,
-  Percent
+  MapPin,
+  Package,
+  CheckCircle2,
+  PauseCircle,
+  AlertCircle,
 } from "lucide-react";
+import { getFarmStores, updateFarmStore } from "@/app/actions/stores";
+import {
+  filterFarmStores,
+  formatCommissionBadge,
+  type FarmStore,
+  type StoreOperatingStatus,
+} from "@/lib/stores/types";
 
 export default function StoresPage() {
   const [stores, setStores] = useState<FarmStore[]>([]);
   const [loading, setLoading] = useState(true);
-  const [editingStore, setEditingStore] = useState<FarmStore | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [newCommission, setNewCommission] = useState(8);
-  const [newStatus, setNewStatus] = useState<FarmStore["status"]>("เปิดจำหน่าย");
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  const loadStores = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     const res = await getFarmStores();
     setStores(res.data);
     setLoading(false);
-  };
-
-  useEffect(() => {
-    loadStores();
   }, []);
 
-  const handleOpenEdit = (store: FarmStore) => {
-    setEditingStore(store);
-    setNewCommission(store.commission_rate);
-    setNewStatus(store.status);
-  };
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
-  const handleSaveEdit = async () => {
-    if (!editingStore) return;
-    setSaving(true);
-    const res = await updateFarmStore(editingStore.id, {
-      commission_rate: newCommission,
-      status: newStatus,
-    });
-
-    if (res.success) {
-      setToastMsg(`อัปเดตข้อมูล ${editingStore.name} เรียบร้อยแล้ว`);
-      setTimeout(() => setToastMsg(null), 3000);
-      setEditingStore(null);
-      loadStores();
+  const handleToggleStatus = async (store: FarmStore) => {
+    const nextStatus: StoreOperatingStatus = store.status === "Open" ? "Paused" : "Open";
+    const res = await updateFarmStore(store.id, { status: nextStatus });
+    if (!res.success) {
+      setToast({ type: "err", text: res.error || "Failed to update store status." });
+      return;
     }
-    setSaving(false);
+    setToast({ type: "ok", text: `Updated "${store.name}" status to ${nextStatus}.` });
+    await loadData();
   };
+
+  const filtered = filterFarmStores(stores, query, statusFilter);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Toast */}
-      {toastMsg && (
-        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center gap-3 text-emerald-800 dark:text-emerald-300 text-sm shadow-none animate-in fade-in">
-          <Check className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          <span className="font-medium">{toastMsg}</span>
+    <div className="space-y-6 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#1F1F1F] tracking-tight">Stores & Farms</h1>
+          <p className="text-xs text-[#666666] mt-0.5">
+            Live directory of farm shops, operating statuses, and commission rates on PlookPinto.
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/stores/audits"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E7D32] hover:bg-[#1B5E20] text-white text-xs font-semibold transition"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>Open Shop Review</span>
+          </Link>
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={loading}
+            className="p-2 rounded-xl bg-white hover:bg-[#E8F5E9] text-[#424242] hover:text-[#1B5E20] border border-[#E5EAE5] transition cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+            toast.type === "ok"
+              ? "bg-[#E8F5E9] border-[#C8E6C9] text-[#1B5E20]"
+              : "bg-[#FEECEB] border-[#FECACA] text-[#D92D20]"
+          }`}
+        >
+          {toast.type === "ok" ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+          <span>{toast.text}</span>
         </div>
       )}
 
-      {/* 1. Header Card (#3 refweb) */}
-      <div className="bg-white dark:bg-[#191919] p-6 rounded-2xl border border-slate-200 dark:border-[#2A2A2A] shadow-none flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-            จัดการร้านค้าสวนเกษตรกร (Store & Vendor Management)
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            จัดการข้อมูลร้านค้าสวน, การอนุมัติเปิด/ปิดร้าน, เปอร์เซ็นต์ส่วนแบ่ง, และโปรโมชั่นหน้าร้าน
-          </p>
+      {/* Search & Filter */}
+      <div className="bg-white border border-[#E5EAE5] rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="inline-flex bg-[#F6F6F6] p-1 rounded-xl border border-[#EEEEEE]">
+          {["all", "Open", "Paused"].map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
+                statusFilter === st
+                  ? "bg-[#2E7D32] text-white"
+                  : "text-[#666666] hover:text-[#1F1F1F]"
+              }`}
+            >
+              {st === "all" ? `All (${stores.length})` : st}
+            </button>
+          ))}
         </div>
 
-        <button
-          onClick={() => alert("ระบบส่งคำเชิญฟาร์มใหม่ (Invite Farm) จะสร้างรหัสเชิญชวนส่งให้กลุ่มเกษตรกร")}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00875a] hover:bg-[#00704a] text-white text-xs font-semibold shadow-none transition cursor-pointer"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>+ เชิญชวนฟาร์มใหม่</span>
-        </button>
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#9E9E9E]" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search store name or location..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#F6F6F6] border border-[#E5EAE5] text-xs text-[#1F1F1F] focus:bg-white focus:border-[#2E7D32] focus:outline-none"
+          />
+        </div>
       </div>
 
-      {/* 2. Store Cards Grid (#3 refweb) */}
+      {/* Store Cards Grid */}
       {loading ? (
-        <div className="p-16 text-center text-slate-400 flex items-center justify-center gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-[#00875a]" />
-          <span>กำลังโหลดรายชื่อสวนเกษตรกร...</span>
+        <div className="bg-white border border-[#E5EAE5] rounded-2xl p-12 text-center text-xs text-[#666666]">
+          Loading stores from Supabase...
         </div>
-      ) : stores.length === 0 ? (
-        <div className="p-16 text-center text-slate-400 dark:text-slate-500 bg-white dark:bg-[#191919] rounded-2xl border border-slate-200 dark:border-[#2A2A2A] shadow-none">
-          ไม่พบรายชื่อร้านค้าเกษตรกรในระบบ Supabase
+      ) : filtered.length === 0 ? (
+        <div className="bg-white border border-[#E5EAE5] rounded-2xl p-12 text-center text-xs text-[#666666]">
+          No stores matched your search.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {stores.map((store) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((store) => (
             <div
               key={store.id}
-              className="bg-white dark:bg-[#191919] rounded-2xl border border-slate-200 dark:border-[#2A2A2A] shadow-none p-6 flex flex-col justify-between hover:border-slate-300 dark:hover:border-white/20 transition"
+              className="bg-white border border-[#E5EAE5] rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4"
             >
               <div>
-                {/* Top Row: Avatar, Name & Status */}
-                <div className="flex items-start gap-3.5 mb-4">
-                  <div
-                    className={`w-11 h-11 rounded-2xl flex items-center justify-center font-bold text-sm shrink-0 shadow-none ${store.avatar_bg} ${store.avatar_text}`}
-                  >
-                    {store.initials}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-bold text-slate-900 dark:text-white text-sm truncate">{store.name}</h3>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
-                          store.status === "เปิดจำหน่าย"
-                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                            : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
-                        }`}
-                      >
-                        {store.status}
-                      </span>
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-11 h-11 rounded-xl ${store.avatar_bg} ${store.avatar_text} font-bold text-sm flex items-center justify-center shrink-0`}
+                    >
+                      {store.initials}
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{store.location}</p>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-[#1F1F1F] truncate">{store.name}</h3>
+                      <div className="flex items-center gap-1 text-[11px] text-[#666666] mt-0.5 truncate">
+                        <MapPin className="w-3 h-3 shrink-0 text-[#2E7D32]" />
+                        <span className="truncate">{store.location}</span>
+                      </div>
+                    </div>
                   </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      store.status === "Open"
+                        ? "bg-[#E8F5E9] text-[#1B5E20] border border-[#C8E6C9]"
+                        : "bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]"
+                    }`}
+                  >
+                    {store.status}
+                  </span>
                 </div>
 
-                {/* Details Gray Box (#3 refweb) */}
-                <div className="bg-slate-50/80 dark:bg-[#202020] rounded-xl p-4 border border-slate-100 dark:border-[#2A2A2A] space-y-2 text-xs shadow-none">
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                    <span>ผลผลิตที่วางขาย:</span>
-                    <span className="font-bold text-slate-900 dark:text-white">{store.product_count} รายการ</span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                    <span>ค่าธรรมเนียมแพลตฟอร์ม:</span>
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  {store.certifications.map((c) => (
                     <span
-                      className={`font-bold ${
-                        store.is_fair_trade ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-slate-900 dark:text-white"
-                      }`}
+                      key={c}
+                      className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F6F6F6] text-[#424242] border border-[#EEEEEE]"
                     >
-                      {formatCommissionBadge(store.commission_rate, store.is_fair_trade)}
+                      {c}
                     </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-                    <span>มาตรฐานที่ได้รับ:</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 text-[11px]">
-                      {store.certifications.join(", ")}
-                    </span>
-                  </div>
+                  ))}
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#DBEAFE] text-[#1D4ED8]">
+                    {formatCommissionBadge(store.commission_rate, store.is_fair_trade)}
+                  </span>
                 </div>
               </div>
 
-              {/* Action Buttons (#3 refweb) */}
-              <div className="flex items-center gap-3 pt-5 mt-4 border-t border-slate-100 dark:border-[#2A2A2A]">
+              <div className="pt-3 border-t border-[#EEEEEE] flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#666666]">
+                  <Package className="w-3.5 h-3.5 text-[#2E7D32]" />
+                  {store.product_count} products
+                </span>
+
                 <button
-                  onClick={() => handleOpenEdit(store)}
-                  className="flex-1 py-2 px-3 rounded-xl border border-slate-200 dark:border-[#2A2A2A] text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#303030] transition cursor-pointer text-center shadow-none"
+                  type="button"
+                  onClick={() => handleToggleStatus(store)}
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer border transition ${
+                    store.status === "Open"
+                      ? "bg-white hover:bg-[#FEF3C7] text-[#B45309] border-[#FDE68A]"
+                      : "bg-[#2E7D32] hover:bg-[#1B5E20] text-white border-transparent"
+                  }`}
                 >
-                  แก้ไขข้อมูล
+                  {store.status === "Open" ? (
+                    <>
+                      <PauseCircle className="w-3.5 h-3.5" />
+                      <span>Pause Store</span>
+                    </>
+                  ) : (
+                    <>
+                      <Store className="w-3.5 h-3.5" />
+                      <span>Approve / Open</span>
+                    </>
+                  )}
                 </button>
-                <Link
-                  href="/chat/stores"
-                  className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-[#00875a] dark:text-emerald-400 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/40 transition cursor-pointer text-center flex items-center justify-center gap-1.5 shadow-none"
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span>แชทสวน</span>
-                </Link>
               </div>
             </div>
           ))}
         </div>
       )}
-
-      {/* Edit Store Modal */}
-      {editingStore && (
-        <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#191919] rounded-2xl max-w-md w-full p-6 shadow-none border border-slate-200 dark:border-[#2A2A2A] animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-[#2A2A2A]">
-              <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                แก้ไขข้อมูล: {editingStore.name}
-              </h3>
-              <button
-                onClick={() => setEditingStore(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="py-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  ค่าธรรมเนียมส่วนแบ่ง (%)
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    max="30"
-                    value={newCommission}
-                    onChange={(e) => setNewCommission(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-[#202020] border border-slate-200 dark:border-[#2A2A2A] rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-slate-400 dark:focus:border-slate-500 shadow-none"
-                  />
-                  <Percent className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  สถานะการดำเนินงานสวน
-                </label>
-                <select
-                  value={newStatus}
-                  onChange={(e) => setNewStatus(e.target.value as any)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-[#202020] border border-slate-200 dark:border-[#2A2A2A] rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-slate-400 dark:focus:border-slate-500 shadow-none"
-                >
-                  <option value="เปิดจำหน่าย">เปิดจำหน่าย</option>
-                  <option value="พักสวนชั่วคราว (รอฤดู)">พักสวนชั่วคราว (รอฤดู)</option>
-                  <option value="ปิดปรับปรุง">ปิดปรับปรุง</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-[#2A2A2A]">
-              <button
-                onClick={() => setEditingStore(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-[#2A2A2A] text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#303030] cursor-pointer shadow-none"
-              >
-                ยกเลิก
-              </button>
-              <button
-                onClick={handleSaveEdit}
-                disabled={saving}
-                className="px-5 py-2 rounded-xl bg-[#00875a] hover:bg-[#00704a] text-white text-xs font-bold transition cursor-pointer disabled:opacity-60 flex items-center gap-1.5 shadow-none"
-              >
-                {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>บันทึกการเปลี่ยนแปลง</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
-

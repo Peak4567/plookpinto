@@ -1,3 +1,44 @@
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
+
+/**
+ * [OTP DISABLED TEMPORARILY]
+ * Password recovery via email OTP is temporarily disabled.
+ * Original implementation is preserved in comments below.
+ */
+export default function ForgotPasswordScreen() {
+  const router = useRouter();
+
+  return (
+    <View className="flex-1 bg-page">
+      <ScreenHeader tone="main" tail={240} title={'กู้คืนรหัสผ่าน'} onBackPress={() => router.replace('/login')} />
+      <View className="p-4 mt-4">
+        <View className="bg-white rounded-card border border-line p-5 items-center">
+          <Text className="text-body font-kanit-medium text-ink text-center">
+            ระบบกู้คืนรหัสผ่านผ่าน OTP ถูกปิดใช้งานชั่วคราว
+          </Text>
+          <Text className="text-small font-kanit text-ink-3 text-center mt-1.5">
+            หากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบเพื่อช่วยรีเซ็ตรหัสผ่าน
+          </Text>
+          <TouchableOpacity
+            onPress={() => router.replace('/login')}
+            className="bg-brand rounded-card py-3 px-6 mt-5"
+            accessibilityRole="button"
+          >
+            <Text className="text-body font-kanit-medium text-white">กลับหน้าเข้าสู่ระบบ</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      <DoodleFill />
+    </View>
+  );
+}
+
+/* ============================================================================
+ * [OTP DISABLED TEMPORARILY] Original ForgotPasswordScreen (preserved)
+ * ============================================================================
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
@@ -14,22 +55,15 @@ import {
 } from 'react-native';
 import { authRecoverComplete, authRecoverStart } from '../../../lib/api/auth';
 import { toThaiMessage } from '../../../lib/errors';
-
 import { colors } from '../../../theme/tokens';
 import { DoodleFill, ScreenHeader } from '../../../components/ui';
+
 const RESEND_COOLDOWN_SECONDS = 60;
 const OTP_LENGTH = 6;
 const MIN_PASSWORD_LENGTH = 8;
-/** Same answer whether or not the account exists (server always replies `sent: true`). */
 const SENT_MESSAGE = 'ถ้ามีบัญชีนี้ในระบบ เราได้ส่งรหัสไปที่อีเมลของบัญชีแล้ว';
 
-/**
- * Forgot password, 2 steps on one screen (AUTH-MIGRATION-DESIGN §F.1):
- *  1. `recover_start` with the identifier. Always shows the same "sent" text.
- *  2. OTP + new password -> `recover_complete` (server verifies the OTP and revokes every session
- *     and trusted device). Then back to login.
- */
-export default function ForgotPasswordScreen() {
+export default function ForgotPasswordScreenOriginal() {
   const router = useRouter();
   const [step, setStep] = useState<'identifier' | 'reset'>('identifier');
   const [identifier, setIdentifier] = useState('');
@@ -46,7 +80,6 @@ export default function ForgotPasswordScreen() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
-  /** Runs one guarded request. Resolves true on success. Shows the Thai message on failure. */
   const guarded = async (task: () => Promise<void>): Promise<boolean> => {
     if (busyRef.current) return false;
     busyRef.current = true;
@@ -110,132 +143,6 @@ export default function ForgotPasswordScreen() {
     });
   };
 
-  return (
-    <View className="flex-1 bg-page">
-      <ScreenHeader tone="main" tail={240} title={'กู้คืนรหัสผ่าน'}/>
-
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
-          {step === 'identifier' ? (
-            <View className="bg-white rounded-card border border-line p-5 mb-6">
-              <Text className="text-h2 font-kanit-medium text-brand mb-1">พบปัญหาในการเข้าสู่ระบบ?</Text>
-              <Text className="text-small font-kanit-medium text-ink-3 mb-5">
-                กรอกชื่อผู้ใช้หรืออีเมลของบัญชี เราจะส่งรหัส OTP ไปที่อีเมลของบัญชีนั้น
-              </Text>
-
-              <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden px-3 mb-4">
-                <Ionicons name="person-outline" size={16} color={colors.brand} />
-                <TextInput
-                  className="flex-1 text-ink font-kanit-medium text-body h-12 ml-2.5"
-                  placeholder="ชื่อผู้ใช้หรืออีเมล"
-                  placeholderTextColor={colors.ink4}
-                  value={identifier}
-                  onChangeText={setIdentifier}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  accessibilityLabel="ชื่อผู้ใช้หรืออีเมล"
-                  editable={!busy}
-                />
-              </View>
-
-              <TouchableOpacity
-                onPress={handleRequest}
-                disabled={busy}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: busy, busy }}
-                className="bg-brand rounded-card py-3.5 items-center justify-center active:bg-brand"
-              >
-                {busy ? (
-                  <ActivityIndicator size="small" color={colors.card} />
-                ) : (
-                  <Text className="text-title font-kanit-medium text-white">ขอรหัส OTP</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View className="bg-white rounded-card border border-line p-5 mb-6">
-              <Text className="text-h2 font-kanit-medium text-brand mb-1">ตั้งรหัสผ่านใหม่</Text>
-              <Text className="text-small font-kanit-medium text-ink-3 mb-5">
-                กรอกรหัส OTP ที่ส่งไปยังอีเมลของบัญชี และตั้งรหัสผ่านใหม่
-              </Text>
-
-              <View className="bg-page rounded-card border border-line overflow-hidden px-3 mb-4">
-                <TextInput
-                  className="text-ink font-kanit-medium text-h2 h-12 text-center tracking-[8px]"
-                  placeholder="------"
-                  placeholderTextColor={colors.ink4}
-                  keyboardType="number-pad"
-                  maxLength={OTP_LENGTH}
-                  value={code}
-                  onChangeText={(t) => setCode(t.replace(/\D/g, ''))}
-                  editable={!busy}
-                  textContentType="oneTimeCode"
-                  accessibilityLabel="รหัส OTP"
-                />
-              </View>
-
-              <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden px-3 mb-4">
-                <Ionicons name="lock-closed-outline" size={16} color={colors.brand} />
-                <TextInput
-                  className="flex-1 text-ink font-kanit-medium text-body h-12 ml-2.5"
-                  placeholder="รหัสผ่านใหม่"
-                  placeholderTextColor={colors.ink4}
-                  secureTextEntry
-                  value={newPassword}
-                  onChangeText={setNewPassword}
-                  autoCapitalize="none"
-                  textContentType="newPassword"
-                  accessibilityLabel="รหัสผ่านใหม่"
-                  editable={!busy}
-                />
-              </View>
-
-              <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden px-3 mb-5">
-                <Ionicons name="checkbox-outline" size={16} color={colors.brand} />
-                <TextInput
-                  className="flex-1 text-ink font-kanit-medium text-body h-12 ml-2.5"
-                  placeholder="ยืนยันรหัสผ่านใหม่"
-                  placeholderTextColor={colors.ink4}
-                  secureTextEntry
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  autoCapitalize="none"
-                  textContentType="newPassword"
-                  accessibilityLabel="ยืนยันรหัสผ่านใหม่"
-                  editable={!busy}
-                />
-              </View>
-
-              <TouchableOpacity
-                onPress={handleReset}
-                disabled={busy}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: busy, busy }}
-                className="bg-brand rounded-card py-3.5 items-center justify-center active:bg-brand"
-              >
-                {busy ? (
-                  <ActivityIndicator size="small" color={colors.card} />
-                ) : (
-                  <Text className="text-title font-kanit-medium text-white">ตั้งรหัสผ่านใหม่</Text>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={handleResend}
-                disabled={busy || cooldown > 0}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: busy || cooldown > 0 }}
-                className="items-center mt-4 py-2"
-              >
-                <Text className={`text-small font-kanit-medium ${cooldown > 0 ? 'text-ink-3' : 'text-brand'}`}>
-                  {cooldown > 0 ? `ส่งรหัสใหม่ได้อีกใน ${cooldown} วินาที` : 'ไม่ได้รับรหัส? ส่งรหัสใหม่'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-          <DoodleFill />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
-  );
+  return null;
 }
+============================================================================ */

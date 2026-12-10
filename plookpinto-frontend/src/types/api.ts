@@ -59,6 +59,7 @@ export interface Profile {
   gender: ProfileGender | null;
   birth_date: string | null;
   bio: string | null;
+  wallet_balance?: number;
   address: ProfileAddress;
   /** true when the email is a synthetic legacy address and must be replaced (add-email step). */
   legacy_needs_email: boolean;

@@ -11,14 +11,12 @@ export async function getConversations(): Promise<{
   try {
     const supabase = await createClient();
 
-    // 1. Fetch conversations from Supabase
     const { data: convs, error: convErr } = await supabase
       .from("conversations")
       .select("id, user_id, status, needs_admin, updated_at, created_at")
       .order("updated_at", { ascending: false });
 
     if (convErr) {
-      console.error("[getConversations] query error:", convErr);
       return { data: [], error: convErr.message };
     }
 
@@ -26,7 +24,6 @@ export async function getConversations(): Promise<{
       return { data: [], error: null };
     }
 
-    // 2. Fetch related users, shops, latest messages, and product counts
     const userIds = Array.from(new Set(convs.map((c) => c.user_id).filter(Boolean)));
     const convIds = convs.map((c) => c.id);
 
@@ -52,12 +49,12 @@ export async function getConversations(): Promise<{
     const shopMap = new Map((shops || []).map((s) => [s.user_id, s]));
 
     const bgColors = [
-      "bg-emerald-600",
-      "bg-amber-600",
-      "bg-blue-600",
-      "bg-purple-600",
-      "bg-rose-600",
-      "bg-teal-600",
+      "bg-[#2E7D32]",
+      "bg-[#0F766E]",
+      "bg-[#1D4ED8]",
+      "bg-[#B45309]",
+      "bg-[#7C3AED]",
+      "bg-[#D92D20]",
     ];
 
     const result: ChatConversation[] = convs.map((conv, index) => {
@@ -67,9 +64,9 @@ export async function getConversations(): Promise<{
         shop?.shop_name ||
         [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
         user?.username ||
-        `ผู้ใช้ #${conv.user_id}`;
+        `User #${conv.user_id}`;
 
-      const initials = farmName.slice(0, 2);
+      const initials = farmName.slice(0, 2).toUpperCase();
 
       const msgsForConv = (allMessages || []).filter(
         (m) => m.conversation_id === conv.id
@@ -85,16 +82,10 @@ export async function getConversations(): Promise<{
           (p.added_by === shop?.shop_name || p.added_by === user?.username)
       ).length;
 
-      let lastTime = "เมื่อสักครู่";
-      if (latestMsg?.created_at) {
-        const d = new Date(latestMsg.created_at);
-        lastTime = d.toLocaleTimeString("th-TH", {
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-      } else if (conv.updated_at) {
-        const d = new Date(conv.updated_at);
-        lastTime = d.toLocaleTimeString("th-TH", {
+      let lastTime = "Just now";
+      const ts = latestMsg?.created_at || conv.updated_at;
+      if (ts) {
+        lastTime = new Date(ts).toLocaleTimeString("en-US", {
           hour: "2-digit",
           minute: "2-digit",
         });
@@ -104,15 +95,13 @@ export async function getConversations(): Promise<{
         id: conv.id,
         shop_id: shop?.id || conv.user_id,
         farm_name: farmName,
-        location: user?.province || "กรุงเทพมหานคร",
+        location: user?.province || "Thailand",
         initials,
         avatar_bg: bgColors[index % bgColors.length],
         avatar_text: "text-white",
         last_message:
           latestMsg?.message ||
-          (conv.needs_admin
-            ? "ต้องการความช่วยเหลือจากแอดมิน"
-            : "ยังไม่มีข้อความสนทนา"),
+          (conv.needs_admin ? "Needs admin assistance" : "No messages yet"),
         last_time: lastTime,
         unread_count: unreadCount,
         product_count: prodCount,
@@ -121,8 +110,7 @@ export async function getConversations(): Promise<{
 
     return { data: result, error: null };
   } catch (err: any) {
-    console.error("[getConversations] exception:", err);
-    return { data: [], error: err?.message || "เกิดข้อผิดพลาดในการโหลดบทสนทนา" };
+    return { data: [], error: err?.message || "Failed to load conversations" };
   }
 }
 
@@ -138,24 +126,23 @@ export async function getMessages(
       .order("created_at", { ascending: true });
 
     if (error) {
-      console.error("[getMessages] query error:", error);
       return { data: [], error: error.message };
     }
 
     const formatted: ChatMessage[] = (msgs || []).map((m) => {
       const timeStr = m.created_at
-        ? new Date(m.created_at).toLocaleTimeString("th-TH", {
+        ? new Date(m.created_at).toLocaleTimeString("en-US", {
             hour: "2-digit",
             minute: "2-digit",
-          }) + " น."
-        : "เมื่อสักครู่";
+          })
+        : "Just now";
 
       const isAdmin = m.sender_type === "admin";
       return {
         id: String(m.id),
         conversation_id: m.conversation_id,
         sender_type: isAdmin ? "admin" : "vendor",
-        sender_name: isAdmin ? "Admin ปลูกปิ่นโต" : "เกษตรกร / ร้านค้า",
+        sender_name: isAdmin ? "Pinto Admin" : "Store / Farmer",
         content: m.message || "",
         created_at: timeStr,
       };
@@ -163,8 +150,7 @@ export async function getMessages(
 
     return { data: formatted, error: null };
   } catch (err: any) {
-    console.error("[getMessages] exception:", err);
-    return { data: [], error: err?.message || "ไม่สามารถโหลดข้อความได้" };
+    return { data: [], error: err?.message || "Failed to load messages" };
   }
 }
 
@@ -172,17 +158,17 @@ export async function sendChatMessage(
   conversationId: number,
   content: string
 ): Promise<{ data: ChatMessage; error: string | null }> {
+  const nowStr = new Date().toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
   const fallbackMsg: ChatMessage = {
     id: `m-${Date.now()}`,
     conversation_id: conversationId,
     sender_type: "admin",
-    sender_name: "Admin ปลูกปิ่นโต",
+    sender_name: "Pinto Admin",
     content,
-    created_at:
-      new Date().toLocaleTimeString("th-TH", {
-        hour: "2-digit",
-        minute: "2-digit",
-      }) + " น.",
+    created_at: nowStr,
   };
 
   try {
@@ -200,7 +186,6 @@ export async function sendChatMessage(
       .single();
 
     if (insertErr) {
-      console.error("[sendChatMessage] insert error:", insertErr);
       return { data: fallbackMsg, error: insertErr.message };
     }
 
@@ -211,22 +196,21 @@ export async function sendChatMessage(
 
     revalidatePath("/chat/stores");
 
-    const createdMsg: ChatMessage = {
-      id: String(newRow.id),
-      conversation_id: newRow.conversation_id,
-      sender_type: "admin",
-      sender_name: "Admin ปลูกปิ่นโต",
-      content: newRow.message,
-      created_at:
-        new Date(newRow.created_at).toLocaleTimeString("th-TH", {
+    return {
+      data: {
+        id: String(newRow.id),
+        conversation_id: newRow.conversation_id,
+        sender_type: "admin",
+        sender_name: "Pinto Admin",
+        content: newRow.message,
+        created_at: new Date(newRow.created_at).toLocaleTimeString("en-US", {
           hour: "2-digit",
           minute: "2-digit",
-        }) + " น.",
+        }),
+      },
+      error: null,
     };
-
-    return { data: createdMsg, error: null };
   } catch (err: any) {
-    console.error("[sendChatMessage] exception:", err);
-    return { data: fallbackMsg, error: err?.message || "ส่งข้อความไม่สำเร็จ" };
+    return { data: fallbackMsg, error: err?.message || "Failed to send message" };
   }
 }

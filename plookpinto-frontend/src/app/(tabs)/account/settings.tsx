@@ -15,7 +15,7 @@ const ACCOUNT_ITEMS: SettingsItem[] = [
   { id: 'address', title: 'ที่อยู่ของฉัน', icon: 'location-outline', href: '/account/edit-address' },
   { id: 'bank', title: 'ข้อมูลบัญชีธนาคาร/บัตร', icon: 'card-outline', href: '/account/bank-account' },
   { id: 'email', title: 'เปลี่ยนอีเมล', icon: 'mail-outline', href: '/account/change-email' },
-  { id: 'devices', title: 'อุปกรณ์ที่เชื่อถือ', icon: 'phone-portrait-outline', href: '/account/trusted-devices' },
+  // [OTP DISABLED TEMPORARILY] { id: 'devices', title: 'อุปกรณ์ที่เชื่อถือ', icon: 'phone-portrait-outline', href: '/account/trusted-devices' },
 ];
 
 const PREFERENCE_ITEMS: SettingsItem[] = [

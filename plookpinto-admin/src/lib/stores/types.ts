@@ -1,4 +1,4 @@
-export type StoreOperatingStatus = "เปิดจำหน่าย" | "พักสวนชั่วคราว (รอฤดู)" | "ปิดปรับปรุง";
+export type StoreOperatingStatus = "Open" | "Paused" | "Maintenance";
 
 export interface FarmStore {
   id: number;
@@ -16,7 +16,7 @@ export interface FarmStore {
 
 export function formatCommissionBadge(rate: number, isFairTrade: boolean = false): string {
   if (isFairTrade) {
-    return `${rate}% (Fair-trade)`;
+    return `${rate}% (Fair-Trade)`;
   }
   return `${rate}%`;
 }
@@ -33,11 +33,9 @@ export function filterFarmStores(
       const matchLoc = s.location.toLowerCase().includes(q);
       if (!matchName && !matchLoc) return false;
     }
-
     if (statusFilter && statusFilter !== "all" && s.status !== statusFilter) {
       return false;
     }
-
     return true;
   });
 }

@@ -14,16 +14,16 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "plookpinto dashboard",
-  description: "ระบบบริหารจัดการ & ตรวจสอบผลผลิต Pinto Agri-Hub",
+  title: "Pinto Agri-Hub — PlookPinto Admin",
+  description: "Pinto Agri-Hub administration console for PlookPinto farm marketplace, Shop Review, Wallet & Payment Gateways.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="th"
+      lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
         <script
@@ -31,15 +31,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             __html: `
               (function() {
                 try {
-                  document.documentElement.classList.add('dark');
-                  localStorage.setItem('pinto_theme', 'dark');
+                  document.documentElement.classList.remove('dark');
+                  localStorage.setItem('pinto_theme', 'light');
                 } catch (e) {}
               })();
             `,
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-background text-foreground transition-colors duration-200">
+      <body className="min-h-full flex flex-col bg-[#F6F6F6] text-[#1F1F1F] transition-colors duration-200">
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

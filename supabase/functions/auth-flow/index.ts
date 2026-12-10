@@ -349,9 +349,26 @@ async function doRegister(body: Body, ip: string | null): Promise<unknown> {
 
   if (signUpError) {
     const msg = signUpError.message.toLowerCase();
+    console.error("doRegister signUpError:", signUpError.status, signUpError.message);
     if (msg.includes("already registered") || msg.includes("already exists")) {
       // อีเมลสมัครไปแล้วแต่ยังไม่ยืนยัน (idempotent) — ส่ง OTP อีกครั้งแทน
-      await anon.auth.resend({ type: "signup", email: emailInput });
+      const { error: resendErr } = await anon.auth.resend({ type: "signup", email: emailInput });
+      if (resendErr) {
+        console.error("doRegister resend error:", resendErr.message);
+        throw new AppError(
+          "EMAIL_DELIVERY_FAILED",
+          503,
+          "ระบบส่งอีเมลยืนยัน OTP ขัดข้องชั่วคราว กรุณาตรวจสอบการตั้งค่า SMTP ใน Supabase หรือลองใหม่ภายหลัง",
+        );
+      }
+    } else if (msg.includes("sending") && msg.includes("email") || msg.includes("rate limit") || signUpError.status === 500) {
+      throw new AppError(
+        "EMAIL_DELIVERY_FAILED",
+        503,
+        "ระบบส่งอีเมลยืนยัน OTP ขัดข้องหรือถึงขีดจำกัดชั่วคราว กรุณาตรวจสอบการตั้งค่า SMTP ใน Supabase Dashboard",
+      );
+    } else if (msg.includes("invalid") && msg.includes("email")) {
+      throw new AppError("EMAIL_INVALID", 400, "รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง");
     } else {
       throw new AppError("VALIDATION_ERROR", 400, "ไม่สามารถสมัครสมาชิกได้ กรุณาลองใหม่");
     }

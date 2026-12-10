@@ -1,3 +1,40 @@
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
+
+/**
+ * [OTP DISABLED TEMPORARILY]
+ * Legacy add-email OTP screen is disabled. Original implementation is preserved in comments below.
+ */
+export default function AddEmailScreen() {
+  const router = useRouter();
+
+  return (
+    <View className="flex-1 bg-page">
+      <ScreenHeader tone="main" tail={240} title={'เพิ่มอีเมล'} onBackPress={() => router.replace('/login')} />
+      <View className="p-4 mt-4">
+        <View className="bg-white rounded-card border border-line p-5 items-center">
+          <Text className="text-body font-kanit-medium text-ink text-center">
+            ระบบยืนยันอีเมลด้วย OTP ถูกปิดใช้งานชั่วคราว
+          </Text>
+          <TouchableOpacity
+            onPress={() => router.replace('/login')}
+            className="bg-brand rounded-card py-3 px-6 mt-5"
+            accessibilityRole="button"
+          >
+            <Text className="text-body font-kanit-medium text-white">กลับหน้าเข้าสู่ระบบ</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      <DoodleFill />
+    </View>
+  );
+}
+
+/* ============================================================================
+ * [OTP DISABLED TEMPORARILY] Original AddEmailScreen implementation (preserved)
+ * ============================================================================
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
@@ -15,14 +52,10 @@ import {
 import { authAddEmail } from '../../../lib/api/auth';
 import { toThaiMessage } from '../../../lib/errors';
 import { firstParam, isValidEmail } from '../../../lib/validate';
-
 import { colors } from '../../../theme/tokens';
 import { DoodleFill, ScreenHeader } from '../../../components/ui';
-/**
- * Legacy account without a real email (AUTH-MIGRATION-DESIGN §A.4). Reached from `login/index.tsx`
- * when `login_start` returns `{step:'add_email'}`. On success the OTP goes to the new address.
- */
-export default function AddEmailScreen() {
+
+export default function AddEmailScreenOriginal() {
   const router = useRouter();
   const rawParams = useLocalSearchParams<{ challenge_id?: string | string[] }>();
   const challengeId = firstParam(rawParams.challenge_id);
@@ -64,55 +97,6 @@ export default function AddEmailScreen() {
       setIsSubmitting(false);
     }
   };
-
-  return (
-    <View className="flex-1 bg-page">
-      <ScreenHeader tone="main" tail={240} title={'เพิ่มอีเมล'}/>
-
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
-          <View className="bg-white rounded-card border border-line p-5 mb-6">
-            <Text className="text-h2 font-kanit-medium text-brand mb-1">เพิ่มอีเมลเพื่อยืนยันตัวตน</Text>
-            <Text className="text-small font-kanit text-ink-3 mb-5">
-              บัญชีของคุณยังไม่มีอีเมลที่ยืนยันแล้วในระบบใหม่ กรุณากรอกอีเมลที่ใช้งานได้จริง
-              เราจะส่งรหัส OTP ไปยืนยันความเป็นเจ้าของอีเมลนี้
-            </Text>
-
-            <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden px-3 mb-4">
-              <Ionicons name="mail-outline" size={16} color={colors.brand} />
-              <TextInput
-                className="flex-1 text-ink font-kanit-medium text-body h-12 ml-2.5"
-                placeholder="กรอกอีเมลของคุณ"
-                placeholderTextColor={colors.ink4}
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                autoComplete="email"
-                textContentType="emailAddress"
-                accessibilityLabel="อีเมล"
-                editable={!isSubmitting}
-              />
-            </View>
-
-            <TouchableOpacity
-              onPress={handleSubmit}
-              disabled={isSubmitting}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
-              className="bg-brand rounded-card py-3.5 items-center justify-center active:bg-brand"
-            >
-              {isSubmitting ? (
-                <ActivityIndicator size="small" color={colors.card} />
-              ) : (
-                <Text className="text-title font-kanit-medium text-white">ส่งรหัส OTP</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-          <DoodleFill />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
-  );
+  return null;
 }
+============================================================================ */

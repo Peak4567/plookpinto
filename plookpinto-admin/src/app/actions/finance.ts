@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getAdminDbClient } from "@/lib/supabase/admin";
 import {
   type ColdChainShipment,
   type PayoutBatch,
@@ -17,7 +17,6 @@ export async function getFinancialSummary(): Promise<{
   try {
     const supabase = await createClient();
 
-    // Query GMV from payments table
     const { data: dbPayments, error: paymentErr } = await supabase
       .from("payments")
       .select("amount, status");
@@ -59,7 +58,7 @@ export async function getFinancialSummary(): Promise<{
         commission_rate: "8%",
         net_profit: 0,
       },
-      error: err.message,
+      error: err?.message || "Failed to load financial summary",
     };
   }
 }
@@ -77,24 +76,30 @@ export async function getShipments(): Promise<{
       .order("recorded_at", { ascending: false });
 
     if (error) {
-      console.error("Failed to query shipment cold chain logs:", error.message);
       return { data: [], error: error.message };
     }
 
-    const shipments: ColdChainShipment[] = (dbLogs || []).map((row: any) => ({
-      id: row.logistics_code || `LOG-${String(row.id).slice(0, 4)}`,
-      origin_farm: row.origin_name || "สวนเครือข่าย Pinto",
-      destination: row.destination_hub || "คลัง KRI บางนา",
-      vehicle_type: row.carrier_type || "Cold-chain 4°C",
-      current_temp: row.sensor_temp ? parseFloat(row.sensor_temp) : null,
-      status: (row.status as any) || "กำลังขนส่ง",
-      waybill_number: row.waybill_number || "WB-26-000000",
-    }));
+    const shipments: ColdChainShipment[] = (dbLogs || []).map((row: any) => {
+      let status: ColdChainShipment["status"] = "In Transit";
+      if (row.status === "อุณหภูมิเกินเกณฑ์" || row.status === "Over Temp") {
+        status = "Over Temp";
+      } else if (row.status === "ถึงปลายทางแล้ว" || row.status === "Delivered") {
+        status = "Delivered";
+      }
+      return {
+        id: row.logistics_code || `LOG-${String(row.id).slice(0, 4)}`,
+        origin_farm: row.origin_name || "PlookPinto Farm",
+        destination: row.destination_hub || "Pinto Central Hub",
+        vehicle_type: row.carrier_type || "Cold-Chain 4°C",
+        current_temp: row.sensor_temp != null ? parseFloat(row.sensor_temp) : null,
+        status,
+        waybill_number: row.waybill_number || "WB-26-000000",
+      };
+    });
 
     return { data: shipments, error: null };
   } catch (err: any) {
-    console.error("Unexpected error fetching shipments:", err);
-    return { data: [], error: err.message };
+    return { data: [], error: err?.message || "Failed to load shipments" };
   }
 }
 
@@ -111,7 +116,6 @@ export async function getPayoutBatches(): Promise<{
       .order("id", { ascending: false });
 
     if (error) {
-      console.warn("Could not query payouts table:", error.message);
       return { data: [], error: error.message };
     }
 
@@ -121,15 +125,23 @@ export async function getPayoutBatches(): Promise<{
 
     const batches: PayoutBatch[] = dbPayouts.map((p: any) => ({
       id: `#${p.id}`,
-      cycle_name: `รอบ #${p.id} · ${p.created_at ? new Date(p.created_at).toLocaleDateString("th-TH") : "รอบล่าสุด"}`,
+      cycle_name: `Batch #${p.id} · ${
+        p.created_at
+          ? new Date(p.created_at).toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            })
+          : "Latest"
+      }`,
       farm_count: 1,
       total_amount: parseFloat(p.amount || "0") || 0,
-      status: p.status === "completed" ? "โอนสำเร็จ" : "รออนุมัติ",
+      status: p.status === "completed" || p.status === "paid" ? "Completed" : "Pending Approval",
     }));
 
     return { data: batches, error: null };
   } catch (err: any) {
-    return { data: [], error: err.message };
+    return { data: [], error: err?.message || "Failed to load payout batches" };
   }
 }
 
@@ -137,20 +149,20 @@ export async function approvePayoutBatchAction(
   batchId: string
 ): Promise<{ success: boolean; error: string | null }> {
   try {
-    const adminClient = createAdminClient();
+    const db = await getAdminDbClient();
     const numericId = parseInt(batchId.replace("#", ""), 10);
 
     if (numericId) {
-      await adminClient
+      const { error } = await db
         .from("payouts")
         .update({ status: "completed", completed_at: new Date().toISOString() })
         .eq("id", numericId);
+      if (error) return { success: false, error: error.message };
     }
 
     revalidatePath("/reports");
     return { success: true, error: null };
   } catch (err: any) {
-    return { success: false, error: err.message || "Failed to approve payout batch" };
+    return { success: false, error: err?.message || "Failed to approve payout batch" };
   }
 }
-

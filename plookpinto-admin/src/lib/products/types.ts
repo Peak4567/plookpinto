@@ -1,8 +1,14 @@
-export type StandardCertification = "GAP" | "Organic" | "Q-Mark" | "PGS" | "มาตรฐานทั่วไป";
+export type StandardCertification = "GAP" | "Organic" | "Q-Mark" | "PGS" | "Standard";
 
-export type StorageCondition = "ห้องเย็น 2-4°C" | "ห้องเย็น 2°C" | "ห้องเย็น 6°C" | "ห้องเย็น 10°C" | "คลังแห้ง" | "อุณหภูมิห้อง";
+export type StorageCondition =
+  | "Cold-Chain 2–4°C"
+  | "Cold-Chain 2°C"
+  | "Cold-Chain 6°C"
+  | "Cold-Chain 10°C"
+  | "Dry Storage"
+  | "Ambient";
 
-export type ProduceStockStatus = "พร้อมจำหน่าย" | "รอตรวจสอบคุณภาพ" | "สต็อกใกล้หมด";
+export type ProduceStockStatus = "Available" | "Pending QC" | "Low Stock";
 
 export interface ProduceItem {
   id: number;
@@ -13,7 +19,7 @@ export interface ProduceItem {
   certification: StandardCertification;
   price_per_kg: number;
   stock_quantity: number;
-  stock_unit: "กก." | "ตัน";
+  stock_unit: "units" | "kg" | "tons";
   storage_condition: StorageCondition;
   status: ProduceStockStatus;
 }
@@ -26,22 +32,16 @@ export interface ProduceMetrics {
   lowStockCount: number;
 }
 
-/**
- * Calculates stock status based on inventory level and KRI threshold
- */
 export function calculateStockStatus(
-  stock: number, 
-  kriMinStock: number = 20, 
+  stock: number,
+  kriMinStock: number = 20,
   isQcPending: boolean = false
 ): ProduceStockStatus {
-  if (isQcPending) return "รอตรวจสอบคุณภาพ";
-  if (stock <= kriMinStock) return "สต็อกใกล้หมด";
-  return "พร้อมจำหน่าย";
+  if (isQcPending) return "Pending QC";
+  if (stock <= kriMinStock) return "Low Stock";
+  return "Available";
 }
 
-/**
- * Filters produce items by multiple criteria (search query, standard, status, storage)
- */
 export function filterProduceItems(
   items: ProduceItem[],
   filters: {
@@ -52,7 +52,6 @@ export function filterProduceItems(
   }
 ): ProduceItem[] {
   return items.filter((item) => {
-    // Search query match
     if (filters.query && filters.query.trim()) {
       const q = filters.query.toLowerCase().trim();
       const matchName = item.name.toLowerCase().includes(q);
@@ -61,21 +60,15 @@ export function filterProduceItems(
       if (!matchName && !matchSku && !matchFarm) return false;
     }
 
-    // Standard filter
     if (filters.standard && filters.standard !== "all" && item.certification !== filters.standard) {
       return false;
     }
-
-    // Status filter
     if (filters.status && filters.status !== "all" && item.status !== filters.status) {
       return false;
     }
-
-    // Storage filter
     if (filters.storage && filters.storage !== "all" && item.storage_condition !== filters.storage) {
       return false;
     }
-
     return true;
   });
 }

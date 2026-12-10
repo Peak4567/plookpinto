@@ -33,10 +33,11 @@ const PURCHASE_SHORTCUTS: { id: PurchaseTab; title: string; icon: IoniconName }[
 
 export default function AccountScreen() {
   // Identity comes from the server-verified profile (get_my_profile), never from SecureStore.
-  const { status, profile } = useAuth();
+  const { status, profile, refreshProfile } = useAuth();
   const { unreadCount } = useInbox();
   const { versionLabel, checking: checkingUpdate, checkForUpdate } = useAppUpdate();
   const isLoggedIn = status === 'signedIn' && profile !== null;
+  const walletBalance = Number(profile?.wallet_balance ?? 0);
   const currentUsername = profile?.username ?? '-';
   const displayName = profile
     ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.username
@@ -54,6 +55,7 @@ export default function AccountScreen() {
         return;
       }
       let cancelled = false;
+      void refreshProfile();
       (async () => {
         const { data, error } = await supabase.from('orders').select('status').eq('user_id', profileId);
         if (cancelled || error || !Array.isArray(data)) return;
@@ -67,7 +69,7 @@ export default function AccountScreen() {
       return () => {
         cancelled = true;
       };
-    }, [isLoggedIn, profileId])
+    }, [isLoggedIn, profileId, refreshProfile])
   );
 
   const menuItems: { id: number; title: string; icon: IoniconName; href: string; badge?: number }[] = [
@@ -174,6 +176,30 @@ export default function AccountScreen() {
 
         {/* บริการทางการเงิน */}
         <Text className="mx-4 mt-6 mb-2 text-body font-kanit-medium text-ink">บริการทางการเงิน</Text>
+        {isLoggedIn && (
+          <Link href="/account/wallet" asChild>
+            <TouchableOpacity
+              className="mx-4 mb-2.5 bg-brand rounded-card p-4 flex-row items-center justify-between active:opacity-90"
+              accessibilityRole="button"
+            >
+              <View className="flex-row items-center flex-1">
+                <View className="w-10 h-10 rounded-full bg-white/20 items-center justify-center">
+                  <Ionicons name="wallet-outline" size={20} color="#FFFFFF" />
+                </View>
+                <View className="ml-3 flex-1">
+                  <Text className="text-caption font-kanit text-white/85">ยอดเงินคงเหลือ (กระเป๋าเงิน PlookPinto)</Text>
+                  <Text className="text-h2 font-kanit-bold text-white mt-0.5">
+                    ฿{walletBalance.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </Text>
+                </View>
+              </View>
+              <View className="bg-white/20 px-3 py-1.5 rounded-full flex-row items-center">
+                <Text className="text-caption font-kanit-medium text-white">เติมเงิน</Text>
+                <Ionicons name="chevron-forward" size={12} color="#FFFFFF" style={{ marginLeft: 2 }} />
+              </View>
+            </TouchableOpacity>
+          </Link>
+        )}
         <View className="flex-row mx-4">
           <Link href="/account/bank-account" asChild>
             <TouchableOpacity className="flex-1 bg-white rounded-card border border-line p-3.5 mr-1.5 active:bg-page">

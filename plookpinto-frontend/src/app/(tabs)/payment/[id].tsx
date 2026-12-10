@@ -4,9 +4,12 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import { useAuth } from '../../../context/AuthContext';
 import { useRequireAuth } from '../../../hooks/useRequireAuth';
 import { callRpc } from '../../../lib/api/core';
+import { toThaiMessage } from '../../../lib/errors';
 import { getPaymentConfig, getPaymentStatus, mockPay, requestQr } from '../../../lib/payments';
+import { getMyWallet, payOrderWithWallet } from '../../../lib/wallet';
 
 import { colors } from '../../../theme/tokens';
 import { DoodleFill, ScreenHeader } from '../../../components/ui';
@@ -40,9 +43,13 @@ export default function PaymentScreen() {
   const [isMock, setIsMock] = useState(false);
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const [isMockPaying, setIsMockPaying] = useState(false);
+  const [isWalletPaying, setIsWalletPaying] = useState(false);
+  const [walletBalance, setWalletBalance] = useState<number>(0);
+  const [qrUnavailableMessage, setQrUnavailableMessage] = useState<string>('');
   const [pollWarning, setPollWarning] = useState(false);
 
   const { ready } = useRequireAuth();
+  const { refreshProfile } = useAuth();
   // Set once the server-verified session is loaded; the API identifies the user from the JWT.
   const signedInRef = useRef(false);
   const viewStateRef = useRef<ViewState>('loading');
@@ -88,11 +95,22 @@ export default function PaymentScreen() {
         return;
       }
 
-      const [qr, config] = await Promise.all([requestQr(info.id), getPaymentConfig()]);
-      setQrPayload(qr.qr_payload);
-      setIsMock(config.mock || qr.provider === 'mock');
-      const expiresAt = qr.expires_at ?? info.expires_at;
-      if (expiresAt) setRemainingMs(new Date(expiresAt).getTime() - Date.now());
+      const walletData = await getMyWallet().catch(() => null);
+      if (walletData) setWalletBalance(walletData.balance);
+
+      setQrUnavailableMessage('');
+      try {
+        const [qr, config] = await Promise.all([requestQr(info.id), getPaymentConfig()]);
+        setQrPayload(qr.qr_payload);
+        setIsMock(config.mock || qr.provider === 'mock');
+        const expiresAt = qr.expires_at ?? info.expires_at;
+        if (expiresAt) setRemainingMs(new Date(expiresAt).getTime() - Date.now());
+      } catch (qrErr) {
+        setQrPayload('');
+        setQrUnavailableMessage(
+          qrErr instanceof Error ? qrErr.message : 'ระบบสร้าง QR ชำระเงินยังไม่พร้อมใช้งาน สามารถชำระด้วยกระเป๋าเงินแทนได้',
+        );
+      }
       changeView('ready');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'เกิดข้อผิดพลาด');
@@ -160,6 +178,45 @@ export default function PaymentScreen() {
     } finally {
       setIsMockPaying(false);
     }
+  };
+
+  const handleWalletPay = () => {
+    if (!payment || isWalletPaying) return;
+    if (walletBalance < payment.amount) {
+      Alert.alert(
+        'ยอดเงินในกระเป๋าไม่เพียงพอ',
+        `ยอดเงินคงเหลือ ฿${walletBalance.toLocaleString('th-TH', { minimumFractionDigits: 2 })} ต้องการชำระ ฿${payment.amount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}`,
+        [
+          { text: 'ยกเลิก', style: 'cancel' },
+          { text: 'ไปเติมเงิน', onPress: () => router.push('/account/wallet' as any) },
+        ],
+      );
+      return;
+    }
+
+    Alert.alert(
+      'ยืนยันชำระด้วยกระเป๋าเงิน',
+      `หักยอด ฿${payment.amount.toLocaleString('th-TH', { minimumFractionDigits: 2 })} จากกระเป๋าเงิน PlookPinto ของคุณ?`,
+      [
+        { text: 'ยกเลิก', style: 'cancel' },
+        {
+          text: 'ยืนยันชำระเงิน',
+          onPress: async () => {
+            setIsWalletPaying(true);
+            try {
+              const res = await payOrderWithWallet(payment.id);
+              setWalletBalance(Number(res.new_balance ?? 0));
+              await refreshProfile();
+              changeView('paid');
+            } catch (error) {
+              Alert.alert('ชำระเงินไม่สำเร็จ', toThaiMessage(error));
+            } finally {
+              setIsWalletPaying(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const goBack = () => router.replace('/history' as any);
@@ -255,6 +312,58 @@ export default function PaymentScreen() {
 
       {viewState === 'ready' && payment && (
         <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          {/* Pay with PlookPinto Wallet Balance Card */}
+          <View className="bg-white rounded-sheet border border-brand/40 p-4 mb-3">
+            <View className="flex-row items-center justify-between mb-2">
+              <View className="flex-row items-center">
+                <View className="w-9 h-9 rounded-full bg-brand-soft items-center justify-center">
+                  <Ionicons name="wallet-outline" size={18} color={colors.brand} />
+                </View>
+                <View className="ml-2.5">
+                  <Text className="font-kanit-medium text-body text-ink">ชำระด้วยกระเป๋าเงิน PlookPinto</Text>
+                  <Text className="font-kanit text-caption text-ink-3">
+                    ยอดคงเหลือ: ฿{walletBalance.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => router.push('/account/wallet' as any)}
+                className="px-2.5 py-1 rounded-full bg-brand-soft"
+              >
+                <Text className="font-kanit-medium text-caption text-brand">เติมเงิน</Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleWalletPay}
+              disabled={isWalletPaying}
+              className={`py-3 rounded-card items-center justify-center flex-row ${
+                walletBalance >= payment.amount ? 'bg-brand' : 'bg-slate-200'
+              }`}
+            >
+              {isWalletPaying ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Ionicons
+                    name="checkmark-circle-outline"
+                    size={16}
+                    color={walletBalance >= payment.amount ? '#FFFFFF' : colors.ink3}
+                  />
+                  <Text
+                    className={`font-kanit-medium text-small ml-1.5 ${
+                      walletBalance >= payment.amount ? 'text-white' : 'text-ink-3'
+                    }`}
+                  >
+                    {walletBalance >= payment.amount
+                      ? `ชำระทันทีด้วยกระเป๋าเงิน (฿${payment.amount.toLocaleString('th-TH', { minimumFractionDigits: 2 })})`
+                      : `ยอดเงินไม่พอ (ขาดอีก ฿${(payment.amount - walletBalance).toLocaleString('th-TH', { minimumFractionDigits: 2 })})`}
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+
           <View className="bg-white rounded-sheet border border-line p-5 items-center">
             <View className="bg-brand px-5 py-2 rounded-full mb-3 flex-row items-center">
               <Ionicons name="qr-code-outline" size={14} color={colors.card} />
@@ -277,9 +386,21 @@ export default function PaymentScreen() {
               <Text className="font-kanit text-caption text-ink-3 ml-1">คัดลอกยอด · รายการชำระ #{payment.id}</Text>
             </TouchableOpacity>
 
-            <View className="bg-white border-2 border-line rounded-sheet p-4 mt-4 items-center justify-center">
-              <QRCode value={qrPayload || ' '} size={230} color={colors.ink} backgroundColor={colors.card} />
-            </View>
+            {qrPayload ? (
+              <View className="bg-white border-2 border-line rounded-sheet p-4 mt-4 items-center justify-center">
+                <QRCode value={qrPayload} size={230} color={colors.ink} backgroundColor={colors.card} />
+              </View>
+            ) : (
+              <View className="bg-warn-soft border border-amber-200 rounded-card p-4 mt-4 w-full items-center">
+                <Ionicons name="alert-circle-outline" size={24} color={colors.warn} />
+                <Text className="font-kanit-medium text-small text-warn mt-1.5 text-center">
+                  ระบบ QR ยังไม่สามารถใช้งานได้ชั่วคราว
+                </Text>
+                {!!qrUnavailableMessage && (
+                  <Text className="font-kanit text-caption text-ink-3 mt-1 text-center">{qrUnavailableMessage}</Text>
+                )}
+              </View>
+            )}
 
             <Text className="font-kanit text-caption text-ink-3 mt-3 text-center">
               สแกนจ่ายได้ทุกแอปธนาคาร และ TrueMoney Wallet

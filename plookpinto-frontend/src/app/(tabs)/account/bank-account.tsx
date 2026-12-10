@@ -146,9 +146,11 @@ export default function BankAccountScreen() {
               className="bg-brand-soft border border-line rounded-card px-3.5 py-3 font-kanit-medium text-body text-ink"
             />
 
+            {/* [OTP DISABLED TEMPORARILY] ปิดข้อความแจ้งยืนยันรหัส OTP ชั่วคราว
             <Text className="font-kanit text-caption text-ink-3 mt-3 leading-4">
               การเปลี่ยนบัญชีธนาคารต้องยืนยันตัวตนด้วยรหัส OTP ทางอีเมล
             </Text>
+            */}
           </View>
 
           <TouchableOpacity

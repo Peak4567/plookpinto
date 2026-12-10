@@ -1,12 +1,21 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { SettingsNav } from "@/components/layout/settings-nav";
+import React, { useState, useEffect, useCallback } from "react";
 import {
-  type SystemVersionPolicy,
-  type UserModerationItem,
-  type ReviewModerationItem,
-} from "@/lib/settings/types";
+  FileText,
+  Smartphone,
+  Save,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  X,
+  Star,
+  UserCheck,
+  UserX,
+} from "lucide-react";
+import { SettingsNav } from "@/components/layout/settings-nav";
 import {
   getSystemSettings,
   updateSystemSettings,
@@ -16,358 +25,368 @@ import {
   toggleReviewVisibility,
 } from "@/app/actions/settings";
 import {
-  Smartphone,
-  Users,
-  MessageSquare,
-  FileText,
-  CheckCircle2,
-  AlertTriangle,
-  Save,
-  Eye,
-  EyeOff,
-  UserCheck,
-  UserX,
-  Star,
-} from "lucide-react";
+  type SystemVersionPolicy,
+  type UserModerationItem,
+  type ReviewModerationItem,
+} from "@/lib/settings/types";
 
 export default function SettingsCmsPage() {
-  const [policy, setPolicy] = useState<SystemVersionPolicy | null>(null);
+  const [policy, setPolicy] = useState<SystemVersionPolicy>({
+    latest_version: "1.4.0",
+    min_supported_version: "1.2.0",
+    maintenance_mode: false,
+    terms_markdown: "",
+    privacy_markdown: "",
+  });
   const [users, setUsers] = useState<UserModerationItem[]>([]);
   const [reviews, setReviews] = useState<ReviewModerationItem[]>([]);
+  const [activeDoc, setActiveDoc] = useState<"terms" | "privacy">("terms");
   const [loading, setLoading] = useState(true);
-  const [savingPolicy, setSavingPolicy] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [policyError, setPolicyError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(
+    null
+  );
 
-  useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      const [polRes, usrRes, revRes] = await Promise.all([
-        getSystemSettings(),
-        getModerationUsers(),
-        getModerationReviews(),
-      ]);
-      if (polRes.data) setPolicy(polRes.data);
-      if (usrRes.data) setUsers(usrRes.data);
-      if (revRes.data) setReviews(revRes.data);
-      setLoading(false);
-    }
-    loadData();
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    const [sysRes, usrRes, revRes] = await Promise.all([
+      getSystemSettings(),
+      getModerationUsers(),
+      getModerationReviews(),
+    ]);
+    setPolicy(sysRes.data);
+    setUsers(usrRes.data);
+    setReviews(revRes.data);
+    setLoading(false);
   }, []);
 
-  const handleSavePolicy = async () => {
-    if (!policy) return;
-    setSavingPolicy(true);
-    setPolicyError(null);
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
 
+  const handleSavePolicy = async () => {
+    setSaving(true);
+    setToast(null);
     const res = await updateSystemSettings(policy);
-    if (res.success) {
-      setToastMessage("บันทึกนโยบายเวอร์ชันและข้อกำหนดเรียบร้อยแล้ว");
-      setTimeout(() => setToastMessage(null), 4000);
-    } else {
-      setPolicyError(res.error);
+    setSaving(false);
+    if (!res.success) {
+      setToast({ type: "error", text: res.error || "Failed to save system settings." });
+      return;
     }
-    setSavingPolicy(false);
+    setToast({
+      type: "success",
+      text: "App version policy and legal documents saved to Supabase.",
+    });
   };
 
   const handleToggleUser = async (user: UserModerationItem) => {
-    const nextStatus = user.status === "active" ? "suspended" : "active";
-    const res = await toggleUserStatus(user.id, nextStatus);
-    if (res.success) {
-      setUsers((prev) =>
-        prev.map((u) => (u.id === user.id ? { ...u, status: nextStatus } : u))
-      );
-      setToastMessage(`เปลี่ยนสถานะผู้ใช้ ${user.username} เป็น ${nextStatus} เรียบร้อย`);
-      setTimeout(() => setToastMessage(null), 3000);
+    const next = user.status === "suspended" ? "active" : "suspended";
+    const res = await toggleUserStatus(user.id, next);
+    if (!res.success) {
+      setToast({ type: "error", text: res.error || "Failed to update user status." });
+      return;
     }
+    setUsers((prev) =>
+      prev.map((u) => (u.id === user.id ? { ...u, status: next } : u))
+    );
+    setToast({ type: "success", text: `Account @${user.username} updated to ${next}.` });
   };
 
-  const handleToggleReview = async (review: ReviewModerationItem) => {
-    const nextHidden = !review.is_hidden;
-    const res = await toggleReviewVisibility(review.id, nextHidden);
-    if (res.success) {
-      setReviews((prev) =>
-        prev.map((r) => (r.id === review.id ? { ...r, is_hidden: nextHidden } : r))
-      );
-      setToastMessage(nextHidden ? "ซ่อนรีวิวนี้จากหน้าเว็บเรียบร้อย" : "เปิดแสดงรีวิวเรียบร้อย");
-      setTimeout(() => setToastMessage(null), 3000);
+  const handleToggleReview = async (rev: ReviewModerationItem) => {
+    const nextHidden = !rev.is_hidden;
+    const res = await toggleReviewVisibility(rev.id, nextHidden);
+    if (!res.success) {
+      setToast({ type: "error", text: res.error || "Failed to update review visibility." });
+      return;
     }
+    setReviews((prev) =>
+      prev.map((r) => (r.id === rev.id ? { ...r, is_hidden: nextHidden } : r))
+    );
+    setToast({
+      type: "success",
+      text: `Review #${rev.id} is now ${nextHidden ? "hidden" : "visible"}.`,
+    });
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+    <div>
       <SettingsNav />
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 bg-[#00875a] text-white px-5 py-3 rounded-xl shadow-none border border-emerald-500/30 flex items-center gap-2 animate-in fade-in slide-in-from-top-4 duration-300">
-          <CheckCircle2 className="w-5 h-5" />
-          <span className="text-sm font-semibold">{toastMessage}</span>
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#1F1F1F] tracking-tight">
+              CMS, Legal Policies & Moderation
+            </h1>
+            <p className="text-sm text-[#666666] mt-0.5">
+              Control mobile app version gating, maintenance mode, PDPA/Terms copy, and review moderation.
+            </p>
+          </div>
+          <button
+            onClick={handleSavePolicy}
+            disabled={saving || loading}
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#2E7D32] hover:bg-[#1B5E20] text-white text-sm font-semibold transition-colors shadow-xs disabled:opacity-60"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            Save Policy & Legal Docs
+          </button>
         </div>
-      )}
 
-      {/* Header */}
-      <div className="bg-white dark:bg-[#191919] p-6 rounded-2xl border border-slate-200 dark:border-[#2A2A2A] shadow-none flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            จัดการเนื้อหาเว็บไซต์ & นโยบายระบบ (CMS & Policy)
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            เวอร์ชันแอปพลิเคชัน โหมดปิดปรับปรุง นโยบายความเป็นส่วนตัว และตรวจสอบผู้ใช้งาน
-          </p>
-        </div>
-      </div>
-
-      {/* SECTION 1: App Version & Maintenance */}
-      {policy && (
-        <div className="bg-white dark:bg-[#191919] p-6 rounded-2xl border border-slate-200 dark:border-[#2A2A2A] shadow-none space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#2A2A2A] pb-3">
-            <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
-              <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              นโยบายเวอร์ชันแอป & โหมดปิดปรับปรุงระบบ
-            </h3>
-            <button
-              type="button"
-              disabled={savingPolicy}
-              onClick={handleSavePolicy}
-              className="px-4 py-2 bg-[#00875a] hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shadow-none disabled:opacity-50 cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>{savingPolicy ? "กำลังบันทึก..." : "บันทึกการตั้งค่า"}</span>
+        {toast && (
+          <div
+            className={`flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-medium ${
+              toast.type === "success"
+                ? "bg-[#E8F5E9] border-[#C8E6C9] text-[#1B5E20]"
+                : "bg-[#FEECEB] border-[#FECACA] text-[#D92D20]"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {toast.type === "success" ? (
+                <CheckCircle2 className="w-4 h-4" />
+              ) : (
+                <AlertCircle className="w-4 h-4" />
+              )}
+              <span>{toast.text}</span>
+            </div>
+            <button onClick={() => setToast(null)}>
+              <X className="w-4 h-4" />
             </button>
           </div>
+        )}
 
-          {policyError && (
-            <div className="p-3 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-700 dark:text-rose-400 flex items-center gap-2 shadow-none">
-              <AlertTriangle className="w-4 h-4" />
-              <span>{policyError}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                เวอร์ชันล่าสุด (Latest Version)
-              </label>
-              <input
-                type="text"
-                value={policy.latest_version}
-                onChange={(e) =>
-                  setPolicy({ ...policy, latest_version: e.target.value })
-                }
-                className="w-full text-xs p-2.5 bg-slate-50 dark:bg-[#202020] border border-slate-200 dark:border-[#2A2A2A] rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-400 dark:focus:border-slate-500 shadow-none"
-                placeholder="1.4.0"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                เวอร์ชันขั้นต่ำที่รองรับ (Min Supported Version)
-              </label>
-              <input
-                type="text"
-                value={policy.min_supported_version}
-                onChange={(e) =>
-                  setPolicy({ ...policy, min_supported_version: e.target.value })
-                }
-                className="w-full text-xs p-2.5 bg-slate-50 dark:bg-[#202020] border border-slate-200 dark:border-[#2A2A2A] rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-400 dark:focus:border-slate-500 shadow-none"
-                placeholder="1.2.0"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                โหมดปิดปรับปรุงระบบ (Maintenance Mode)
-              </label>
-              <div className="flex items-center gap-3 mt-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPolicy({ ...policy, maintenance_mode: !policy.maintenance_mode })
-                  }
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shadow-none ${
-                    policy.maintenance_mode ? "bg-rose-600 dark:bg-rose-500" : "bg-slate-300 dark:bg-slate-700"
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      policy.maintenance_mode ? "translate-x-6" : "translate-x-1"
-                    }`}
-                  />
-                </button>
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  {policy.maintenance_mode
-                    ? "เปิดโหมดปรับปรุง (ผู้ใช้ไม่สามารถสั่งซื้อได้)"
-                    : "ระบบทำงานปกติ"}
-                </span>
-              </div>
-            </div>
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-[#E5EAE5] p-14 text-center text-[#666666]">
+            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-3 text-[#2E7D32]" />
+            Loading CMS & moderation data...
           </div>
-        </div>
-      )}
+        ) : (
+          <>
+            {/* App Version & Maintenance + Legal Docs */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E5EAE5] p-6 shadow-xs space-y-5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#DDF3D9] flex items-center justify-center">
+                    <Smartphone className="w-5 h-5 text-[#2E7D32]" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-[#1F1F1F]">Mobile Release Policy</h2>
+                    <p className="text-xs text-[#666666]">Semantic version enforcement</p>
+                  </div>
+                </div>
 
-      {/* SECTION 2: User Moderation */}
-      <div className="bg-white dark:bg-[#191919] rounded-2xl border border-slate-200 dark:border-[#2A2A2A] shadow-none overflow-hidden">
-        <div className="p-5 border-b border-slate-100 dark:border-[#2A2A2A] flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
-            <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            จัดการและระงับบัญชีผู้ใช้ทั่วไป (User Moderation)
-          </h3>
-          <span className="text-xs text-slate-400 dark:text-slate-400">
-            ทั้งหมด {users.length} บัญชี
-          </span>
-        </div>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#424242] mb-1.5">
+                      Latest App Version (X.Y.Z)
+                    </label>
+                    <input
+                      type="text"
+                      value={policy.latest_version}
+                      onChange={(e) => setPolicy({ ...policy, latest_version: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5EAE5] text-sm text-[#1F1F1F] focus:outline-none focus:border-[#2E7D32]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#424242] mb-1.5">
+                      Minimum Supported Version (Force Update)
+                    </label>
+                    <input
+                      type="text"
+                      value={policy.min_supported_version}
+                      onChange={(e) =>
+                        setPolicy({ ...policy, min_supported_version: e.target.value })
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5EAE5] text-sm text-[#1F1F1F] focus:outline-none focus:border-[#2E7D32]"
+                    />
+                  </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-100 dark:border-[#2A2A2A] text-slate-400 dark:text-slate-400 bg-slate-50/50 dark:bg-[#202020] font-semibold">
-                <th className="py-3 px-5">ชื่อผู้ใช้</th>
-                <th className="py-3 px-5">อีเมล</th>
-                <th className="py-3 px-5">บทบาท</th>
-                <th className="py-3 px-5">คำสั่งซื้อ</th>
-                <th className="py-3 px-5">สถานะ</th>
-                <th className="py-3 px-5 text-right">การจัดการ</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] text-slate-700 dark:text-slate-300">
-              {users.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400 dark:text-slate-500">
-                    ไม่พบข้อมูลผู้ใช้ในระบบ
-                  </td>
-                </tr>
-              ) : (
-                users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-[#303030]/60 transition-colors">
-                    <td className="py-3 px-5 font-semibold text-slate-800 dark:text-white">
-                      {u.username}
-                    </td>
-                    <td className="py-3 px-5 text-slate-500 dark:text-slate-400">{u.email}</td>
-                    <td className="py-3 px-5">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                          u.role === "farmer"
-                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                            : u.role === "buyer"
-                            ? "bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-400 border border-sky-200 dark:border-sky-800"
-                            : "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
-                        }`}
-                      >
-                        {u.role === "farmer"
-                          ? "เกษตรกร"
-                          : u.role === "buyer"
-                          ? "ผู้ซื้อ / ธุรกิจ"
-                          : "ผู้ขนส่ง"}
-                      </span>
-                    </td>
-                    <td className="py-3 px-5 font-medium text-slate-800 dark:text-slate-200">{u.order_count} รายการ</td>
-                    <td className="py-3 px-5">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                          u.status === "active"
-                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                            : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
-                        }`}
-                      >
-                        {u.status === "active" ? "ใช้งานปกติ" : "ถูกระงับ"}
-                      </span>
-                    </td>
-                    <td className="py-3 px-5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleUser(u)}
-                        className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer shadow-none ${
-                          u.status === "active"
-                            ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-800"
-                            : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800"
-                        }`}
-                      >
-                        {u.status === "active" ? "ระงับการใช้งาน" : "ปลดระงับ"}
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                  <div className="flex items-center justify-between p-4 rounded-xl bg-[#FAFCFA] border border-[#E5EAE5]">
+                    <div>
+                      <p className="text-sm font-semibold text-[#1F1F1F]">Maintenance Mode</p>
+                      <p className="text-xs text-[#666666]">
+                        Temporarily pause checkout and display maintenance banner.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={policy.maintenance_mode}
+                      onChange={(e) =>
+                        setPolicy({ ...policy, maintenance_mode: e.target.checked })
+                      }
+                      className="w-5 h-5 accent-[#2E7D32] cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </div>
 
-      {/* SECTION 3: Review Moderation */}
-      <div className="bg-white dark:bg-[#191919] rounded-2xl border border-slate-200 dark:border-[#2A2A2A] shadow-none overflow-hidden">
-        <div className="p-5 border-b border-slate-100 dark:border-[#2A2A2A] flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            ตรวจสอบรีวิวสินค้าเกษตร (Review Moderation)
-          </h3>
-          <span className="text-xs text-slate-400 dark:text-slate-400">
-            {reviews.length} รายการ
-          </span>
-        </div>
-
-        <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
-          {reviews.length === 0 ? (
-            <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
-              ไม่มีรีวิวที่ต้องตรวจสอบในขณะนี้
-            </div>
-          ) : (
-            reviews.map((rev) => (
-              <div
-                key={rev.id}
-                className={`p-4 flex items-start justify-between gap-4 transition-colors ${
-                  rev.is_hidden ? "bg-slate-50/80 dark:bg-[#202020]/80 opacity-70" : "hover:bg-slate-50/50 dark:hover:bg-[#202020]/50"
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-xs text-slate-800 dark:text-white">
-                      {rev.product_name}
-                    </span>
-                    <span className="text-slate-400 dark:text-slate-500 text-[11px]">• โดย {rev.customer_name}</span>
-                    <div className="flex items-center text-amber-500 text-xs">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 stroke-none" />
-                      <span className="font-bold ml-1 text-slate-900 dark:text-white">{rev.rating}</span>
+              <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E5EAE5] p-6 shadow-xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#DBEAFE] flex items-center justify-center">
+                      <FileText className="w-5 h-5 text-[#1D4ED8]" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold text-[#1F1F1F]">Legal Documents</h2>
+                      <p className="text-xs text-[#666666]">Markdown published to PlookPinto app</p>
                     </div>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">{rev.comment}</p>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block">{rev.created_at}</span>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setActiveDoc("terms")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                        activeDoc === "terms"
+                          ? "bg-[#2E7D32] text-white border-[#2E7D32]"
+                          : "bg-white text-[#424242] border-[#E5EAE5]"
+                      }`}
+                    >
+                      Terms of Service
+                    </button>
+                    <button
+                      onClick={() => setActiveDoc("privacy")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                        activeDoc === "privacy"
+                          ? "bg-[#2E7D32] text-white border-[#2E7D32]"
+                          : "bg-white text-[#424242] border-[#E5EAE5]"
+                      }`}
+                    >
+                      Privacy Policy (PDPA)
+                    </button>
+                  </div>
                 </div>
 
-                <div className="shrink-0 flex items-center gap-2">
-                  {rev.is_hidden && (
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-[#202020] text-slate-600 dark:text-slate-300 font-semibold border border-transparent dark:border-white/[0.06]">
-                      ซ่อนอยู่
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleToggleReview(rev)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors border cursor-pointer shadow-none ${
-                      rev.is_hidden
-                        ? "bg-white dark:bg-[#202020] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#2A2A2A] hover:bg-slate-100 dark:hover:bg-[#303030]"
-                        : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/40"
-                    }`}
-                  >
-                    {rev.is_hidden ? (
-                      <>
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>แสดงบนเว็บ</span>
-                      </>
-                    ) : (
-                      <>
-                        <EyeOff className="w-3.5 h-3.5" />
-                        <span>ซ่อนรีวิว</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+                <textarea
+                  rows={10}
+                  value={activeDoc === "terms" ? policy.terms_markdown : policy.privacy_markdown}
+                  onChange={(e) =>
+                    setPolicy(
+                      activeDoc === "terms"
+                        ? { ...policy, terms_markdown: e.target.value }
+                        : { ...policy, privacy_markdown: e.target.value }
+                    )
+                  }
+                  className="w-full p-4 rounded-xl bg-[#F9FBF9] border border-[#E5EAE5] font-mono text-xs text-[#1F1F1F] focus:outline-none focus:bg-white focus:border-[#2E7D32]"
+                />
               </div>
-            ))
-          )}
-        </div>
+            </div>
+
+            {/* Reviews Moderation */}
+            <div className="bg-white rounded-2xl border border-[#E5EAE5] shadow-xs overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#E5EAE5] bg-[#FAFCFA] flex items-center justify-between">
+                <h2 className="text-base font-bold text-[#1F1F1F]">Product Reviews Moderation</h2>
+                <span className="text-xs font-semibold text-[#1B5E20] bg-[#E8F5E9] px-3 py-1 rounded-full">
+                  {reviews.length} Reviews
+                </span>
+              </div>
+              {reviews.length === 0 ? (
+                <div className="p-8 text-center text-sm text-[#666666]">
+                  No customer reviews recorded yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#EEEEEE]">
+                  {reviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="px-6 py-4 flex items-center justify-between gap-4 hover:bg-[#F6FAF6]"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-xs text-[#666666]">
+                          <span className="font-semibold text-[#1F1F1F]">{rev.product_name}</span>
+                          <span>·</span>
+                          <span>{rev.customer_name}</span>
+                          <span className="inline-flex items-center gap-0.5 text-[#B45309] font-semibold">
+                            <Star className="w-3.5 h-3.5 fill-current" />
+                            {rev.rating}
+                          </span>
+                        </div>
+                        <p className="text-sm text-[#424242]">{rev.comment || "(No comment)"}</p>
+                      </div>
+                      <button
+                        onClick={() => handleToggleReview(rev)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border shrink-0 ${
+                          rev.is_hidden
+                            ? "bg-[#E8F5E9] text-[#1B5E20] border-[#C8E6C9]"
+                            : "bg-white text-[#D92D20] border-[#FECACA] hover:bg-[#FEECEB]"
+                        }`}
+                      >
+                        {rev.is_hidden ? (
+                          <>
+                            <Eye className="w-3.5 h-3.5" /> Restore
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="w-3.5 h-3.5" /> Hide
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Quick Account Moderation */}
+            <div className="bg-white rounded-2xl border border-[#E5EAE5] shadow-xs overflow-hidden">
+              <div className="px-6 py-4 border-b border-[#E5EAE5] bg-[#FAFCFA] flex items-center justify-between">
+                <h2 className="text-base font-bold text-[#1F1F1F]">Recent Accounts Moderation</h2>
+                <span className="text-xs text-[#666666]">Showing latest {users.length} users</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E5EAE5] bg-[#F9FBF9] text-[11px] font-semibold uppercase tracking-wider text-[#666666]">
+                      <th className="py-3 px-6">Username</th>
+                      <th className="py-3 px-6">Email</th>
+                      <th className="py-3 px-6">Role</th>
+                      <th className="py-3 px-6">Status</th>
+                      <th className="py-3 px-6 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EEEEEE] text-sm">
+                    {users.slice(0, 10).map((u) => (
+                      <tr key={u.id} className="hover:bg-[#F6FAF6]">
+                        <td className="py-3 px-6 font-semibold text-[#1F1F1F]">@{u.username}</td>
+                        <td className="py-3 px-6 text-[#424242]">{u.email}</td>
+                        <td className="py-3 px-6 capitalize text-[#666666]">{u.role}</td>
+                        <td className="py-3 px-6">
+                          <span
+                            className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                              u.status === "suspended"
+                                ? "bg-[#FEECEB] text-[#D92D20] border-[#FECACA]"
+                                : "bg-[#E8F5E9] text-[#1B5E20] border-[#C8E6C9]"
+                            }`}
+                          >
+                            {u.status === "suspended" ? "Suspended" : "Active"}
+                          </span>
+                        </td>
+                        <td className="py-3 px-6 text-right">
+                          <button
+                            onClick={() => handleToggleUser(u)}
+                            className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-semibold border ${
+                              u.status === "suspended"
+                                ? "bg-[#E8F5E9] text-[#1B5E20] border-[#C8E6C9]"
+                                : "bg-white text-[#D92D20] border-[#FECACA] hover:bg-[#FEECEB]"
+                            }`}
+                          >
+                            {u.status === "suspended" ? (
+                              <>
+                                <UserCheck className="w-3.5 h-3.5" /> Activate
+                              </>
+                            ) : (
+                              <>
+                                <UserX className="w-3.5 h-3.5" /> Suspend
+                              </>
+                            )}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
 }
-

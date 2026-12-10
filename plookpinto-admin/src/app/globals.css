@@ -1,96 +1,56 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 /* ==========================================================================
-   Pinto Agri-Hub Design System Tokens & Surface Elevation Layers (ADR 0008)
+   PlookPinto — Pinto Agri-Hub Light Botanical Design System
+   Mirrors the PlookPinto Mobile App palette (src/theme/tokens.ts)
    ========================================================================== */
 
 :root {
-  /* Default dark-first palette tokens */
-  --layer-0: #101010; /* Main Background */
-  --layer-1: #151515; /* Sidebar / Header */
-  --layer-2: #191919; /* Card Background */
-  --layer-3: #202020; /* Elevated Surface / Recessed */
-  --layer-4: #303030; /* Hover / Active Surface */
+  /* Botanical Brand Palette */
+  --brand: #2E7D32;
+  --brand-dark: #1B5E20;
+  --brand-soft: #E8F5E9;
+  --brand-line: #C8E6C9;
+  --header-from: #F8BBD0;
+  --header-mid: #FDE3EC;
+  --header-soft: #FFF1F5;
+
+  /* Surface Elevation Layers (Light Botanical) */
+  --layer-0: #F6F6F6; /* Main Page Canvas */
+  --layer-1: #FFFFFF; /* Sidebar / Header */
+  --layer-2: #FFFFFF; /* Card Surface */
+  --layer-3: #F6F7F6; /* Recessed Inputs / Sub-panels */
+  --layer-4: #E8F5E9; /* Hover / Active Surface */
 
   /* Borders & Dividers */
-  --border-subtle: #2A2A2A;
-  --card-border: #2A2A2A;
+  --border-subtle: #EAECE8;
+  --card-border: #E5EAE5;
 
   /* Typography */
-  --text-primary: #F5F5F5;
-  --text-secondary: #B8B8B8;
-  --text-muted: #858585;
+  --text-primary: #1F1F1F;
+  --text-secondary: #424242;
+  --text-muted: #666666;
   --background: var(--layer-0);
   --foreground: var(--text-primary);
 
   /* Interactive Elements */
-  --btn-primary-bg: #E5E5E5;
-  --btn-primary-text: #101010;
+  --btn-primary-bg: #2E7D32;
+  --btn-primary-text: #FFFFFF;
 
   /* Component mappings */
   --sidebar-bg: var(--layer-1);
   --sidebar-text: var(--text-secondary);
-  --sidebar-active: var(--text-primary);
-  --sidebar-hover: var(--layer-4);
+  --sidebar-active: var(--brand);
+  --sidebar-hover: var(--brand-soft);
   --card-bg: var(--layer-2);
 
-  /* Accent Colors (Graphs & Status) */
-  --accent-blue: #5B8DEF;
-  --accent-green: #45B887;
-  --accent-mint: #70C8B0;
-  --accent-gray: #A7A7A7;
-  --accent-rose: #fb7185;
-}
-
-.dark {
-  /* Strict Dark Mode Palette (Single-Theme Darklock) */
-  --layer-0: #101010; /* Main Background */
-  --layer-1: #151515; /* Sidebar / Header */
-  --layer-2: #191919; /* Card Background */
-  --layer-3: #202020; /* Elevated Surface / Recessed */
-  --layer-4: #303030; /* Hover / Active Surface */
-
-  /* Borders & Dividers */
-  --border-subtle: #2A2A2A;
-  --card-border: #2A2A2A;
-
-  /* Typography */
-  --text-primary: #F5F5F5;
-  --text-secondary: #B8B8B8;
-  --text-muted: #858585;
-  --background: var(--layer-0);
-  --foreground: var(--text-primary);
-
-  /* Interactive Elements */
-  --btn-primary-bg: #E5E5E5;
-  --btn-primary-text: #101010;
-
-  /* Component mappings */
-  --sidebar-bg: var(--layer-1);
-  --sidebar-text: var(--text-secondary);
-  --sidebar-active: var(--text-primary);
-  --sidebar-hover: var(--layer-4);
-  --card-bg: var(--layer-2);
-
-  /* Accent Colors (Graphs & Status) */
-  --accent-blue: #5B8DEF;
-  --accent-green: #45B887;
-  --accent-mint: #70C8B0;
-  --accent-gray: #A7A7A7;
-  --accent-rose: #fb7185;
-}
-
-/* ==========================================================================
-   Flat Zero-Shadow Override (Strict Dark Mode Constraint)
-   All drop shadows and text shadows are eliminated.
-   ========================================================================== */
-.dark,
-.dark *,
-* {
-  box-shadow: none !important;
-  text-shadow: none !important;
+  /* Semantic Accent Colors */
+  --accent-green: #2E7D32;
+  --accent-blue: #1D4ED8;
+  --accent-mint: #0F766E;
+  --accent-warn: #B45309;
+  --accent-gray: #666666;
+  --accent-rose: #D92D20;
 }
 
 @theme {
@@ -104,19 +64,23 @@
   --color-card-bg: var(--card-bg);
   --color-card-border: var(--card-border);
   --color-border-subtle: var(--border-subtle);
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-line: var(--brand-line);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
 }
 
 /* ==========================================================================
-   Flat Utility Classes & Surface Layers
+   Botanical Surface Utility Classes
    ========================================================================== */
 .bg-layer-0 { background-color: var(--layer-0); }
 .bg-layer-1 { background-color: var(--layer-1); }
@@ -130,38 +94,44 @@ body {
 .text-secondary-flat { color: var(--text-secondary); }
 .text-muted-flat { color: var(--text-muted); }
 
-/* Semantic flat badge helpers with new accents */
+/* Semantic Botanical Badges */
 .badge-flat-green {
-  color: #45B887;
-  background-color: rgba(69, 184, 135, 0.15);
-  border: 1px solid rgba(69, 184, 135, 0.3);
+  color: #1B5E20;
+  background-color: #E8F5E9;
+  border: 1px solid #C8E6C9;
 }
 
 .badge-flat-blue {
-  color: #5B8DEF;
-  background-color: rgba(91, 141, 239, 0.15);
-  border: 1px solid rgba(91, 141, 239, 0.3);
+  color: #1D4ED8;
+  background-color: #DBEAFE;
+  border: 1px solid #BFDBFE;
 }
 
 .badge-flat-mint {
-  color: #70C8B0;
-  background-color: rgba(112, 200, 176, 0.15);
-  border: 1px solid rgba(112, 200, 176, 0.3);
+  color: #0F766E;
+  background-color: #CCFBF1;
+  border: 1px solid #99F6E4;
+}
+
+.badge-flat-warn {
+  color: #B45309;
+  background-color: #FEF3C7;
+  border: 1px solid #FDE68A;
 }
 
 .badge-flat-gray {
-  color: #A7A7A7;
-  background-color: rgba(167, 167, 167, 0.15);
-  border: 1px solid rgba(167, 167, 167, 0.3);
+  color: #424242;
+  background-color: #F3F4F6;
+  border: 1px solid #E5E7EB;
 }
 
 .badge-flat-rose {
-  color: #fb7185;
-  background-color: rgba(244, 63, 94, 0.15);
-  border: 1px solid rgba(244, 63, 94, 0.3);
+  color: #D92D20;
+  background-color: #FEECEB;
+  border: 1px solid #FECACA;
 }
 
-/* Custom scrollbars */
+/* Custom Light Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -172,10 +142,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2A2A2A;
+  background: #D1D5DB;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #303030;
+  background: #9CA3AF;
 }

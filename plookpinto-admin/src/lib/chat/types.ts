@@ -23,13 +23,13 @@ export interface ChatConversation {
 }
 
 export const QUICK_REPLIES = [
-  "ได้รับเอกสารตรวจแปลงแล้ว",
-  "ผ่านเกณฑ์ตรวจรับเข้า KRI",
-  "ขอสลิปเพิ่มเติม",
-  "อุณหภูมิรถขนส่งเป็นไปตามเกณฑ์มาตรฐาน",
+  "Farm inspection documents received.",
+  "Produce passed KRI intake inspection.",
+  "Please upload a clearer payment slip.",
+  "Cold-chain transport temperature is within standard range.",
 ];
 
 export function formatTimeAgo(timeString: string): string {
-  if (!timeString) return "เมื่อสักครู่";
+  if (!timeString) return "Just now";
   return timeString;
 }

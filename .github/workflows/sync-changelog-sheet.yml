@@ -1,0 +1,44 @@
+name: Sync Changelog to Google Sheets
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      from_sha:
+        description: "Starting commit SHA (optional, defaults to HEAD~1)"
+        required: false
+        default: ""
+      version:
+        description: "Explicit version override e.g. v1.3.0 (optional, auto-bumps SemVer if empty)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  sync-changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Append pushed commits to Google Sheets
+        env:
+          GSHEET_SPREADSHEET_ID: "19YQJZ56GGhHZBSlPIDJy5u6FQpazf2QwNSX4I778j4k"
+          GIT_BEFORE_SHA: ${{ inputs.from_sha || github.event.before }}
+          GIT_AFTER_SHA: ${{ github.sha }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GSHEET_WEBHOOK_URL: ${{ secrets.GSHEET_WEBHOOK_URL }}
+          GSHEET_WEBHOOK_SECRET: ${{ secrets.GSHEET_WEBHOOK_SECRET }}
+        run: node scripts/sync-changelog-sheet.mjs

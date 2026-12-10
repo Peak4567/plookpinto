@@ -1,3 +1,43 @@
+import { useRouter } from 'expo-router';
+import React from 'react';
+import { Text, TouchableOpacity, View } from 'react-native';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
+
+/**
+ * [OTP DISABLED TEMPORARILY]
+ * OTP verification screen is disabled. Original implementation is preserved in comments below.
+ */
+export default function VerifyOtpScreen() {
+  const router = useRouter();
+
+  return (
+    <View className="flex-1 bg-page">
+      <ScreenHeader tone="main" tail={240} title="ยืนยันตัวตน" onBackPress={() => router.replace('/login')} />
+      <View className="p-4 mt-4">
+        <View className="bg-white rounded-card border border-line p-5 items-center">
+          <Text className="text-body font-kanit-medium text-ink text-center">
+            ระบบยืนยันรหัส OTP ถูกปิดใช้งานชั่วคราว
+          </Text>
+          <Text className="text-small font-kanit text-ink-3 text-center mt-1.5">
+            สามารถสมัครสมาชิกและเข้าสู่ระบบได้ทันทีโดยไม่ต้องยืนยัน OTP
+          </Text>
+          <TouchableOpacity
+            onPress={() => router.replace('/login')}
+            className="bg-brand rounded-card py-3 px-6 mt-5"
+            accessibilityRole="button"
+          >
+            <Text className="text-body font-kanit-medium text-white">กลับหน้าเข้าสู่ระบบ</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      <DoodleFill />
+    </View>
+  );
+}
+
+/* ============================================================================
+ * [OTP DISABLED TEMPORARILY] Original VerifyOtpScreen implementation (preserved)
+ * ============================================================================
 import { Ionicons } from '@expo/vector-icons';
 import * as Device from 'expo-device';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -21,28 +61,19 @@ import { ApiError } from '../../../lib/api/core';
 import { toThaiMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
 import { firstParam } from '../../../lib/validate';
-
 import { colors } from '../../../theme/tokens';
 import { DoodleFill, ScreenHeader } from '../../../components/ui';
+
 const RESEND_COOLDOWN_SECONDS = 60;
 const OTP_LENGTH = 6;
 
-/** Positive integer consent version from route params, or null when missing/invalid. */
 function toVersion(raw: string): number | null {
   if (!/^\d+$/.test(raw)) return null;
   const n = Number(raw);
   return Number.isSafeInteger(n) && n >= 1 ? n : null;
 }
 
-/**
- * Shared OTP screen (AUTH-MIGRATION-DESIGN §A.4, §K Q2):
- * - `mode: 'login'`: password already checked by `login_start`; needs `challenge_id` + `email`.
- *   Verify the code, then `login_complete` (with a device label), then adopt the profile.
- * - `mode: 'signup'`: confirms the registration email; needs `email`. Verify the code, then
- *   `signup_complete`, then adopt the profile.
- * Stays on screen until the server bind succeeds. On a failed bind the transient session is dropped.
- */
-export default function VerifyOtpScreen() {
+export default function VerifyOtpScreenOriginal() {
   const router = useRouter();
   const { setSessionFromFlow, setAuthBindPending } = useAuth();
   const rawParams = useLocalSearchParams<{
@@ -58,7 +89,6 @@ export default function VerifyOtpScreen() {
   const challengeId = firstParam(rawParams.challenge_id);
   const email = firstParam(rawParams.email);
   const maskedEmail = firstParam(rawParams.masked_email) || email;
-  // Consent versions chosen on the register screen; sent to signup_complete (server requires them).
   const acceptedTermsVersion = toVersion(firstParam(rawParams.accepted_terms_version));
   const acceptedPrivacyVersion = toVersion(firstParam(rawParams.accepted_privacy_version));
 
@@ -68,7 +98,6 @@ export default function VerifyOtpScreen() {
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
   const verifyingRef = useRef(false);
   const resendingRef = useRef(false);
-  // True between a successful verifyOtp and a successful bind (login_complete / signup_complete).
   const sessionPendingBindRef = useRef(false);
 
   useEffect(() => {
@@ -77,7 +106,6 @@ export default function VerifyOtpScreen() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
-  // Guards setState/session adoption after unmount (a local signOut may already have run).
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -86,13 +114,11 @@ export default function VerifyOtpScreen() {
     };
   }, []);
 
-  // No leaving the screen while a verification/bind is in flight (hardware back too).
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => verifyingRef.current);
     return () => sub.remove();
   }, []);
 
-  // Leaving before the bind completes: drop the transient, non-elevated Supabase session.
   useEffect(() => {
     return () => {
       if (sessionPendingBindRef.current) {
@@ -127,8 +153,6 @@ export default function VerifyOtpScreen() {
 
     verifyingRef.current = true;
     setIsVerifying(true);
-    // verifyOtp stores a session that fires SIGNED_IN before the server has elevated it (see
-    // AuthContext.setAuthBindPending). Hold the profile load until the bind settles.
     setAuthBindPending(true);
     try {
       const { error: verifyError } = await supabase.auth.verifyOtp({ email, token: trimmed, type: 'email' });
@@ -160,8 +184,6 @@ export default function VerifyOtpScreen() {
       } catch (bindErr) {
         await dropPendingSession();
         if (bindErr instanceof ApiError && bindErr.code === 'CONSENT_OUTDATED') {
-          // The account exists but no consent was recorded. After login the app asks the user
-          // to accept the new versions (ConsentGate), so send them to login instead of register.
           Alert.alert('เอกสารมีการอัปเดต', 'เอกสารกฎหมายมีการปรับปรุง กรุณาเข้าสู่ระบบแล้วยอมรับเอกสารฉบับใหม่', [
             { text: 'ตกลง', onPress: () => router.replace('/login') },
           ]);
@@ -278,3 +300,4 @@ export default function VerifyOtpScreen() {
     </View>
   );
 }
+============================================================================ */

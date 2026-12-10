@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { getAdminDbClient } from "@/lib/supabase/admin";
 import {
   type KriRuleset,
   DEFAULT_KRI_RULESET,
@@ -13,13 +13,11 @@ export async function getKriRules(): Promise<{
   error: string | null;
 }> {
   try {
-    const supabase = createAdminClient();
-    const { data, error } = await supabase
-      .from("kri_threshold_rules")
-      .select("*");
+    const supabase = await getAdminDbClient();
+    const { data, error } = await supabase.from("kri_threshold_rules").select("*");
 
     if (error || !data || data.length === 0) {
-      return { data: DEFAULT_KRI_RULESET, error: null };
+      return { data: DEFAULT_KRI_RULESET, error: error ? error.message : null };
     }
 
     const ruleset: KriRuleset = { ...DEFAULT_KRI_RULESET };
@@ -42,7 +40,7 @@ export async function getKriRules(): Promise<{
       } else if (row.key === "return_policy" && row.value) {
         ruleset.returnPolicy = {
           claim_window_hours: Number(row.value.claim_window_hours ?? 24),
-          compensation_trigger: "ไม่ผ่าน QC",
+          compensation_trigger: "QC Failure",
           farm_penalty_percent: Number(row.value.farm_penalty_percent ?? 3),
         };
       }
@@ -50,7 +48,7 @@ export async function getKriRules(): Promise<{
 
     return { data: ruleset, error: null };
   } catch (err: any) {
-    return { data: DEFAULT_KRI_RULESET, error: err.message };
+    return { data: DEFAULT_KRI_RULESET, error: err?.message || "Failed to load KRI rules" };
   }
 }
 
@@ -63,33 +61,27 @@ export async function updateKriRules(
   }
 
   try {
-    const supabase = createAdminClient();
+    const supabase = await getAdminDbClient();
 
-    const updates: Array<{
-      key: string;
-      category: string;
-      title: string;
-      value: any;
-      updated_at: string;
-    }> = [
+    const updates = [
       {
         key: "cold_chain_temp",
         category: "logistics",
-        title: "การควบคุมห่วงโซ่ความเย็น (Cold Chain)",
+        title: "Cold-Chain Temperature Control",
         value: ruleset.coldChain,
         updated_at: new Date().toISOString(),
       },
       {
         key: "freshness_quality",
         category: "quality",
-        title: "เกณฑ์ความสดและคุณภาพ",
+        title: "Freshness & Quality Standards",
         value: ruleset.freshness,
         updated_at: new Date().toISOString(),
       },
       {
         key: "return_policy",
         category: "policy",
-        title: "เงื่อนไขการส่งคืนสินค้า",
+        title: "Return & Claim Policy",
         value: {
           claim_window_hours: ruleset.returnPolicy.claim_window_hours,
           qc_failure_refund_percent: 100,
@@ -100,12 +92,15 @@ export async function updateKriRules(
     ];
 
     for (const item of updates) {
-      await (supabase.from("kri_threshold_rules") as any).upsert(item);
+      const { error } = await (supabase.from("kri_threshold_rules") as any).upsert(item);
+      if (error) {
+        return { success: false, errors: [error.message] };
+      }
     }
 
     revalidatePath("/kri");
     return { success: true, errors: [] };
   } catch (err: any) {
-    return { success: false, errors: [err.message || "เกิดข้อผิดพลาดในการบันทึก"] };
+    return { success: false, errors: [err?.message || "Failed to save KRI rules"] };
   }
 }

@@ -14,30 +14,24 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
-  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("dark");
-  const [mounted, setMounted] = useState(false);
+  const [theme, setThemeState] = useState<Theme>("light");
+  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    // 1. Force dark mode policy (ADR 0008)
-    document.documentElement.classList.add("dark");
-    localStorage.setItem("pinto_theme", "dark");
-    setThemeState("dark");
-    setResolvedTheme("dark");
-    setMounted(true);
+    document.documentElement.classList.remove("dark");
+    try {
+      localStorage.setItem("pinto_theme", "light");
+    } catch {}
+    setThemeState("light");
+    setResolvedTheme("light");
   }, []);
-
-  useEffect(() => {
-    if (!mounted) return;
-    document.documentElement.classList.add("dark");
-  }, [theme, mounted]);
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
   };
 
   const toggleTheme = () => {
-    setThemeState((prev) => (prev === "light" ? "dark" : prev === "dark" ? "system" : "light"));
+    setThemeState("light");
   };
 
   return (

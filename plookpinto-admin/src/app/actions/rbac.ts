@@ -2,18 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { 
-  type ModulePermission, 
-  type AdminUser, 
+import {
+  type ModulePermission,
+  type AdminUser,
   canModifyAdmin,
-  PLATFORM_MODULES 
+  PLATFORM_MODULES,
 } from "@/lib/rbac/permissions";
 
 export async function getAdminUsers(): Promise<{ data: AdminUser[]; error: string | null }> {
   try {
     const supabase = await createClient();
 
-    // Query admins and join with admin_roles
     const { data, error } = await supabase
       .from("users")
       .select(`
@@ -39,7 +38,6 @@ export async function getAdminUsers(): Promise<{ data: AdminUser[]; error: strin
       return { data: [], error: error.message };
     }
 
-    // Format results
     const admins: AdminUser[] = (data || []).map((u: any) => {
       const roleObj = Array.isArray(u.admin_roles) ? u.admin_roles[0] : u.admin_roles;
       return {
@@ -51,15 +49,21 @@ export async function getAdminUsers(): Promise<{ data: AdminUser[]; error: strin
         level: u.level,
         admin_role_id: u.admin_role_id || "support_staff",
         status: u.status || "active",
-        department: roleObj?.department || "ไม่ระบุฝ่าย",
+        department: roleObj?.department || "Operations",
         role_name: roleObj?.name || u.admin_role_id || "Staff",
-        last_login: u.updated_at ? new Date(u.updated_at).toLocaleDateString("th-TH") : "วันนี้ 09:12",
+        last_login: u.updated_at
+          ? new Date(u.updated_at).toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            })
+          : "Active",
       };
     });
 
     return { data: admins, error: null };
   } catch (err: any) {
-    return { data: [], error: err.message || "Failed to load admin users" };
+    return { data: [], error: err?.message || "Failed to load admin users" };
   }
 }
 
@@ -79,10 +83,13 @@ export async function getRolePermissions(
     }
 
     const permsMap: Record<string, ModulePermission> = {};
-
-    // Initialize all 11 modules with false
     PLATFORM_MODULES.forEach((m) => {
-      permsMap[m.key] = { can_read: false, can_write: false, can_approve: false, can_delete: false };
+      permsMap[m.key] = {
+        can_read: false,
+        can_write: false,
+        can_approve: false,
+        can_delete: false,
+      };
     });
 
     (data || []).forEach((row) => {
@@ -96,7 +103,7 @@ export async function getRolePermissions(
 
     return { data: permsMap, error: null };
   } catch (err: any) {
-    return { data: {}, error: err.message || "Failed to load role permissions" };
+    return { data: {}, error: err?.message || "Failed to load role permissions" };
   }
 }
 
@@ -127,7 +134,7 @@ export async function saveRolePermissions(
     revalidatePath("/settings");
     return { success: true, error: null };
   } catch (err: any) {
-    return { success: false, error: err.message || "Failed to save permissions" };
+    return { success: false, error: err?.message || "Failed to save permissions" };
   }
 }
 
@@ -139,25 +146,22 @@ export async function updateAdminStatus(
   try {
     const supabase = await createClient();
 
-    // 1. Fetch actor
     const { data: actor } = await supabase
       .from("users")
       .select("id, admin_role_id")
       .eq("email", actorEmail)
       .single();
 
-    if (!actor) return { success: false, error: "ไม่พบบัญชีผู้สั่งการ" };
+    if (!actor) return { success: false, error: "Acting administrator not found" };
 
-    // 2. Fetch target
     const { data: target } = await supabase
       .from("users")
       .select("id, admin_role_id")
       .eq("id", targetUserId)
       .single();
 
-    if (!target) return { success: false, error: "ไม่พบบัญชีเป้าหมาย" };
+    if (!target) return { success: false, error: "Target user not found" };
 
-    // 3. Count super admins
     const { count } = await supabase
       .from("users")
       .select("id", { count: "exact", head: true })
@@ -166,7 +170,7 @@ export async function updateAdminStatus(
 
     const safeguard = canModifyAdmin(actor, target, count || 1, undefined, newStatus);
     if (!safeguard.allowed) {
-      return { success: false, error: safeguard.reason || "ไม่สามารถดำเนินการได้" };
+      return { success: false, error: safeguard.reason || "Operation not permitted" };
     }
 
     const { error: updateError } = await supabase
@@ -179,7 +183,7 @@ export async function updateAdminStatus(
     revalidatePath("/settings");
     return { success: true, error: null };
   } catch (err: any) {
-    return { success: false, error: err.message || "Failed to update status" };
+    return { success: false, error: err?.message || "Failed to update status" };
   }
 }
 
@@ -197,7 +201,7 @@ export async function updateAdminRole(
       .eq("email", actorEmail)
       .single();
 
-    if (!actor) return { success: false, error: "ไม่พบบัญชีผู้สั่งการ" };
+    if (!actor) return { success: false, error: "Acting administrator not found" };
 
     const { data: target } = await supabase
       .from("users")
@@ -205,7 +209,7 @@ export async function updateAdminRole(
       .eq("id", targetUserId)
       .single();
 
-    if (!target) return { success: false, error: "ไม่พบบัญชีเป้าหมาย" };
+    if (!target) return { success: false, error: "Target user not found" };
 
     const { count } = await supabase
       .from("users")
@@ -215,7 +219,7 @@ export async function updateAdminRole(
 
     const safeguard = canModifyAdmin(actor, target, count || 1, newRoleId, undefined);
     if (!safeguard.allowed) {
-      return { success: false, error: safeguard.reason || "ไม่สามารถดำเนินการได้" };
+      return { success: false, error: safeguard.reason || "Operation not permitted" };
     }
 
     const { error: updateError } = await supabase
@@ -228,6 +232,6 @@ export async function updateAdminRole(
     revalidatePath("/settings");
     return { success: true, error: null };
   } catch (err: any) {
-    return { success: false, error: err.message || "Failed to update role" };
+    return { success: false, error: err?.message || "Failed to update role" };
   }
 }

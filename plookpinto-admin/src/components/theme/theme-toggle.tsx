@@ -1,8 +1,8 @@
 "use client";
 
-// Light mode is temporarily disabled per ADR 0008 (Single-Theme Darklock)
+// Unified PlookPinto Light Botanical theme is always active
 export function ThemeToggle({
-  variant,
+  variant: _variant,
 }: {
   variant?: "inline" | "dropdown" | string;
 } = {}) {

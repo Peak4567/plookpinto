@@ -71,46 +71,52 @@ export function getOrderStatusBadge(status: OrderStatus): {
   switch (status) {
     case "pending_payment":
       return {
-        label: "รอตรวจสลิป / ชำระ",
-        bg: "bg-rose-50 border-rose-200",
-        text: "text-rose-700",
+        label: "Pending Payment",
+        bg: "bg-[#FEECEB] border-[#FECACA]",
+        text: "text-[#D92D20]",
       };
     case "paid":
       return {
-        label: "ชำระแล้ว",
-        bg: "bg-sky-50 border-sky-200",
-        text: "text-sky-700",
+        label: "Paid",
+        bg: "bg-[#DBEAFE] border-[#BFDBFE]",
+        text: "text-[#1D4ED8]",
       };
     case "preparing":
       return {
-        label: "กำลังเตรียมผลผลิต",
-        bg: "bg-amber-50 border-amber-200",
-        text: "text-amber-700",
+        label: "Preparing",
+        bg: "bg-[#FEF3C7] border-[#FDE68A]",
+        text: "text-[#B45309]",
       };
     case "to_school":
     case "shipped":
       return {
-        label: "กำลังจัดส่งรถเย็น",
-        bg: "bg-blue-50 border-blue-200",
-        text: "text-blue-700",
+        label: "In Transit",
+        bg: "bg-[#DBEAFE] border-[#BFDBFE]",
+        text: "text-[#1D4ED8]",
       };
     case "ready_for_pickup":
       return {
-        label: "พร้อมรับมอบที่ Hub",
-        bg: "bg-purple-50 border-purple-200",
-        text: "text-purple-700",
+        label: "Ready for Pickup",
+        bg: "bg-[#F3E8FF] border-[#E9D5FF]",
+        text: "text-[#7E22CE]",
       };
     case "completed":
       return {
-        label: "ส่งมอบสำเร็จ",
-        bg: "bg-emerald-50 border-emerald-200",
-        text: "text-emerald-700",
+        label: "Completed",
+        bg: "bg-[#E8F5E9] border-[#C8E6C9]",
+        text: "text-[#1B5E20]",
       };
     case "cancelled":
       return {
-        label: "ยกเลิกคำสั่งซื้อ",
-        bg: "bg-slate-100 border-slate-200",
-        text: "text-slate-600",
+        label: "Cancelled",
+        bg: "bg-[#F3F4F6] border-[#E5E7EB]",
+        text: "text-[#666666]",
+      };
+    default:
+      return {
+        label: String(status),
+        bg: "bg-[#F3F4F6] border-[#E5E7EB]",
+        text: "text-[#424242]",
       };
   }
 }

@@ -35,18 +35,20 @@ export interface DatabaseHealthReport {
 }
 
 const MONITORED_TABLES = [
-  { name: "users", label: "ผู้ใช้งานและแอดมิน (Platform Users & Admins)" },
-  { name: "shops", label: "ร้านค้าและฟาร์มเกษตรกร (Farm Shops)" },
-  { name: "products", label: "ผลผลิตและแคตตาล็อก (Produce Catalog)" },
-  { name: "orders", label: "คำสั่งซื้อผลผลิต (Produce Orders)" },
-  { name: "payments", label: "การชำระเงินและสลิปโอน (Payments & Slips)" },
-  { name: "payouts", label: "รอบโอนเงินเกษตรกร (Farmer Payouts)" },
-  { name: "tickets", label: "เคสข้อพิพาทและเคลมสินค้า (Issue & Claim Tickets)" },
-  { name: "kri_threshold_rules", label: "เกณฑ์ความเสี่ยงและการควบคุมความเย็น (KRI Rules)" },
-  { name: "ai_settings", label: "การตั้งค่าโมเดล AI (AI Assistant Settings)" },
-  { name: "legal_documents", label: "เอกสารเงื่อนไข & นโยบาย (CMS Legal Documents)" },
-  { name: "system_settings", label: "การตั้งค่าระบบ (System Settings)" },
-  { name: "shipment_cold_chain_logs", label: "บันทึกห่วงโซ่ความเย็น (Cold-Chain Logs)" },
+  { name: "users", label: "Platform Users & Admins" },
+  { name: "shops", label: "Stores & Farms" },
+  { name: "products", label: "Produce Catalog" },
+  { name: "orders", label: "Marketplace Orders" },
+  { name: "payments", label: "Payments & Settlements" },
+  { name: "wallet_transactions", label: "Wallet Ledger" },
+  { name: "wallet_topups", label: "Wallet Top-Ups (QR)" },
+  { name: "payouts", label: "Farmer Payouts" },
+  { name: "tickets", label: "Issue & Claim Tickets" },
+  { name: "kri_threshold_rules", label: "KRI Threshold Rules" },
+  { name: "ai_settings", label: "AI Assistant Settings" },
+  { name: "legal_documents", label: "Legal & PDPA Documents" },
+  { name: "system_settings", label: "System Settings" },
+  { name: "shipment_cold_chain_logs", label: "Cold-Chain Telemetry Logs" },
 ];
 
 export async function getDatabaseHealthDiagnostics(): Promise<{
@@ -62,7 +64,6 @@ export async function getDatabaseHealthDiagnostics(): Promise<{
   let dbConnected = false;
   const criticalErrors: CriticalErrorItem[] = [];
 
-  // Tier 1: Ping Supabase REST Endpoint
   const t0 = Date.now();
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/`, {
@@ -77,13 +78,12 @@ export async function getDatabaseHealthDiagnostics(): Promise<{
     latencyMs = -1;
     apiConnected = false;
     criticalErrors.push({
-      title: "ไม่สามารถเชื่อมต่อ Supabase REST API ได้",
-      description: err?.message || "เน็ตเวิร์กขัดข้องหรือไม่สามารถเข้าถึง URL ปลายทางได้",
-      remediationAction: "ตรวจสอบสัญญาณอินเทอร์เน็ตและ URL ของ Supabase ใน .env.local",
+      title: "Unable to reach Supabase REST API",
+      description: err?.message || "Network error or unreachable endpoint",
+      remediationAction: "Verify internet connectivity and NEXT_PUBLIC_SUPABASE_URL in .env.local",
     });
   }
 
-  // Tier 2 & 3: Database Query & Table Checks
   let tableResults: TableHealthCheck[] = [];
   try {
     const supabase = await createClient();
@@ -96,28 +96,24 @@ export async function getDatabaseHealthDiagnostics(): Promise<{
             .select("*", { count: "exact", head: true });
 
           if (error) {
-            let suggestedFixSql: string | undefined = undefined;
             const isPermissionError =
               error.code === "42501" ||
               error.message.toLowerCase().includes("permission denied");
+            const suggestedFixSql = isPermissionError
+              ? `GRANT SELECT ON TABLE public.${table.name} TO authenticated;`
+              : undefined;
 
-            if (isPermissionError) {
-              suggestedFixSql = `GRANT SELECT ON TABLE public.${table.name} TO anon, authenticated;`;
-              criticalErrors.push({
-                title: `สิทธิ์การเข้าถึงตาราง ${table.name} ถูกปฏิเสธ (Permission Denied)`,
-                description: `PostgreSQL ส่งกลับรหัสข้อผิดพลาด 42501: ${error.message}`,
-                code: error.code || "42501",
-                remediationAction: `รันคำสั่ง GRANT สิทธิ์ SELECT ใน Supabase SQL Editor สำหรับตาราง ${table.name}`,
-                remediationSql: suggestedFixSql,
-              });
-            } else {
-              criticalErrors.push({
-                title: `พบปัญหาในการเข้าถึงตาราง ${table.name}`,
-                description: error.message,
-                code: error.code,
-                remediationAction: "ตรวจสอบโครงสร้างตารางหรือสิทธิ์ในฐานข้อมูล Supabase",
-              });
-            }
+            criticalErrors.push({
+              title: isPermissionError
+                ? `Permission denied on table "${table.name}"`
+                : `Failed to query table "${table.name}"`,
+              description: error.message,
+              code: error.code,
+              remediationAction: isPermissionError
+                ? `Check RLS admin policy for table public.${table.name}`
+                : "Inspect table schema and policies in Supabase Dashboard",
+              remediationSql: suggestedFixSql,
+            });
 
             return {
               tableName: table.name,
@@ -152,51 +148,35 @@ export async function getDatabaseHealthDiagnostics(): Promise<{
   } catch (dbErr: any) {
     dbConnected = false;
     criticalErrors.push({
-      title: "เชื่อมต่อฐานข้อมูล Supabase ไม่สำเร็จ",
-      description: dbErr?.message || "เกิดข้อผิดพลาดในการเริ่มต้น Supabase Client",
-      remediationAction: "ตรวจสอบ NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      title: "Failed to initialize Supabase client",
+      description: dbErr?.message || "Client initialization error",
+      remediationAction: "Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY",
     });
   }
 
-  // Tier 4: Service Role Key Check
   const serviceRoleKeyConfigured = hasServiceRoleKey();
-  if (!serviceRoleKeyConfigured) {
-    criticalErrors.push({
-      title: "SUPABASE_SERVICE_ROLE_KEY ยังไม่ได้กำหนดใน .env.local",
-      description:
-        "ระบบยังสามารถทำงานทั่วไปได้ แต่ฟังก์ชันระดับสูงที่ต้องใช้สิทธิ์ GoTrue Admin (เช่น การลงทะเบียนและสร้างผู้ใช้ใหม่ผ่านแอดมิน) จะถูกจำกัดสิทธิ์",
-      remediationAction:
-        "คัดลอก Service Role Key จาก Supabase Dashboard > Project Settings > API และใส่ใน plookpinto-admin/.env.local",
-      remediationSql: `# เพิ่มในไฟล์ plookpinto-admin/.env.local\nSUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6...`,
-    });
-  }
-
-  // Determine Overall Status
   const hasAccessFailure = tableResults.some((t) => !t.accessible) || !apiConnected;
-  let overallStatus: "healthy" | "degraded" | "error" = "healthy";
+  const overallStatus: "healthy" | "degraded" | "error" = hasAccessFailure
+    ? "error"
+    : "healthy";
 
-  if (hasAccessFailure) {
-    overallStatus = "error";
-  } else if (!serviceRoleKeyConfigured) {
-    overallStatus = "degraded";
-  }
-
-  const report: DatabaseHealthReport = {
-    overallStatus,
-    checkedAt: new Date().toLocaleTimeString("th-TH", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    }) + " น.",
-    supabaseUrl,
-    projectId,
-    latencyMs: latencyMs > 0 ? latencyMs : 0,
-    apiConnected,
-    dbConnected,
-    serviceRoleKeyConfigured,
-    tables: tableResults,
-    criticalErrors,
+  return {
+    data: {
+      overallStatus,
+      checkedAt: new Date().toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      }),
+      supabaseUrl,
+      projectId,
+      latencyMs: latencyMs > 0 ? latencyMs : 0,
+      apiConnected,
+      dbConnected,
+      serviceRoleKeyConfigured,
+      tables: tableResults,
+      criticalErrors,
+    },
+    error: null,
   };
-
-  return { data: report, error: null };
 }

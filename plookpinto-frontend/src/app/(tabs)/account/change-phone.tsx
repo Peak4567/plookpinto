@@ -83,6 +83,7 @@ export default function ChangePhoneScreen() {
               />
             </View>
 
+            {/* [OTP DISABLED TEMPORARILY] ปิดข้อความแจ้งยืนยันรหัส OTP ชั่วคราว
             <View className="mt-3 flex-row items-start bg-brand-soft border border-brand-line rounded-card p-3">
               <Ionicons name="shield-checkmark-outline" size={14} color={colors.brand} style={{ marginTop: 2 }} />
               <Text className="flex-1 text-caption font-kanit text-ink-2 ml-2 leading-4">
@@ -90,6 +91,7 @@ export default function ChangePhoneScreen() {
                 (ไม่มีการส่ง SMS)
               </Text>
             </View>
+            */}
 
             <TouchableOpacity
               onPress={submit}

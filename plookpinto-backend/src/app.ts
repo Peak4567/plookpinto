@@ -3,7 +3,9 @@ import express from 'express';
 import type { ErrorRequestHandler, Express } from 'express';
 import { authOptionsFromEnv, createRequireAuth } from './auth.js';
 import type { AuthOptions } from './auth.js';
+import { createAuthRouter } from './auth-routes.js';
 import { createPaymentRouter } from './payments/routes.js';
+import { createWalletRouter } from './payments/wallet-routes.js';
 import { parseIpAllowlist } from './payments/webhook-guard.js';
 import { safeError } from './payments/util.js';
 
@@ -39,7 +41,10 @@ export function createApp(options: AppOptions = {}): Express {
   app.use(express.json({ limit: '100kb' }));
 
   const auth = options.auth ?? authOptionsFromEnv();
-  app.use('/api/payments', createPaymentRouter({ requireAuth: createRequireAuth(auth) }));
+  const requireAuth = createRequireAuth(auth);
+  app.use('/api/auth', createAuthRouter());
+  app.use('/api/payments', createPaymentRouter({ requireAuth }));
+  app.use('/api/wallet', createWalletRouter({ requireAuth, authOptions: auth }));
 
   // Everything else (including the removed legacy /api/* and /uploads) is a 404.
   app.use((_req, res) => {
