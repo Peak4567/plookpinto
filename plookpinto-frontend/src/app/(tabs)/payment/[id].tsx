@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useRef, useState } from 'react';
@@ -8,6 +8,8 @@ import { useRequireAuth } from '../../../hooks/useRequireAuth';
 import { callRpc } from '../../../lib/api/core';
 import { getPaymentConfig, getPaymentStatus, mockPay, requestQr } from '../../../lib/payments';
 
+import { colors } from '../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const POLL_INTERVAL_MS = 4000;
 
 type ViewState = 'loading' | 'ready' | 'paid' | 'expired' | 'error';
@@ -164,107 +166,103 @@ export default function PaymentScreen() {
   const orderLabel = payment?.order_nos?.length ? payment.order_nos.join(', ') : '-';
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center border-b border-slate-100">
-        <TouchableOpacity onPress={goBack} className="pr-3">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-        </TouchableOpacity>
-        <Text className="text-base font-ibm-bold text-slate-800">ชำระเงิน</Text>
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title="ชำระเงิน" onBackPress={goBack} />
 
       {viewState === 'loading' && (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="small" color="#5b8c4d" />
-          <Text className="font-ibm text-xs text-slate-400 mt-3">กำลังสร้าง QR สำหรับชำระเงิน...</Text>
+          <ActivityIndicator size="small" color={colors.brand} />
+          <Text className="font-kanit text-small text-ink-3 mt-3">กำลังสร้าง QR สำหรับชำระเงิน...</Text>
         </View>
       )}
 
       {viewState === 'error' && (
         <View className="flex-1 items-center justify-center px-8">
-          <FontAwesome name="exclamation-circle" size={44} color="#dc2626" />
-          <Text className="font-ibm-bold text-slate-800 text-sm mt-4 text-center">โหลดข้อมูลการชำระเงินไม่สำเร็จ</Text>
-          <Text className="font-ibm text-slate-500 text-xs mt-1.5 text-center leading-5">{errorMessage}</Text>
-          <TouchableOpacity onPress={load} className="mt-6 bg-[#5b8c4d] px-8 py-3 rounded-xl flex-row items-center">
-            <FontAwesome name="refresh" size={13} color="#fff" />
-            <Text className="font-ibm-bold text-white text-sm ml-2">ลองอีกครั้ง</Text>
+          <Ionicons name="alert-circle-outline" size={44} color={colors.sale} />
+          <Text className="font-kanit-medium text-ink text-body mt-4 text-center">โหลดข้อมูลการชำระเงินไม่สำเร็จ</Text>
+          <Text className="font-kanit text-ink-3 text-small mt-1.5 text-center leading-5">{errorMessage}</Text>
+          <TouchableOpacity onPress={load} className="mt-6 bg-brand px-8 py-3 rounded-card flex-row items-center">
+            <Ionicons name="refresh" size={13} color={colors.card} />
+            <Text className="font-kanit-medium text-white text-body ml-2">ลองอีกครั้ง</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={goBack} className="mt-3 px-8 py-2.5">
-            <Text className="font-ibm-bold text-slate-500 text-xs">กลับไปประวัติการสั่งซื้อ</Text>
+            <Text className="font-kanit-medium text-ink-3 text-small">กลับไปประวัติการสั่งซื้อ</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {viewState === 'paid' && (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-          <View className="bg-white rounded-3xl border border-slate-200 p-6 items-center">
-            <View className="w-20 h-20 rounded-full bg-[#ecfdf5] items-center justify-center">
-              <FontAwesome name="check-circle" size={52} color="#059669" />
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          <View className="bg-white rounded-sheet border border-line p-6 items-center">
+            <View className="w-20 h-20 rounded-full bg-brand-soft items-center justify-center">
+              <Ionicons name="checkmark-circle" size={52} color={colors.brand} />
             </View>
-            <Text className="font-ibm-bold text-slate-800 text-lg mt-4">ชำระเงินสำเร็จ</Text>
+            <Text className="font-kanit-medium text-ink text-lg mt-4">ชำระเงินสำเร็จ</Text>
             {payment && (
-              <Text className="font-ibm-bold text-[#5b8c4d] text-3xl mt-1">
+              <Text className="font-kanit-medium text-brand text-3xl mt-1">
                 ฿{payment.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </Text>
             )}
 
-            <View className="w-full mt-5 pt-4 border-t border-dashed border-slate-200">
+            <View className="w-full mt-5 pt-4 border-t border-dashed border-line">
               <View className="flex-row justify-between mb-2">
-                <Text className="font-ibm text-xs text-slate-400">สถานะ</Text>
-                <Text className="font-ibm-bold text-xs text-[#059669]">ชำระเงินแล้ว</Text>
+                <Text className="font-kanit text-small text-ink-3">สถานะ</Text>
+                <Text className="font-kanit-medium text-small text-brand">ชำระเงินแล้ว</Text>
               </View>
               <View className="flex-row justify-between mb-2">
-                <Text className="font-ibm text-xs text-slate-400">คำสั่งซื้อ</Text>
-                <Text className="font-ibm-bold text-xs text-slate-700 flex-1 text-right ml-4">{orderLabel}</Text>
+                <Text className="font-kanit text-small text-ink-3">คำสั่งซื้อ</Text>
+                <Text className="font-kanit-medium text-small text-ink-2 flex-1 text-right ml-4">{orderLabel}</Text>
               </View>
               {payment && (
                 <View className="flex-row justify-between">
-                  <Text className="font-ibm text-xs text-slate-400">เลขที่รายการชำระเงิน</Text>
-                  <Text className="font-ibm-bold text-xs text-slate-700">#{payment.id}</Text>
+                  <Text className="font-kanit text-small text-ink-3">เลขที่รายการชำระเงิน</Text>
+                  <Text className="font-kanit-medium text-small text-ink-2">#{payment.id}</Text>
                 </View>
               )}
             </View>
 
-            <Text className="font-ibm text-slate-500 text-xs mt-5 text-center leading-5">
+            <Text className="font-kanit text-ink-3 text-small mt-5 text-center leading-5">
               ร้านค้าจะได้รับแจ้งและเริ่มจัดเตรียมสินค้า
             </Text>
           </View>
 
-          <TouchableOpacity onPress={goBack} className="mt-5 bg-[#5b8c4d] py-3.5 rounded-xl items-center">
-            <Text className="font-ibm-bold text-white text-sm">ดูคำสั่งซื้อ</Text>
+          <TouchableOpacity onPress={goBack} className="mt-5 bg-brand py-3.5 rounded-card items-center">
+            <Text className="font-kanit-medium text-white text-body">ดูคำสั่งซื้อ</Text>
           </TouchableOpacity>
+          <DoodleFill />
         </ScrollView>
       )}
 
       {viewState === 'expired' && (
         <View className="flex-1 items-center justify-center px-8">
-          <View className="w-20 h-20 rounded-full bg-red-50 items-center justify-center">
-            <FontAwesome name="clock-o" size={46} color="#dc2626" />
+          <View className="w-20 h-20 rounded-full bg-sale-soft items-center justify-center">
+            <Ionicons name="time-outline" size={46} color={colors.sale} />
           </View>
-          <Text className="font-ibm-bold text-slate-800 text-base mt-5 text-center">
+          <Text className="font-kanit-medium text-ink text-title mt-5 text-center">
             หมดเวลาชำระเงิน คำสั่งซื้อถูกยกเลิก
           </Text>
-          <Text className="font-ibm text-slate-500 text-xs mt-2 text-center leading-5">
+          <Text className="font-kanit text-ink-3 text-small mt-2 text-center leading-5">
             หากโอนเงินไปแล้ว ระบบจะตรวจสอบและแจ้งผลในประวัติการสั่งซื้อ
           </Text>
           <TouchableOpacity
             onPress={() => router.replace('/(tabs)/home' as any)}
-            className="mt-8 bg-[#5b8c4d] px-10 py-3.5 rounded-xl"
+            className="mt-8 bg-brand px-10 py-3.5 rounded-card"
           >
-            <Text className="font-ibm-bold text-white text-sm">กลับหน้าหลัก</Text>
+            <Text className="font-kanit-medium text-white text-body">กลับหน้าหลัก</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {viewState === 'ready' && payment && (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-          <View className="bg-white rounded-3xl border border-slate-200 p-5 items-center">
-            <View className="bg-[#5b8c4d] px-5 py-2 rounded-full mb-3 flex-row items-center">
-              <FontAwesome name="qrcode" size={14} color="#fff" />
-              <Text className="font-ibm-bold text-white text-xs ml-2">Thai QR Payment</Text>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+          <View className="bg-white rounded-sheet border border-line p-5 items-center">
+            <View className="bg-brand px-5 py-2 rounded-full mb-3 flex-row items-center">
+              <Ionicons name="qr-code-outline" size={14} color={colors.card} />
+              <Text className="font-kanit-medium text-white text-small ml-2">Thai QR Payment</Text>
             </View>
 
-            <Text className="font-ibm text-xs text-slate-500">ยอดที่ต้องชำระ</Text>
-            <Text className="font-ibm-bold text-[#5b8c4d] text-3xl mt-1">
+            <Text className="font-kanit text-small text-ink-3">ยอดที่ต้องชำระ</Text>
+            <Text className="font-kanit-medium text-brand text-3xl mt-1">
               ฿{payment.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </Text>
             <TouchableOpacity
@@ -275,50 +273,50 @@ export default function PaymentScreen() {
               accessibilityLabel="คัดลอกยอดชำระ"
               className="flex-row items-center mt-1"
             >
-              <FontAwesome name="copy" size={11} color="#64748b" />
-              <Text className="font-ibm text-[11px] text-slate-500 ml-1">คัดลอกยอด · รายการชำระ #{payment.id}</Text>
+              <Ionicons name="copy-outline" size={11} color={colors.ink3} />
+              <Text className="font-kanit text-caption text-ink-3 ml-1">คัดลอกยอด · รายการชำระ #{payment.id}</Text>
             </TouchableOpacity>
 
-            <View className="bg-white border-2 border-slate-100 rounded-3xl p-4 mt-4 items-center justify-center">
-              <QRCode value={qrPayload || ' '} size={230} color="#0f172a" backgroundColor="#ffffff" />
+            <View className="bg-white border-2 border-line rounded-sheet p-4 mt-4 items-center justify-center">
+              <QRCode value={qrPayload || ' '} size={230} color={colors.ink} backgroundColor={colors.card} />
             </View>
 
-            <Text className="font-ibm text-[11px] text-slate-500 mt-3 text-center">
+            <Text className="font-kanit text-caption text-ink-3 mt-3 text-center">
               สแกนจ่ายได้ทุกแอปธนาคาร และ TrueMoney Wallet
             </Text>
 
             {remainingMs != null && (
-              <View className="flex-row items-center mt-4 bg-[#fffbeb] border border-amber-200 rounded-full px-4 py-1.5">
-                <FontAwesome name="clock-o" size={13} color="#d97706" />
-                <Text className="font-ibm-bold text-xs text-[#d97706] ml-1.5">
+              <View className="flex-row items-center mt-4 bg-warn-soft border border-amber-200 rounded-full px-4 py-1.5">
+                <Ionicons name="time-outline" size={13} color={colors.warn} />
+                <Text className="font-kanit-medium text-small text-warn ml-1.5">
                   ชำระภายใน {formatCountdown(remainingMs)}
                 </Text>
               </View>
             )}
 
             <View className="flex-row items-center mt-3">
-              <ActivityIndicator size="small" color="#5b8c4d" />
-              <Text className="font-ibm text-[11px] text-slate-400 ml-2">รอการชำระเงิน...</Text>
+              <ActivityIndicator size="small" color={colors.brand} />
+              <Text className="font-kanit text-caption text-ink-3 ml-2">รอการชำระเงิน...</Text>
             </View>
             {pollWarning && (
-              <Text className="font-ibm text-[11px] text-red-500 mt-1.5 text-center">
+              <Text className="font-kanit text-caption text-sale mt-1.5 text-center">
                 ตรวจสอบสถานะไม่ได้ชั่วคราว ระบบจะลองใหม่อัตโนมัติ
               </Text>
             )}
           </View>
 
-          <View className="bg-white rounded-3xl border border-slate-200 p-5 mt-3">
-            <Text className="font-ibm-bold text-xs text-slate-700">คำสั่งซื้อ</Text>
-            <Text className="font-ibm text-xs text-slate-500 mt-1 leading-5">{orderLabel}</Text>
-            <View className="flex-row items-start mt-3 pt-3 border-t border-slate-100">
-              <FontAwesome name="info-circle" size={13} color="#5b8c4d" style={{ marginTop: 2 }} />
-              <Text className="font-ibm text-[11px] text-slate-500 ml-2 flex-1 leading-5">
+          <View className="bg-white rounded-sheet border border-line p-5 mt-3">
+            <Text className="font-kanit-medium text-small text-ink-2">คำสั่งซื้อ</Text>
+            <Text className="font-kanit text-small text-ink-3 mt-1 leading-5">{orderLabel}</Text>
+            <View className="flex-row items-start mt-3 pt-3 border-t border-line">
+              <Ionicons name="information-circle-outline" size={13} color={colors.brand} style={{ marginTop: 2 }} />
+              <Text className="font-kanit text-caption text-ink-3 ml-2 flex-1 leading-5">
                 ระบบยืนยันการชำระเงินอัตโนมัติเมื่อธนาคารแจ้งยอด ไม่ต้องกดยืนยันเอง
               </Text>
             </View>
             <View className="flex-row items-start mt-2">
-              <FontAwesome name="clock-o" size={13} color="#5b8c4d" style={{ marginTop: 2 }} />
-              <Text className="font-ibm text-[11px] text-slate-500 ml-2 flex-1 leading-5">
+              <Ionicons name="time-outline" size={13} color={colors.brand} style={{ marginTop: 2 }} />
+              <Text className="font-kanit text-caption text-ink-3 ml-2 flex-1 leading-5">
                 ชำระภายหลังได้ที่ประวัติการสั่งซื้อ
               </Text>
             </View>
@@ -328,19 +326,20 @@ export default function PaymentScreen() {
             <TouchableOpacity
               onPress={handleMockPay}
               disabled={isMockPaying}
-              className="mt-4 py-3.5 rounded-xl items-center border border-dashed border-[#d97706] bg-[#fffbeb]"
+              className="mt-4 py-3.5 rounded-card items-center border border-dashed border-warn bg-warn-soft"
             >
               {isMockPaying ? (
-                <ActivityIndicator size="small" color="#d97706" />
+                <ActivityIndicator size="small" color={colors.warn} />
               ) : (
-                <Text className="font-ibm-bold text-xs text-[#d97706]">จำลองการชำระเงิน (โหมดทดสอบ)</Text>
+                <Text className="font-kanit-medium text-small text-warn">จำลองการชำระเงิน (โหมดทดสอบ)</Text>
               )}
             </TouchableOpacity>
           )}
 
           <TouchableOpacity onPress={goBack} className="mt-4 py-2.5 items-center">
-            <Text className="font-ibm-bold text-xs text-slate-500">ชำระภายหลัง (ไปที่ประวัติการสั่งซื้อ)</Text>
+            <Text className="font-kanit-medium text-small text-ink-3">ชำระภายหลัง (ไปที่ประวัติการสั่งซื้อ)</Text>
           </TouchableOpacity>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

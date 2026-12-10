@@ -1,5 +1,5 @@
-import { FontAwesome } from '@expo/vector-icons';
-import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Redirect, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,6 +19,8 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { formatDateTime } from '../../../../lib/format';
 import { CARRIER_LABEL, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL, type OrderStatus } from '../../../../lib/shipping';
 
+import { colors } from '../../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 interface PickupOrder {
   id: number;
   order_no: string;
@@ -42,7 +44,6 @@ const TABS: { id: TabId; title: string; statuses: OrderStatus[] }[] = [
 ];
 
 export default function StaffPickupScreen() {
-  const router = useRouter();
   const { status: authStatus, profile } = useAuth();
   const allowed = authStatus === 'signedIn' && (profile?.level === 'staff' || profile?.level === 'admin');
   const [orders, setOrders] = useState<PickupOrder[]>([]);
@@ -132,16 +133,7 @@ export default function StaffPickupScreen() {
   const filtered = tabOrders(activeTab);
 
   const header = (
-    <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-      <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-        <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-        <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-      </TouchableOpacity>
-      <View className="absolute left-0 right-0 top-14 items-center -z-10">
-        <Text className="text-lg font-ibm-bold text-slate-800">รับของจากร้าน</Text>
-      </View>
-      <View className="w-10" />
-    </View>
+    <ScreenHeader tone="work" title={'รับของจากร้าน'}/>
   );
 
   if (authStatus === 'signedOut') {
@@ -150,10 +142,10 @@ export default function StaffPickupScreen() {
 
   if (authStatus !== 'signedIn') {
     return (
-      <View className="flex-1 bg-[#f8f9fa]">
+      <View className="flex-1 bg-page">
         {header}
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#5b8c4d" />
+          <ActivityIndicator size="large" color={colors.brand} />
         </View>
       </View>
     );
@@ -161,49 +153,49 @@ export default function StaffPickupScreen() {
 
   if (!allowed) {
     return (
-      <View className="flex-1 bg-[#f8f9fa]">
+      <View className="flex-1 bg-page">
         {header}
         <View className="flex-1 items-center justify-center px-8">
-          <FontAwesome name="lock" size={32} color="#94a3b8" />
-          <Text className="font-ibm-bold text-base text-slate-600 mt-4">ไม่มีสิทธิ์เข้าถึง</Text>
-          <Text className="font-ibm text-xs text-slate-400 mt-1 text-center">หน้านี้สำหรับเจ้าหน้าที่จุดรับสินค้าเท่านั้น</Text>
+          <Ionicons name="lock-closed-outline" size={32} color={colors.ink4} />
+          <Text className="font-kanit-medium text-title text-ink-2 mt-4">ไม่มีสิทธิ์เข้าถึง</Text>
+          <Text className="font-kanit text-small text-ink-3 mt-1 text-center">หน้านี้สำหรับเจ้าหน้าที่จุดรับสินค้าเท่านั้น</Text>
         </View>
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
+    <View className="flex-1 bg-page">
       {header}
 
       <View className="px-4 pt-3 pb-2 bg-white">
-        <View className="flex-row items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
-          <FontAwesome name="search" size={14} color="#94a3b8" />
+        <View className="flex-row items-center bg-page border border-line rounded-card px-3 py-2.5">
+          <Ionicons name="search-outline" size={14} color={colors.ink4} />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder="ค้นหาเลขคำสั่งซื้อ / ชื่อผู้ซื้อ / เบอร์โทร"
-            placeholderTextColor="#cbd5e1"
-            className="flex-1 ml-2.5 font-ibm text-sm text-slate-800"
+            placeholderTextColor={colors.ink4}
+            className="flex-1 ml-2.5 font-kanit text-body text-ink"
           />
           {search.length > 0 && (
             <TouchableOpacity onPress={() => setSearch('')} className="p-1">
-              <FontAwesome name="times-circle" size={15} color="#cbd5e1" />
+              <Ionicons name="close-circle-outline" size={15} color={colors.ink4} />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      <View className="flex-row bg-white border-b border-slate-200" style={{ flexGrow: 0, flexShrink: 0 }}>
+      <View className="flex-row bg-white border-b border-line" style={{ flexGrow: 0, flexShrink: 0 }}>
         {TABS.map((tab) => {
           const count = tabOrders(tab.id).length;
           return (
             <TouchableOpacity
               key={tab.id}
               onPress={() => setActiveTab(tab.id)}
-              className={`flex-1 items-center py-3 border-b-2 ${activeTab === tab.id ? 'border-[#5b8c4d]' : 'border-transparent'}`}
+              className={`flex-1 items-center py-3 border-b-2 ${activeTab === tab.id ? 'border-brand' : 'border-transparent'}`}
             >
-              <Text className={`text-xs font-ibm-bold ${activeTab === tab.id ? 'text-[#5b8c4d]' : 'text-slate-500'}`}>
+              <Text className={`text-small font-kanit-medium ${activeTab === tab.id ? 'text-brand' : 'text-ink-3'}`}>
                 {tab.title}{count > 0 ? ` (${count})` : ''}
               </Text>
             </TouchableOpacity>
@@ -213,14 +205,14 @@ export default function StaffPickupScreen() {
 
       {isLoading ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {filtered.length === 0 ? (
             <View className="items-center justify-center py-20">
-              <FontAwesome name="inbox" size={28} color="#b1c2a3" />
-              <Text className="text-xs font-ibm-bold text-slate-400 mt-2">ไม่มีรายการในหมวดนี้</Text>
+              <Ionicons name="file-tray-outline" size={28} color={colors.ink4} />
+              <Text className="text-small font-kanit-medium text-ink-3 mt-2">ไม่มีรายการในหมวดนี้</Text>
             </View>
           ) : (
             filtered.map((order) => {
@@ -228,42 +220,42 @@ export default function StaffPickupScreen() {
               const busy = busyId === order.id;
               const canReceive = order.status === 'preparing' || order.status === 'to_school';
               return (
-                <View key={order.id} className="bg-white rounded-xl border border-slate-200 p-4 mb-3">
+                <View key={order.id} className="bg-white rounded-card border border-line p-4 mb-3">
                   <View className="flex-row items-center justify-between mb-2">
-                    <Text className="font-ibm-bold text-base text-slate-800">{order.order_no}</Text>
+                    <Text className="font-kanit-medium text-title text-ink">{order.order_no}</Text>
                     <View style={{ backgroundColor: style.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
-                      <Text className="font-ibm-bold" style={{ color: style.color, fontSize: 10 }}>
+                      <Text className="font-kanit-medium" style={{ color: style.color, fontSize: 11 }}>
                         {ORDER_STATUS_LABEL[order.status]}
                       </Text>
                     </View>
                   </View>
 
-                  <Text className="font-ibm-bold text-sm text-slate-700">
+                  <Text className="font-kanit-medium text-body text-ink-2">
                     ผู้ซื้อ: {order.buyer_name || '-'}
                   </Text>
                   {order.buyer_phone && (
-                    <Text className="font-ibm text-sm text-slate-600 mt-0.5">โทร {order.buyer_phone}</Text>
+                    <Text className="font-kanit text-body text-ink-2 mt-0.5">โทร {order.buyer_phone}</Text>
                   )}
-                  <Text className="font-ibm text-xs text-slate-500 mt-1">
+                  <Text className="font-kanit text-small text-ink-3 mt-1">
                     ร้าน: {order.shop_name || order.seller_username || '-'}
                     {order.shop_name && order.seller_username ? ` (@${order.seller_username})` : ''}
                   </Text>
-                  <Text className="font-ibm text-[11px] text-slate-400 mt-0.5">{formatDateTime(order.created_at)}</Text>
+                  <Text className="font-kanit text-caption text-ink-3 mt-0.5">{formatDateTime(order.created_at)}</Text>
 
-                  <View className="bg-slate-50 rounded-xl p-3 mt-3">
-                    <Text className="font-ibm-bold text-xs text-slate-500 mb-1.5">รายการสินค้าที่ต้องตรวจ</Text>
+                  <View className="bg-page rounded-card p-3 mt-3">
+                    <Text className="font-kanit-medium text-small text-ink-3 mb-1.5">รายการสินค้าที่ต้องตรวจ</Text>
                     {(order.items || []).map((item) => (
                       <View key={item.id} className="flex-row items-start py-1">
-                        <Text className="font-ibm-bold text-base text-[#5b8c4d]" style={{ minWidth: 44 }}>x{item.qty}</Text>
-                        <Text className="font-ibm-bold text-base text-slate-800 flex-1">{item.product_name}</Text>
+                        <Text className="font-kanit-medium text-title text-brand" style={{ minWidth: 44 }}>x{item.qty}</Text>
+                        <Text className="font-kanit-medium text-title text-ink flex-1">{item.product_name}</Text>
                       </View>
                     ))}
                   </View>
 
                   {order.tracking_number && (
-                    <View className="flex-row items-center bg-[#f5f3ff] rounded-xl px-3 py-2 mt-2">
-                      <FontAwesome name="truck" size={12} color="#7c3aed" />
-                      <Text className="font-ibm-bold text-xs text-[#7c3aed] ml-2">
+                    <View className="flex-row items-center bg-info-soft rounded-card px-3 py-2 mt-2">
+                      <Ionicons name="car-outline" size={12} color={colors.info} />
+                      <Text className="font-kanit-medium text-small text-info ml-2">
                         {CARRIER_LABEL[order.carrier || ''] || order.carrier || 'พัสดุ'} · {order.tracking_number}
                       </Text>
                     </View>
@@ -274,22 +266,22 @@ export default function StaffPickupScreen() {
                       <TouchableOpacity
                         onPress={() => receiveOrder(order)}
                         disabled={busy}
-                        className="bg-[#5b8c4d] py-3 rounded-xl items-center flex-row justify-center mt-3"
+                        className="bg-brand py-3 rounded-card items-center flex-row justify-center mt-3"
                       >
-                        {busy ? <ActivityIndicator size="small" color="#fff" /> : (
+                        {busy ? <ActivityIndicator size="small" color={colors.card} /> : (
                           <>
-                            <FontAwesome name="check" size={13} color="white" />
-                            <Text className="font-ibm-bold text-sm text-white ml-2">ตรวจแล้วถูกต้อง รับเข้าจุดรับ</Text>
+                            <Ionicons name="checkmark" size={13} color="white" />
+                            <Text className="font-kanit-medium text-body text-white ml-2">ตรวจแล้วถูกต้อง รับเข้าจุดรับ</Text>
                           </>
                         )}
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => openReject(order)}
                         disabled={busy}
-                        className="bg-red-50 border border-red-100 py-3 rounded-xl items-center flex-row justify-center mt-2"
+                        className="bg-sale-soft border border-red-100 py-3 rounded-card items-center flex-row justify-center mt-2"
                       >
-                        <FontAwesome name="times" size={13} color="#ef4444" />
-                        <Text className="font-ibm-bold text-sm text-red-500 ml-2">สินค้าไม่ถูกต้อง / ปฏิเสธ</Text>
+                        <Ionicons name="close" size={13} color={colors.sale} />
+                        <Text className="font-kanit-medium text-body text-sale ml-2">สินค้าไม่ถูกต้อง / ปฏิเสธ</Text>
                       </TouchableOpacity>
                     </>
                   )}
@@ -297,6 +289,7 @@ export default function StaffPickupScreen() {
               );
             })
           )}
+          <DoodleFill />
         </ScrollView>
       )}
 
@@ -304,33 +297,33 @@ export default function StaffPickupScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-black/40 justify-end">
           <View className="bg-white rounded-t-xl px-5 pt-6 pb-10">
             <View className="flex-row items-center justify-between mb-3">
-              <Text className="font-ibm-bold text-base text-slate-800">ปฏิเสธสินค้า {rejectTarget?.order_no}</Text>
+              <Text className="font-kanit-medium text-title text-ink">ปฏิเสธสินค้า {rejectTarget?.order_no}</Text>
               <TouchableOpacity onPress={() => setRejectTarget(null)}>
-                <FontAwesome name="times" size={18} color="#94a3b8" />
+                <Ionicons name="close" size={18} color={colors.ink4} />
               </TouchableOpacity>
             </View>
-            <Text className="font-ibm text-xs text-slate-500 mb-3">
+            <Text className="font-kanit text-small text-ink-3 mb-3">
               เมื่อปฏิเสธ คำสั่งซื้อจะถูกยกเลิกและระบบจะคืนเงินให้ผู้ซื้อเต็มจำนวน (เงินยังไม่ถูกโอนให้ผู้ขาย)
             </Text>
-            <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">เหตุผล (จำเป็น)</Text>
+            <Text className="font-kanit-medium text-small text-ink-2 mb-1.5">เหตุผล (จำเป็น)</Text>
             <TextInput
               value={rejectReason}
               onChangeText={setRejectReason}
               placeholder="เช่น สินค้าไม่ตรงกับคำสั่งซื้อ, สินค้าชำรุด"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={colors.ink4}
               multiline
               numberOfLines={3}
               textAlignVertical="top"
-              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 font-ibm text-sm text-slate-800 mb-5"
+              className="bg-page border border-line rounded-card px-4 py-3.5 font-kanit text-body text-ink mb-5"
               style={{ minHeight: 90 }}
             />
             <TouchableOpacity
               onPress={submitReject}
               disabled={busyId !== null}
-              className={`py-4 rounded-xl items-center ${busyId !== null ? 'bg-slate-300' : 'bg-red-500'}`}
+              className={`py-4 rounded-card items-center ${busyId !== null ? 'bg-slate-300' : 'bg-sale'}`}
             >
               {busyId !== null ? <ActivityIndicator color="white" /> : (
-                <Text className="font-ibm-bold text-sm text-white">ยืนยันปฏิเสธและคืนเงินผู้ซื้อ</Text>
+                <Text className="font-kanit-medium text-body text-white">ยืนยันปฏิเสธและคืนเงินผู้ซื้อ</Text>
               )}
             </TouchableOpacity>
           </View>

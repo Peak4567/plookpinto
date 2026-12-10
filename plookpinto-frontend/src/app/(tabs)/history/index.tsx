@@ -1,5 +1,5 @@
-import { FontAwesome } from '@expo/vector-icons';
-import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { formatPickupDateThai } from '../../../components/PickupPreviewCard';
@@ -25,6 +25,8 @@ import {
 import { getPublicSettings } from '../../../lib/settings';
 import { supabase } from '../../../lib/supabase';
 
+import { colors } from '../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const TABS = [
   { id: 'all', title: 'ทั้งหมด' },
   { id: 'pending', title: 'ที่ต้องชำระ' },
@@ -51,9 +53,9 @@ function buildReviewState(rows: ReviewableItem[]): Record<number, { total: numbe
   return acc;
 }
 const RETURN_BADGE_COLOR: Record<ReturnStatus, { color: string; bg: string }> = {
-  open: { color: '#d97706', bg: '#fffbeb' },
-  refunded: { color: '#059669', bg: '#ecfdf5' },
-  rejected: { color: '#dc2626', bg: '#fef2f2' },
+  open: { color: colors.warn, bg: colors.warnSoft },
+  refunded: { color: colors.brand, bg: colors.brandSoft },
+  rejected: { color: colors.sale, bg: colors.saleSoft },
 };
 
 interface OrderItem {
@@ -168,25 +170,13 @@ export default function OrderHistoryScreen() {
   });
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-          </TouchableOpacity>
-        </Link>
-
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">ประวัติการสั่งซื้อ</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'ประวัติการสั่งซื้อ'} onBackPress={() => router.navigate('/account' as any)}/>
 
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        className="bg-white border-b border-slate-200"
+        className="bg-white border-b border-line"
         style={{ flexGrow: 0, flexShrink: 0 }}
         contentContainerStyle={{ paddingHorizontal: 8, alignItems: 'center' }}
       >
@@ -194,9 +184,9 @@ export default function OrderHistoryScreen() {
           <TouchableOpacity
             key={tab.id}
             onPress={() => setActiveTab(tab.id)}
-            className={`py-3 px-3 border-b-2 ${activeTab === tab.id ? 'border-[#5b8c4d]' : 'border-transparent'}`}
+            className={`py-3 px-3 border-b-2 ${activeTab === tab.id ? 'border-brand' : 'border-transparent'}`}
           >
-            <Text className={`text-xs ${activeTab === tab.id ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm-bold text-slate-500'}`}>
+            <Text className={`text-small ${activeTab === tab.id ? 'font-kanit-medium text-brand' : 'font-kanit-medium text-ink-3'}`}>
               {tab.title}
             </Text>
           </TouchableOpacity>
@@ -205,14 +195,14 @@ export default function OrderHistoryScreen() {
 
       {isLoading ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 12 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: 120, paddingTop: 12 }} showsVerticalScrollIndicator={false}>
           {filtered.length === 0 ? (
             <View className="items-center justify-center py-20">
-              <FontAwesome name="shopping-basket" size={28} color="#b1c2a3" />
-              <Text className="text-xs font-ibm-bold text-slate-400 mt-2">ยังไม่มีคำสั่งซื้อในหมวดนี้</Text>
+              <Ionicons name="basket-outline" size={28} color={colors.ink4} />
+              <Text className="text-small font-kanit-medium text-ink-3 mt-2">ยังไม่มีคำสั่งซื้อในหมวดนี้</Text>
             </View>
           ) : (
             filtered.map((order) => {
@@ -227,22 +217,22 @@ export default function OrderHistoryScreen() {
                   key={order.id}
                   activeOpacity={0.8}
                   onPress={() => router.push(`/order/track/${order.id}` as any)}
-                  className="mx-4 mb-4 bg-white rounded-xl border border-slate-200 p-4"
+                  className="mx-4 mb-4 bg-white rounded-card border border-line p-4"
                 >
-                  <View className="flex-row justify-between items-start border-b border-slate-100 pb-2 mb-3">
+                  <View className="flex-row justify-between items-start border-b border-line pb-2 mb-3">
                     <View className="flex-row items-center flex-1">
-                      <FontAwesome name="shopping-basket" size={14} color="#5b8c4d" />
+                      <Ionicons name="basket-outline" size={14} color={colors.brand} />
                       <View className="ml-2">
-                        <Text className="text-xs font-ibm-bold text-slate-800">{order.order_no}</Text>
+                        <Text className="text-small font-kanit-medium text-ink">{order.order_no}</Text>
                         {order.delivery_method && (
-                          <Text className="text-[10px] font-ibm text-slate-400 mt-0.5">
+                          <Text className="text-caption font-kanit text-ink-3 mt-0.5">
                             {DELIVERY_METHOD_LABEL[order.delivery_method]}
                           </Text>
                         )}
                         {order.delivery_method === 'school' && order.pickup_date && (
-                          <View className="flex-row items-center bg-[#eef4ea] rounded-full px-2 py-0.5 mt-1 self-start">
-                            <FontAwesome name="calendar" size={9} color="#365c2c" />
-                            <Text className="text-[10px] font-ibm-bold text-[#365c2c] ml-1">
+                          <View className="flex-row items-center bg-brand-soft rounded-full px-2 py-0.5 mt-1 self-start">
+                            <Ionicons name="calendar-outline" size={9} color={colors.brandDark} />
+                            <Text className="text-caption font-kanit-medium text-brand-dark ml-1">
                               รับวัน {formatPickupDateThai(order.pickup_date)}
                             </Text>
                           </View>
@@ -250,8 +240,8 @@ export default function OrderHistoryScreen() {
                       </View>
                     </View>
                     <Text
-                      className="text-[11px] font-ibm-bold ml-2"
-                      style={{ color: ORDER_STATUS_COLOR[order.status as OrderStatus]?.color ?? '#f97316' }}
+                      className="text-caption font-kanit-medium ml-2"
+                      style={{ color: ORDER_STATUS_COLOR[order.status as OrderStatus]?.color ?? colors.warn }}
                     >
                       {STATUS_LABEL[order.status] || order.status}
                     </Text>
@@ -260,44 +250,44 @@ export default function OrderHistoryScreen() {
                   {order.items.map((item) => (
                     <View key={item.id} className="flex-row items-center justify-between mb-3">
                       <View className="flex-row items-center flex-1">
-                        <View className="w-10 h-10 bg-slate-100 rounded-xl items-center justify-center overflow-hidden">
+                        <View className="w-10 h-10 bg-page rounded-card items-center justify-center overflow-hidden">
                           {item.image_url ? (
                             <Image source={{ uri: item.image_url }} className="w-full h-full" resizeMode="cover" />
                           ) : (
-                            <FontAwesome name="image" size={14} color="#b1c2a3" />
+                            <Ionicons name="image-outline" size={14} color={colors.ink4} />
                           )}
                         </View>
                         <View className="ml-3 flex-1">
-                          <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={1}>{item.product_name}</Text>
-                          <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">จำนวน: {item.qty}</Text>
+                          <Text className="text-small font-kanit-medium text-ink" numberOfLines={1}>{item.product_name}</Text>
+                          <Text className="text-caption font-kanit-medium text-ink-3 mt-0.5">จำนวน: {item.qty}</Text>
                         </View>
                       </View>
-                      <Text className="text-xs font-ibm-bold text-slate-700">฿{Number(item.subtotal).toLocaleString()}</Text>
+                      <Text className="text-small font-kanit-medium text-ink-2">฿{Number(item.subtotal).toLocaleString()}</Text>
                     </View>
                   ))}
 
-                  <View className="flex-row justify-between items-center border-t border-slate-100 pt-3 mt-1">
-                    <Text className="text-[10px] font-ibm-bold text-slate-400">{order.created_at}</Text>
+                  <View className="flex-row justify-between items-center border-t border-line pt-3 mt-1">
+                    <Text className="text-caption font-kanit-medium text-ink-3">{order.created_at}</Text>
                     <View className="flex-row items-baseline">
-                      <Text className="text-[10px] font-ibm-bold text-slate-700 mr-1">ยอดชำระ:</Text>
-                      <Text className="text-sm font-ibm-bold text-[#5b8c4d]">฿{Number(order.total_amount).toLocaleString()}</Text>
+                      <Text className="text-caption font-kanit-medium text-ink-2 mr-1">ยอดชำระ:</Text>
+                      <Text className="text-body font-kanit-medium text-brand">฿{Number(order.total_amount).toLocaleString()}</Text>
                     </View>
                   </View>
 
                   {TRACKABLE_STATUSES.includes(order.status) && (
-                    <View className="flex-row items-center justify-center bg-[#f1f5f2] rounded-xl py-2 mt-3">
-                      <FontAwesome name="map-marker" size={12} color="#5b8c4d" />
-                      <Text className="text-[11px] font-ibm-bold text-[#5b8c4d] ml-1.5">ดูเส้นทางจัดส่ง</Text>
+                    <View className="flex-row items-center justify-center bg-brand-soft rounded-card py-2 mt-3">
+                      <Ionicons name="location-outline" size={12} color={colors.brand} />
+                      <Text className="text-caption font-kanit-medium text-brand ml-1.5">ดูเส้นทางจัดส่ง</Text>
                     </View>
                   )}
 
                   {returnBadge && order.return_status && (
                     <View
-                      className="flex-row items-center rounded-xl px-3 py-2 mt-3"
+                      className="flex-row items-center rounded-card px-3 py-2 mt-3"
                       style={{ backgroundColor: returnBadge.bg }}
                     >
-                      <FontAwesome name="undo" size={11} color={returnBadge.color} />
-                      <Text className="text-[11px] font-ibm-bold ml-1.5 flex-1" style={{ color: returnBadge.color }}>
+                      <Ionicons name="arrow-undo-outline" size={11} color={returnBadge.color} />
+                      <Text className="text-caption font-kanit-medium ml-1.5 flex-1" style={{ color: returnBadge.color }}>
                         {RETURN_STATUS_LABEL[order.return_status]}
                       </Text>
                     </View>
@@ -306,17 +296,17 @@ export default function OrderHistoryScreen() {
                   {order.status === 'pending_payment' && order.payment_id != null && (
                     <TouchableOpacity
                       onPress={() => router.push(`/payment/${order.payment_id}` as any)}
-                      className="flex-row items-center justify-center bg-[#5b8c4d] rounded-xl py-2.5 mt-3"
+                      className="flex-row items-center justify-center bg-brand rounded-card py-2.5 mt-3"
                     >
-                      <FontAwesome name="qrcode" size={13} color="#fff" />
-                      <Text className="text-xs font-ibm-bold text-white ml-1.5">ชำระเงิน</Text>
+                      <Ionicons name="qr-code-outline" size={13} color={colors.card} />
+                      <Text className="text-small font-kanit-medium text-white ml-1.5">ชำระเงิน</Text>
                     </TouchableOpacity>
                   )}
 
                   {awaitingHandover && (
-                    <View className="flex-row items-center justify-center bg-amber-50 border border-amber-200 rounded-xl py-2.5 mt-3">
-                      <FontAwesome name="clock-o" size={12} color="#b45309" />
-                      <Text className="text-xs font-ibm-bold text-amber-800 ml-1.5">รอเจ้าหน้าที่ส่งมอบสินค้า</Text>
+                    <View className="flex-row items-center justify-center bg-warn-soft border border-amber-200 rounded-card py-2.5 mt-3">
+                      <Ionicons name="time-outline" size={12} color={colors.warn} />
+                      <Text className="text-small font-kanit-medium text-warn ml-1.5">รอเจ้าหน้าที่ส่งมอบสินค้า</Text>
                     </View>
                   )}
 
@@ -325,18 +315,18 @@ export default function OrderHistoryScreen() {
                       <TouchableOpacity
                         onPress={() => confirmReceived(order)}
                         disabled={isConfirming}
-                        className="flex-row items-center justify-center bg-[#5b8c4d] rounded-xl py-2.5"
+                        className="flex-row items-center justify-center bg-brand rounded-card py-2.5"
                       >
                         {isConfirming ? (
-                          <ActivityIndicator size="small" color="#fff" />
+                          <ActivityIndicator size="small" color={colors.card} />
                         ) : (
                           <>
-                            <FontAwesome name="check" size={12} color="#fff" />
-                            <Text className="text-xs font-ibm-bold text-white ml-1.5">ได้รับสินค้าแล้ว</Text>
+                            <Ionicons name="checkmark" size={12} color={colors.card} />
+                            <Text className="text-small font-kanit-medium text-white ml-1.5">ได้รับสินค้าแล้ว</Text>
                           </>
                         )}
                       </TouchableOpacity>
-                      <Text className="text-[10px] font-ibm text-slate-400 text-center mt-1.5">
+                      <Text className="text-caption font-kanit text-ink-3 text-center mt-1.5">
                         {autoCloseNote(order.status, autoCloseDays)}
                       </Text>
                     </View>
@@ -345,10 +335,10 @@ export default function OrderHistoryScreen() {
                   {canReturn && (
                     <TouchableOpacity
                       onPress={() => setReturnTarget(order)}
-                      className="flex-row items-center justify-center border border-slate-300 rounded-xl py-2.5 mt-3"
+                      className="flex-row items-center justify-center border border-line rounded-card py-2.5 mt-3"
                     >
-                      <FontAwesome name="undo" size={12} color="#475569" />
-                      <Text className="text-xs font-ibm-bold text-slate-600 ml-1.5">ขอคืนสินค้า</Text>
+                      <Ionicons name="arrow-undo-outline" size={12} color={colors.ink2} />
+                      <Text className="text-small font-kanit-medium text-ink-2 ml-1.5">ขอคืนสินค้า</Text>
                     </TouchableOpacity>
                   )}
 
@@ -357,10 +347,10 @@ export default function OrderHistoryScreen() {
                       onPress={() => router.push(`/review/${order.id}` as any)}
                       accessibilityRole="button"
                       accessibilityLabel={reviewByOrder[Number(order.id)].reviewed > 0 ? 'ดู/แก้ไขรีวิว' : 'รีวิวสินค้า'}
-                      className="flex-row items-center justify-center bg-amber-50 border border-amber-200 rounded-xl py-2 mt-2"
+                      className="flex-row items-center justify-center bg-warn-soft border border-amber-200 rounded-card py-2 mt-2"
                     >
-                      <FontAwesome name="star" size={12} color="#d97706" />
-                      <Text className="text-[11px] font-ibm-bold text-amber-600 ml-1.5">
+                      <Ionicons name="star" size={12} color={colors.warn} />
+                      <Text className="text-caption font-kanit-medium text-warn ml-1.5">
                         {reviewByOrder[Number(order.id)].reviewed > 0 ? 'ดู/แก้ไขรีวิว' : 'รีวิวสินค้า'}
                       </Text>
                     </TouchableOpacity>
@@ -369,6 +359,7 @@ export default function OrderHistoryScreen() {
               );
             })
           )}
+          <DoodleFill />
         </ScrollView>
       )}
 

@@ -1,7 +1,8 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { TouchableOpacity, View } from 'react-native';
 
+import { colors } from '../theme/tokens';
 interface StarRatingProps {
   /** Display mode: value (0–5, may be fractional; rounded to nearest 0.5). */
   value: number;
@@ -24,17 +25,17 @@ export function roundToHalf(value: number): number {
   return Math.round(clamped * 2) / 2;
 }
 
-function starIconName(index: number, rounded: number): 'star' | 'star-half-o' | 'star-o' {
+function starIconName(index: number, rounded: number): 'star' | 'star-half' | 'star-outline' {
   if (rounded >= index) return 'star';
-  if (rounded >= index - 0.5) return 'star-half-o';
-  return 'star-o';
+  if (rounded >= index - 0.5) return 'star-half';
+  return 'star-outline';
 }
 
 /**
  * Star rating. Display-only by default (supports halves); pass `onChange` for an input control
  * where each star is a 44pt tap target labelled "ให้ N ดาว" for screen readers.
  */
-export function StarRating({ value, onChange, disabled = false, size = 14, color = '#f59e0b', label }: StarRatingProps) {
+export function StarRating({ value, onChange, disabled = false, size = 14, color = colors.star, label }: StarRatingProps) {
   const rounded = roundToHalf(value);
 
   if (onChange) {
@@ -54,7 +55,7 @@ export function StarRating({ value, onChange, disabled = false, size = 14, color
               hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
               style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
             >
-              <FontAwesome name={selected ? 'star' : 'star-o'} size={size + 14} color={selected ? color : '#cbd5e1'} />
+              <Ionicons name={selected ? 'star' : 'star-outline'} size={size + 14} color={selected ? color : colors.ink4} />
             </TouchableOpacity>
           );
         })}
@@ -70,7 +71,7 @@ export function StarRating({ value, onChange, disabled = false, size = 14, color
       accessibilityLabel={label ?? `คะแนน ${rounded} จาก 5 ดาว`}
     >
       {Array.from({ length: MAX_STARS }, (_, i) => (
-        <FontAwesome
+        <Ionicons
           key={i}
           name={starIconName(i + 1, rounded)}
           size={size}

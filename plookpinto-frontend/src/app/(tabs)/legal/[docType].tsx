@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -8,6 +8,8 @@ import { toThaiMessage } from '../../../lib/errors';
 import { formatDate } from '../../../lib/format';
 import { firstParam } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const DOC_TYPES: LegalDocType[] = ['terms', 'privacy', 'seller_mou'];
 
 function isLegalDocType(value: string): value is LegalDocType {
@@ -67,48 +69,38 @@ export default function LegalDocumentScreen() {
   const headerTitle = docType ? LEGAL_DOC_LABEL[docType] : 'เอกสาร';
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={goBack} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800" numberOfLines={1}>
-            {headerTitle}
-          </Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={headerTitle} onBackPress={goBack} />
 
       {loading ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#5b8c4d" />
+          <ActivityIndicator size="large" color={colors.brand} />
         </View>
       ) : errorMessage || !doc ? (
         <View className="flex-1 items-center justify-center px-8">
-          <FontAwesome name="exclamation-triangle" size={28} color="#ef4444" />
-          <Text className="text-sm font-ibm-bold text-slate-700 mt-4 text-center">
+          <Ionicons name="warning-outline" size={28} color={colors.sale} />
+          <Text className="text-body font-kanit-medium text-ink-2 mt-4 text-center">
             {errorMessage ?? 'ไม่พบเอกสารที่ต้องการ'}
           </Text>
           {docType && (
-            <TouchableOpacity onPress={load} className="bg-[#6b9649] rounded-xl px-6 py-3 mt-5 active:bg-[#587d3c]">
-              <Text className="text-sm font-ibm-bold text-white">ลองใหม่</Text>
+            <TouchableOpacity onPress={load} className="bg-brand rounded-card px-6 py-3 mt-5 active:bg-brand">
+              <Text className="text-body font-kanit-medium text-white">ลองใหม่</Text>
             </TouchableOpacity>
           )}
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-          <View className="bg-white rounded-xl border border-slate-200 p-4">
-            <Text className="text-base font-ibm-bold text-slate-800" selectable>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }}>
+          <View className="bg-white rounded-card border border-line p-4">
+            <Text className="text-title font-kanit-medium text-ink" selectable>
               {doc.title}
             </Text>
-            <Text className="text-[11px] font-ibm text-slate-500 mt-1">
+            <Text className="text-caption font-kanit text-ink-3 mt-1">
               เวอร์ชัน {doc.version} · เผยแพร่ {formatDate(doc.published_at)}
             </Text>
-            <View className="h-px bg-slate-100 my-3" />
+            <View className="h-px bg-page my-3" />
             <MarkdownView source={doc.content_md} />
           </View>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

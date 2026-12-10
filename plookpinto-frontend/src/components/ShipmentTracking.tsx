@@ -4,7 +4,7 @@
  * The server caches per order (15 min) and allows one carrier fetch per minute, so the refresh
  * button is disabled for 60 seconds after each press.
  */
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { ApiError } from '../lib/api/core';
@@ -13,6 +13,7 @@ import { CARRIER_LABEL } from '../lib/shipping';
 import { toThaiMessage } from '../lib/errors';
 import { formatBkkDateTimeThai } from './PickupPreviewCard';
 
+import { colors } from '../theme/tokens';
 const REFRESH_COOLDOWN_MS = 60 * 1000;
 
 /** Newest first; events without a timestamp keep their carrier order at the end. */
@@ -96,15 +97,15 @@ export default function ShipmentTracking({ orderId, carrier, trackingNumber }: S
   const events = data ? sortNewestFirst(data.events ?? []) : [];
 
   return (
-    <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4">
+    <View className="mx-4 mt-4 bg-white rounded-card border border-line p-4">
       <View className="flex-row items-center justify-between mb-3">
         <View className="flex-row items-center flex-1 pr-2">
-          <View className="w-9 h-9 rounded-full bg-[#f5f3ff] items-center justify-center">
-            <FontAwesome name="truck" size={14} color="#7c3aed" />
+          <View className="w-9 h-9 rounded-full bg-info-soft items-center justify-center">
+            <Ionicons name="car-outline" size={14} color={colors.info} />
           </View>
           <View className="ml-3 flex-1">
-            <Text className="font-ibm-bold text-sm text-slate-800">การเคลื่อนไหวของพัสดุ</Text>
-            <Text className="font-ibm text-[10px] text-slate-400 mt-0.5" numberOfLines={1}>
+            <Text className="font-kanit-medium text-body text-ink">การเคลื่อนไหวของพัสดุ</Text>
+            <Text className="font-kanit text-caption text-ink-3 mt-0.5" numberOfLines={1}>
               {carrierName} · {trackingNumber}
             </Text>
           </View>
@@ -114,12 +115,12 @@ export default function ShipmentTracking({ orderId, carrier, trackingNumber }: S
           disabled={isLoading || cooling}
           accessibilityRole="button"
           accessibilityLabel="รีเฟรชข้อมูลพัสดุ"
-          className={`px-3 py-2 rounded-xl border ${isLoading || cooling ? 'border-slate-200 bg-slate-50' : 'border-[#5b8c4d] bg-white'}`}
+          className={`px-3 py-2 rounded-card border ${isLoading || cooling ? 'border-line bg-page' : 'border-brand bg-white'}`}
         >
           {isLoading ? (
-            <ActivityIndicator size="small" color="#5b8c4d" />
+            <ActivityIndicator size="small" color={colors.brand} />
           ) : (
-            <Text className={`font-ibm-bold text-[11px] ${cooling ? 'text-slate-400' : 'text-[#5b8c4d]'}`}>
+            <Text className={`font-kanit-medium text-caption ${cooling ? 'text-ink-3' : 'text-brand'}`}>
               {cooling ? `รอ ${secondsLeft} วินาที` : 'รีเฟรช'}
             </Text>
           )}
@@ -127,27 +128,27 @@ export default function ShipmentTracking({ orderId, carrier, trackingNumber }: S
       </View>
 
       {error && (
-        <View className="bg-red-50 border border-red-200 rounded-xl p-3 mb-3">
-          <Text className="font-ibm text-xs text-red-600">{error}</Text>
+        <View className="bg-sale-soft border border-sale rounded-card p-3 mb-3">
+          <Text className="font-kanit text-small text-sale">{error}</Text>
         </View>
       )}
 
       {!isLoading && data && !data.trackable && (
-        <Text className="font-ibm text-xs text-slate-500 leading-5">
+        <Text className="font-kanit text-small text-ink-3 leading-5">
           ยังไม่มีข้อมูลการเคลื่อนไหวของพัสดุ (ระบบจะแสดงเมื่อผู้ให้บริการเริ่มอัปเดต)
         </Text>
       )}
 
       {data?.trackable && data.stale && (
-        <View className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 mb-3">
-          <Text className="font-ibm text-[11px] text-amber-800 leading-4">
+        <View className="bg-warn-soft border border-amber-200 rounded-card p-2.5 mb-3">
+          <Text className="font-kanit text-caption text-warn leading-4">
             เชื่อมต่อผู้ให้บริการไม่ได้ชั่วคราว แสดงข้อมูลล่าสุดที่บันทึกไว้
           </Text>
         </View>
       )}
 
       {data?.trackable && events.length === 0 && !isLoading && (
-        <Text className="font-ibm text-xs text-slate-500">ยังไม่มีเหตุการณ์ของพัสดุนี้</Text>
+        <Text className="font-kanit text-small text-ink-3">ยังไม่มีเหตุการณ์ของพัสดุนี้</Text>
       )}
 
       {events.map((ev, idx) => {
@@ -156,22 +157,22 @@ export default function ShipmentTracking({ orderId, carrier, trackingNumber }: S
         return (
           <View key={`${ev.at ?? 'na'}-${idx}`} className="flex-row">
             <View className="items-center mr-3">
-              <View className={`w-3 h-3 rounded-full mt-1 ${isLatest ? 'bg-[#7c3aed]' : 'bg-slate-300'}`} />
+              <View className={`w-3 h-3 rounded-full mt-1 ${isLatest ? 'bg-info' : 'bg-slate-300'}`} />
               {!isLast && <View className="w-0.5 flex-1 bg-slate-200" />}
             </View>
             <View className={`flex-1 ${isLast ? '' : 'pb-4'}`}>
-              <Text className={`text-xs ${isLatest ? 'font-ibm-bold text-slate-800' : 'font-ibm text-slate-600'}`}>
+              <Text className={`text-small ${isLatest ? 'font-kanit-medium text-ink' : 'font-kanit text-ink-2'}`}>
                 {ev.description || ev.status}
               </Text>
-              {!!ev.location && <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">{ev.location}</Text>}
-              {!!ev.at && <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">{formatBkkDateTimeThai(ev.at)}</Text>}
+              {!!ev.location && <Text className="font-kanit text-caption text-ink-3 mt-0.5">{ev.location}</Text>}
+              {!!ev.at && <Text className="font-kanit text-caption text-ink-3 mt-0.5">{formatBkkDateTimeThai(ev.at)}</Text>}
             </View>
           </View>
         );
       })}
 
       {data?.fetched_at && !isLoading && (
-        <Text className="font-ibm text-[10px] text-slate-400 mt-2">
+        <Text className="font-kanit text-caption text-ink-3 mt-2">
           อัปเดตเมื่อ {formatBkkDateTimeThai(data.fetched_at)}
         </Text>
       )}

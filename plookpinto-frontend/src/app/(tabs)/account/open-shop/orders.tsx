@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -18,6 +18,8 @@ import {
   type OrderStatus,
   type ReturnStatus,
 } from '../../../../lib/shipping';
+import { colors } from '../../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 interface SellerOrder {
   id: number;
   order_no: string;
@@ -49,15 +51,15 @@ const TABS: { id: TabId; title: string; statuses: OrderStatus[] }[] = [
 ];
 
 const ESCROW_SELLER_TEXT: Record<EscrowStatus, { text: string; color: string; icon: any }> = {
-  held: { text: 'เงินพักไว้ที่บัญชีโรงเรียน', color: '#d97706', icon: 'lock' },
-  released: { text: 'สั่งโอนเงินเข้าบัญชีธนาคารของคุณแล้ว', color: '#059669', icon: 'check-circle' },
-  refunded: { text: 'คืนเงินผู้ซื้อแล้ว', color: '#dc2626', icon: 'undo' },
+  held: { text: 'เงินพักไว้ที่บัญชีโรงเรียน', color: colors.warn, icon: 'lock-closed-outline' },
+  released: { text: 'สั่งโอนเงินเข้าบัญชีธนาคารของคุณแล้ว', color: colors.brand, icon: 'checkmark-circle' },
+  refunded: { text: 'คืนเงินผู้ซื้อแล้ว', color: colors.sale, icon: 'arrow-undo-outline' },
 };
 
 const RETURN_BADGE_COLOR: Record<ReturnStatus, { color: string; bg: string }> = {
-  open: { color: '#d97706', bg: '#fffbeb' },
-  refunded: { color: '#059669', bg: '#ecfdf5' },
-  rejected: { color: '#dc2626', bg: '#fef2f2' },
+  open: { color: colors.warn, bg: colors.warnSoft },
+  refunded: { color: colors.brand, bg: colors.brandSoft },
+  rejected: { color: colors.sale, bg: colors.saleSoft },
 };
 
 export default function SellerOrdersScreen() {
@@ -147,22 +149,13 @@ export default function SellerOrdersScreen() {
   const filtered = orders.filter((o) => tabStatuses(activeTab).includes(o.status));
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-lg font-ibm-bold text-slate-800">คำสั่งซื้อของร้าน</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader tone="work" title={'คำสั่งซื้อของร้าน'}/>
 
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        className="bg-white border-b border-slate-200"
+        className="bg-white border-b border-line"
         style={{ flexGrow: 0, flexShrink: 0 }}
         contentContainerStyle={{ paddingHorizontal: 8, alignItems: 'center' }}
       >
@@ -172,9 +165,9 @@ export default function SellerOrdersScreen() {
             <TouchableOpacity
               key={tab.id}
               onPress={() => setActiveTab(tab.id)}
-              className={`py-3 px-3 border-b-2 ${activeTab === tab.id ? 'border-[#5b8c4d]' : 'border-transparent'}`}
+              className={`py-3 px-3 border-b-2 ${activeTab === tab.id ? 'border-brand' : 'border-transparent'}`}
             >
-              <Text className={`text-xs font-ibm-bold ${activeTab === tab.id ? 'text-[#5b8c4d]' : 'text-slate-500'}`}>
+              <Text className={`text-small font-kanit-medium ${activeTab === tab.id ? 'text-brand' : 'text-ink-3'}`}>
                 {tab.title}{count > 0 ? ` (${count})` : ''}
               </Text>
             </TouchableOpacity>
@@ -185,26 +178,26 @@ export default function SellerOrdersScreen() {
       {!hasBankAccount && (
         <TouchableOpacity
           onPress={() => router.push('/account/bank-account' as any)}
-          className="flex-row items-center bg-[#fffbeb] border-b border-[#fde68a] px-4 py-3"
+          className="flex-row items-center bg-warn-soft border-b border-warn-soft px-4 py-3"
         >
-          <FontAwesome name="exclamation-triangle" size={14} color="#d97706" />
-          <Text className="font-ibm-bold text-[11px] text-[#92400e] ml-2 flex-1 leading-4">
+          <Ionicons name="warning-outline" size={14} color={colors.warn} />
+          <Text className="font-kanit-medium text-caption text-warn ml-2 flex-1 leading-4">
             ยังไม่ได้เพิ่มบัญชีธนาคาร — ต้องเพิ่มก่อนจึงจะรับเงินได้
           </Text>
-          <FontAwesome name="chevron-right" size={11} color="#d97706" />
+          <Ionicons name="chevron-forward" size={11} color={colors.warn} />
         </TouchableOpacity>
       )}
 
       {isLoading ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {filtered.length === 0 ? (
             <View className="items-center justify-center py-20">
-              <FontAwesome name="inbox" size={28} color="#b1c2a3" />
-              <Text className="text-xs font-ibm-bold text-slate-400 mt-2">ยังไม่มีคำสั่งซื้อในหมวดนี้</Text>
+              <Ionicons name="file-tray-outline" size={28} color={colors.ink4} />
+              <Text className="text-small font-kanit-medium text-ink-3 mt-2">ยังไม่มีคำสั่งซื้อในหมวดนี้</Text>
             </View>
           ) : (
             filtered.map((order) => {
@@ -213,72 +206,72 @@ export default function SellerOrdersScreen() {
               const busy = busyId === order.id;
               const escrow = order.escrow_status ? ESCROW_SELLER_TEXT[order.escrow_status] : null;
               return (
-                <View key={order.id} className="bg-white rounded-xl border border-slate-200 p-4 mb-3">
+                <View key={order.id} className="bg-white rounded-card border border-line p-4 mb-3">
                   <View className="flex-row items-center justify-between mb-1.5">
-                    <Text className="font-ibm-bold text-sm text-slate-800">{order.order_no}</Text>
+                    <Text className="font-kanit-medium text-body text-ink">{order.order_no}</Text>
                     <View style={{ backgroundColor: style.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
-                      <Text className="font-ibm-bold" style={{ color: style.color, fontSize: 10 }}>
+                      <Text className="font-kanit-medium" style={{ color: style.color, fontSize: 11 }}>
                         {ORDER_STATUS_LABEL[order.status]}
                       </Text>
                     </View>
                   </View>
 
                   <View className="flex-row mb-1.5">
-                    <View className="flex-row items-center bg-slate-100 rounded-lg px-2 py-1">
-                      <FontAwesome name={isSchool ? 'building-o' : 'truck'} size={10} color="#475569" />
-                      <Text className="font-ibm-bold text-slate-600 ml-1.5" style={{ fontSize: 10 }}>
+                    <View className="flex-row items-center bg-page rounded-card px-2 py-1">
+                      <Ionicons name={isSchool ? 'business-outline' : 'car-outline'} size={10} color={colors.ink2} />
+                      <Text className="font-kanit-medium text-ink-2 ml-1.5" style={{ fontSize: 11 }}>
                         {DELIVERY_METHOD_LABEL[order.delivery_method] || order.delivery_method}
                       </Text>
                     </View>
                   </View>
 
-                  <Text className="font-ibm text-xs text-slate-500">
+                  <Text className="font-kanit text-small text-ink-3">
                     ผู้ซื้อ: {order.buyer_name}{order.buyer_phone ? ` · โทร ${order.buyer_phone}` : ''}
                   </Text>
                   {!isSchool && order.shipping_address && (
-                    <Text className="font-ibm text-xs text-slate-500 mt-0.5">ที่อยู่: {order.shipping_address}</Text>
+                    <Text className="font-kanit text-small text-ink-3 mt-0.5">ที่อยู่: {order.shipping_address}</Text>
                   )}
-                  <Text className="font-ibm text-[11px] text-slate-400 mt-0.5">{formatDateTime(order.created_at)}</Text>
+                  <Text className="font-kanit text-caption text-ink-3 mt-0.5">{formatDateTime(order.created_at)}</Text>
 
-                  <View className="border-t border-slate-100 mt-3 pt-3">
+                  <View className="border-t border-line mt-3 pt-3">
                     {(order.items || []).map((item) => (
                       <View key={item.id} className="flex-row items-center mb-2">
-                        <View className="w-9 h-9 bg-slate-100 rounded-lg items-center justify-center overflow-hidden mr-2.5">
+                        <View className="w-9 h-9 bg-page rounded-card items-center justify-center overflow-hidden mr-2.5">
                           {item.image_url ? (
                             <Image source={{ uri: item.image_url }} className="w-full h-full" resizeMode="cover" />
                           ) : (
-                            <FontAwesome name="image" size={12} color="#b1c2a3" />
+                            <Ionicons name="image-outline" size={12} color={colors.ink4} />
                           )}
                         </View>
-                        <Text className="font-ibm-bold text-xs text-slate-700 flex-1" numberOfLines={1}>{item.product_name}</Text>
-                        <Text className="font-ibm text-xs text-slate-400 ml-2">x{item.qty}</Text>
+                        <Text className="font-kanit-medium text-small text-ink-2 flex-1" numberOfLines={1}>{item.product_name}</Text>
+                        <Text className="font-kanit text-small text-ink-3 ml-2">x{item.qty}</Text>
                       </View>
                     ))}
                   </View>
 
-                  <View className="border-t border-slate-100 pt-2.5 mt-1">
+                  <View className="border-t border-line pt-2.5 mt-1">
                     <View className="flex-row items-center justify-between">
-                      <Text className="font-ibm-bold text-xs text-slate-600">ยอดที่จะได้รับ</Text>
-                      <Text className="font-ibm-bold text-sm text-[#5b8c4d]">
+                      <Text className="font-kanit-medium text-small text-ink-2">ยอดที่จะได้รับ</Text>
+                      <Text className="font-kanit-medium text-body text-brand">
                         ฿{Number(order.payout_amount ?? order.total_amount).toLocaleString()}
                       </Text>
                     </View>
                     {escrow && (
                       <View className="flex-row items-center mt-1">
-                        <FontAwesome name={escrow.icon} size={11} color={escrow.color} />
-                        <Text className="font-ibm text-[11px] ml-1.5" style={{ color: escrow.color }}>{escrow.text}</Text>
+                        <Ionicons name={escrow.icon} size={11} color={escrow.color} />
+                        <Text className="font-kanit text-caption ml-1.5" style={{ color: escrow.color }}>{escrow.text}</Text>
                       </View>
                     )}
                   </View>
 
                   {order.return_status && (
                     <View
-                      className="flex-row items-center rounded-xl px-3 py-2 mt-2"
+                      className="flex-row items-center rounded-card px-3 py-2 mt-2"
                       style={{ backgroundColor: RETURN_BADGE_COLOR[order.return_status].bg }}
                     >
-                      <FontAwesome name="undo" size={11} color={RETURN_BADGE_COLOR[order.return_status].color} />
+                      <Ionicons name="arrow-undo-outline" size={11} color={RETURN_BADGE_COLOR[order.return_status].color} />
                       <Text
-                        className="font-ibm-bold text-[11px] ml-1.5 flex-1"
+                        className="font-kanit-medium text-caption ml-1.5 flex-1"
                         style={{ color: RETURN_BADGE_COLOR[order.return_status].color }}
                       >
                         {RETURN_STATUS_LABEL[order.return_status]}
@@ -287,9 +280,9 @@ export default function SellerOrdersScreen() {
                   )}
 
                   {order.tracking_number && (
-                    <View className="flex-row items-center bg-[#f5f3ff] rounded-xl px-3 py-2 mt-2">
-                      <FontAwesome name="truck" size={12} color="#7c3aed" />
-                      <Text className="font-ibm-bold text-xs text-[#7c3aed] ml-2">
+                    <View className="flex-row items-center bg-info-soft rounded-card px-3 py-2 mt-2">
+                      <Ionicons name="car-outline" size={12} color={colors.info} />
+                      <Text className="font-kanit-medium text-small text-info ml-2">
                         {CARRIER_LABEL[order.carrier || ''] || order.carrier} · {order.tracking_number}
                       </Text>
                     </View>
@@ -297,7 +290,7 @@ export default function SellerOrdersScreen() {
 
                   {order.tracking_number && !isSchool && (
                     <View className="mt-2">
-                      <Text className="font-ibm-bold text-xs text-slate-600 mb-1.5">ติดตามพัสดุ</Text>
+                      <Text className="font-kanit-medium text-small text-ink-2 mb-1.5">ติดตามพัสดุ</Text>
                       <ShipmentTracking
                         orderId={Number(order.id)}
                         carrier={order.carrier}
@@ -310,12 +303,12 @@ export default function SellerOrdersScreen() {
                     <TouchableOpacity
                       onPress={() => confirmOrder(order)}
                       disabled={busy}
-                      className="bg-[#5b8c4d] py-2.5 rounded-xl items-center flex-row justify-center mt-2"
+                      className="bg-brand py-2.5 rounded-card items-center flex-row justify-center mt-2"
                     >
-                      {busy ? <ActivityIndicator size="small" color="#fff" /> : (
+                      {busy ? <ActivityIndicator size="small" color={colors.card} /> : (
                         <>
-                          <FontAwesome name="check" size={12} color="white" />
-                          <Text className="font-ibm-bold text-xs text-white ml-2">ยืนยันคำสั่งซื้อ</Text>
+                          <Ionicons name="checkmark" size={12} color="white" />
+                          <Text className="font-kanit-medium text-small text-white ml-2">ยืนยันคำสั่งซื้อ</Text>
                         </>
                       )}
                     </TouchableOpacity>
@@ -326,12 +319,12 @@ export default function SellerOrdersScreen() {
                       <TouchableOpacity
                         onPress={() => goScan(order)}
                         disabled={busy}
-                        className="bg-[#7c3aed] py-2.5 rounded-xl items-center flex-row justify-center mt-2"
+                        className="bg-info py-2.5 rounded-card items-center flex-row justify-center mt-2"
                       >
-                        <FontAwesome name="qrcode" size={14} color="white" />
-                        <Text className="font-ibm-bold text-xs text-white ml-2">ยืนยันส่งมอบให้ไปรษณีย์ (สแกนเลขพัสดุ)</Text>
+                        <Ionicons name="qr-code-outline" size={14} color="white" />
+                        <Text className="font-kanit-medium text-small text-white ml-2">ยืนยันส่งมอบให้ไปรษณีย์ (สแกนเลขพัสดุ)</Text>
                       </TouchableOpacity>
-                      <Text className="font-ibm text-[11px] text-slate-400 mt-1.5 text-center">
+                      <Text className="font-kanit text-caption text-ink-3 mt-1.5 text-center">
                         เงินจะโอนเข้าบัญชีธนาคารของคุณเมื่อผู้ซื้อยืนยันรับสินค้า หรือถึงวันปิดยอด · ค่าส่งผู้ซื้อชำระแล้ว
                       </Text>
                     </>
@@ -342,24 +335,24 @@ export default function SellerOrdersScreen() {
                       <TouchableOpacity
                         onPress={() => markDropoff(order)}
                         disabled={busy}
-                        className="bg-[#5b8c4d] py-2.5 rounded-xl items-center flex-row justify-center mt-2"
+                        className="bg-brand py-2.5 rounded-card items-center flex-row justify-center mt-2"
                       >
-                        {busy ? <ActivityIndicator size="small" color="#fff" /> : (
+                        {busy ? <ActivityIndicator size="small" color={colors.card} /> : (
                           <>
-                            <FontAwesome name="building-o" size={13} color="white" />
-                            <Text className="font-ibm-bold text-xs text-white ml-2">นำสินค้าไปฝากที่โรงเรียนเองแล้ว</Text>
+                            <Ionicons name="business-outline" size={13} color="white" />
+                            <Text className="font-kanit-medium text-small text-white ml-2">นำสินค้าไปฝากที่โรงเรียนเองแล้ว</Text>
                           </>
                         )}
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => goScan(order)}
                         disabled={busy}
-                        className="bg-[#7c3aed] py-2.5 rounded-xl items-center flex-row justify-center mt-2"
+                        className="bg-info py-2.5 rounded-card items-center flex-row justify-center mt-2"
                       >
-                        <FontAwesome name="qrcode" size={14} color="white" />
-                        <Text className="font-ibm-bold text-xs text-white ml-2">ส่งไปรษณีย์มาที่โรงเรียน (สแกนเลขพัสดุ)</Text>
+                        <Ionicons name="qr-code-outline" size={14} color="white" />
+                        <Text className="font-kanit-medium text-small text-white ml-2">ส่งไปรษณีย์มาที่โรงเรียน (สแกนเลขพัสดุ)</Text>
                       </TouchableOpacity>
-                      <Text className="font-ibm text-[11px] text-slate-400 mt-1.5 text-center">
+                      <Text className="font-kanit text-caption text-ink-3 mt-1.5 text-center">
                         ผู้ขายรับผิดชอบค่าส่งมาโรงเรียน · เงินจะโอนเข้าบัญชีธนาคารเมื่อเจ้าหน้าที่โรงเรียนตรวจรับสินค้าแล้ว
                       </Text>
                     </>
@@ -368,6 +361,7 @@ export default function SellerOrdersScreen() {
               );
             })
           )}
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

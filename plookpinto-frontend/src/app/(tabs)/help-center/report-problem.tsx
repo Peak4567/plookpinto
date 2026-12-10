@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -6,13 +6,15 @@ import { useRequireAuth } from '../../../hooks/useRequireAuth';
 import { callRpc } from '../../../lib/api/core';
 import { toThaiMessage } from '../../../lib/errors';
 
+import { colors } from '../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const TYPES: { key: string; label: string; icon: any }[] = [
-  { key: 'payment', label: 'การชำระเงิน', icon: 'credit-card' },
-  { key: 'shipping', label: 'การจัดส่ง', icon: 'truck' },
-  { key: 'product', label: 'สินค้า', icon: 'cube' },
-  { key: 'shop', label: 'ร้านค้า', icon: 'building' },
-  { key: 'account', label: 'บัญชีผู้ใช้', icon: 'user' },
-  { key: 'other', label: 'อื่นๆ', icon: 'ellipsis-h' },
+  { key: 'payment', label: 'การชำระเงิน', icon: 'card-outline' },
+  { key: 'shipping', label: 'การจัดส่ง', icon: 'car-outline' },
+  { key: 'product', label: 'สินค้า', icon: 'cube-outline' },
+  { key: 'shop', label: 'ร้านค้า', icon: 'business-outline' },
+  { key: 'account', label: 'บัญชีผู้ใช้', icon: 'person-outline' },
+  { key: 'other', label: 'อื่นๆ', icon: 'ellipsis-horizontal' },
 ];
 
 export default function ReportProblemScreen() {
@@ -54,55 +56,46 @@ export default function ReportProblemScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">แจ้งรายงานปัญหา</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'แจ้งรายงานปัญหา'}/>
 
-      <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        <View className="bg-white rounded-xl border border-slate-200 p-4">
-          <Text className="text-xs font-ibm-bold text-slate-500 mb-2">ประเภทปัญหา</Text>
+      <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}>
+        <View className="bg-white rounded-card border border-line p-4">
+          <Text className="text-small font-kanit-medium text-ink-3 mb-2">ประเภทปัญหา</Text>
           <View className="flex-row flex-wrap mb-4" style={{ gap: 8 }}>
             {TYPES.map((t) => (
               <TouchableOpacity
                 key={t.key}
                 onPress={() => setType(t.key)}
-                className={`flex-row items-center px-3.5 py-2 rounded-xl border ${
-                  type === t.key ? 'bg-[#5b8c4d] border-[#5b8c4d]' : 'border-slate-200'
+                className={`flex-row items-center px-3.5 py-2 rounded-card border ${
+                  type === t.key ? 'bg-brand border-brand' : 'border-line'
                 }`}
               >
-                <FontAwesome name={t.icon} size={12} color={type === t.key ? '#fff' : '#64748b'} />
-                <Text className={`text-xs font-ibm-bold ml-1.5 ${type === t.key ? 'text-white' : 'text-slate-600'}`}>
+                <Ionicons name={t.icon} size={12} color={type === t.key ? colors.card : colors.ink3} />
+                <Text className={`text-small font-kanit-medium ml-1.5 ${type === t.key ? 'text-white' : 'text-ink-2'}`}>
                   {t.label}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">หัวข้อปัญหา <Text className="text-red-500">*</Text></Text>
-          <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 mb-4">
+          <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">หัวข้อปัญหา <Text className="text-sale">*</Text></Text>
+          <View className="bg-page rounded-card border border-line px-3 mb-4">
             <TextInput
-              className="text-slate-800 font-ibm-bold text-sm h-11"
+              className="text-ink font-kanit-medium text-body h-11"
               placeholder="สรุปปัญหาสั้นๆ"
-              placeholderTextColor="#a0aec0"
+              placeholderTextColor={colors.ink4}
               value={subject}
               onChangeText={setSubject}
             />
           </View>
 
-          <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">รายละเอียดปัญหา <Text className="text-red-500">*</Text></Text>
-          <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
+          <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">รายละเอียดปัญหา <Text className="text-sale">*</Text></Text>
+          <View className="bg-page rounded-card border border-line px-3 py-2.5">
             <TextInput
-              className="text-slate-800 font-ibm-bold text-sm p-0"
+              className="text-ink font-kanit-medium text-body p-0"
               placeholder="อธิบายปัญหาที่พบให้ละเอียดที่สุดเท่าที่ทำได้"
-              placeholderTextColor="#a0aec0"
+              placeholderTextColor={colors.ink4}
               value={message}
               onChangeText={setMessage}
               multiline
@@ -115,12 +108,13 @@ export default function ReportProblemScreen() {
         <TouchableOpacity
           onPress={handleSubmit}
           disabled={isSubmitting}
-          className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center mt-4"
+          className="bg-brand rounded-card py-3.5 items-center justify-center mt-4"
         >
-          {isSubmitting ? <ActivityIndicator size="small" color="#ffffff" /> : (
-            <Text className="text-base font-ibm-bold text-white">ส่งรายงานปัญหา</Text>
+          {isSubmitting ? <ActivityIndicator size="small" color={colors.card} /> : (
+            <Text className="text-title font-kanit-medium text-white">ส่งรายงานปัญหา</Text>
           )}
         </TouchableOpacity>
+        <DoodleFill />
       </ScrollView>
     </View>
   );

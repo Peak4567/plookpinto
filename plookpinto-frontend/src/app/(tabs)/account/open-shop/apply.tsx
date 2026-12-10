@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -12,6 +12,8 @@ import { formatDate } from '../../../../lib/format';
 import { uploadPrivateFile } from '../../../../lib/supabase';
 import { parseIntStrict } from '../../../../lib/validate';
 
+import { colors } from '../../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 const CATEGORIES = ['ผัก', 'ผลไม้', 'ธัญพืช', 'สมุนไพร', 'ไข่/นม', 'ต้นกล้า', 'ปุ๋ย', 'เครื่องมือ', 'แปรรูป', 'อื่นๆ'];
 
 type ShopStatus = 'pending' | 'approved' | 'rejected';
@@ -31,20 +33,20 @@ function DocumentPicker({
 }) {
   return (
     <View className="mb-4">
-      <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">
-        {label} {required && <Text className="text-red-500">*</Text>}
+      <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">
+        {label} {required && <Text className="text-sale">*</Text>}
       </Text>
       <TouchableOpacity
         onPress={onPick}
-        className="bg-[#f5f6f4] rounded-xl border border-dashed border-slate-300 overflow-hidden"
+        className="bg-page rounded-card border border-dashed border-line overflow-hidden"
       >
         {uri ? (
           <Image source={{ uri }} style={{ width: '100%', height: 160 }} resizeMode="cover" />
         ) : (
           <View className="items-center justify-center py-6">
-            <FontAwesome name="id-card-o" size={26} color="#b1c2a3" />
-            <Text className="text-xs font-ibm-bold text-[#5b8c4d] mt-2">แตะเพื่อแนบไฟล์รูปภาพ</Text>
-            <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5 px-4 text-center">{hint}</Text>
+            <Ionicons name="id-card-outline" size={26} color={colors.ink4} />
+            <Text className="text-small font-kanit-medium text-brand mt-2">แตะเพื่อแนบไฟล์รูปภาพ</Text>
+            <Text className="text-caption font-kanit-medium text-ink-3 mt-0.5 px-4 text-center">{hint}</Text>
           </View>
         )}
       </TouchableOpacity>
@@ -268,80 +270,71 @@ export default function ApplyShopScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">สมัครเปิดร้านค้า</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'สมัครเปิดร้านค้า'}/>
 
       {isLoading ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : loadFailed ? (
         <View className="items-center mt-10 px-6">
-          <Text className="font-ibm-bold text-slate-500 text-sm text-center">โหลดข้อมูลร้านค้าไม่สำเร็จ</Text>
+          <Text className="font-kanit-medium text-ink-3 text-body text-center">โหลดข้อมูลร้านค้าไม่สำเร็จ</Text>
           <TouchableOpacity
             onPress={() => {
               setLoadFailed(false);
               setIsLoading(true);
               router.replace('/account/open-shop/apply');
             }}
-            className="mt-4 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
+            className="mt-4 bg-brand px-6 py-2.5 rounded-card"
           >
-            <Text className="font-ibm-bold text-white text-sm">ลองอีกครั้ง</Text>
+            <Text className="font-kanit-medium text-white text-body">ลองอีกครั้ง</Text>
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}>
 
           {status === 'pending' && (
-            <View className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4 flex-row items-center">
-              <FontAwesome name="clock-o" size={18} color="#d97706" />
-              <Text className="text-xs font-ibm-bold text-amber-700 ml-2.5 flex-1">
+            <View className="bg-warn-soft border border-amber-200 rounded-card p-4 mb-4 flex-row items-center">
+              <Ionicons name="time-outline" size={18} color={colors.warn} />
+              <Text className="text-small font-kanit-medium text-warn ml-2.5 flex-1">
                 ใบสมัครของคุณอยู่ระหว่างรอการตรวจสอบจากแอดมิน
               </Text>
             </View>
           )}
           {status === 'approved' && (
-            <View className="bg-green-50 border border-green-200 rounded-xl p-4 mb-4 flex-row items-center">
-              <FontAwesome name="check-circle" size={18} color="#059669" />
-              <Text className="text-xs font-ibm-bold text-green-700 ml-2.5 flex-1">
+            <View className="bg-brand-soft border border-green-200 rounded-card p-4 mb-4 flex-row items-center">
+              <Ionicons name="checkmark-circle" size={18} color={colors.brand} />
+              <Text className="text-small font-kanit-medium text-brand ml-2.5 flex-1">
                 ร้านค้าของคุณได้รับการอนุมัติแล้ว! ไปที่ "เข้าสู่ระบบร้านค้า" เพื่อเริ่มลงขายสินค้าได้เลย
               </Text>
             </View>
           )}
           {status === 'rejected' && (
-            <View className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4">
+            <View className="bg-sale-soft border border-sale rounded-card p-4 mb-4">
               <View className="flex-row items-center">
-                <FontAwesome name="times-circle" size={18} color="#dc2626" />
-                <Text className="text-xs font-ibm-bold text-red-700 ml-2.5">ใบสมัครไม่ได้รับการอนุมัติ</Text>
+                <Ionicons name="close-circle-outline" size={18} color={colors.sale} />
+                <Text className="text-small font-kanit-medium text-sale ml-2.5">ใบสมัครไม่ได้รับการอนุมัติ</Text>
               </View>
               {rejectReason && (
-                <Text className="text-[11px] font-ibm-bold text-red-500 mt-1.5 ml-[26px]">เหตุผล: {rejectReason}</Text>
+                <Text className="text-caption font-kanit-medium text-sale mt-1.5 ml-[26px]">เหตุผล: {rejectReason}</Text>
               )}
-              <Text className="text-[11px] font-ibm-bold text-slate-500 mt-1.5 ml-[26px]">แก้ไขข้อมูลด้านล่างแล้วส่งใหม่ได้เลยครับ</Text>
+              <Text className="text-caption font-kanit-medium text-ink-3 mt-1.5 ml-[26px]">แก้ไขข้อมูลด้านล่างแล้วส่งใหม่ได้เลยครับ</Text>
             </View>
           )}
 
-          <View className="bg-white rounded-xl border border-slate-200 p-4 mb-4">
-            <Text className="text-sm font-ibm-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">
+          <View className="bg-white rounded-card border border-line p-4 mb-4">
+            <Text className="text-body font-kanit-medium text-ink mb-4 border-b border-line pb-2">
               รายละเอียดร้านค้า
             </Text>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ชื่อร้านค้า <Text className="text-red-500">*</Text></Text>
-              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+              <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">ชื่อร้านค้า <Text className="text-sale">*</Text></Text>
+              <View className="bg-page rounded-card border border-line px-3">
                 <TextInput
-                  className="text-slate-800 font-ibm-bold text-sm h-11"
+                  className="text-ink font-kanit-medium text-body h-11"
                   placeholder="เช่น สวนผักอินทรีย์ของพีค"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   value={shopName}
                   onChangeText={setShopName}
                 />
@@ -349,31 +342,32 @@ export default function ApplyShopScreen() {
             </View>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-2">หมวดหมู่สินค้าหลัก</Text>
+              <Text className="text-small font-kanit-medium text-ink-3 mb-2">หมวดหมู่สินค้าหลัก</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {CATEGORIES.map((c) => (
                   <TouchableOpacity
                     key={c}
                     onPress={() => setCategory(c)}
                     className={`px-3.5 py-2 rounded-full border mr-2 ${
-                      category === c ? 'bg-[#5b8c4d] border-[#5b8c4d]' : 'bg-white border-slate-200'
+                      category === c ? 'bg-brand border-brand' : 'bg-white border-line'
                     }`}
                   >
-                    <Text className={`text-xs font-ibm-bold ${category === c ? 'text-white' : 'text-slate-600'}`}>
+                    <Text className={`text-small font-kanit-medium ${category === c ? 'text-white' : 'text-ink-2'}`}>
                       {c}
                     </Text>
                   </TouchableOpacity>
                 ))}
+                <DoodleFill />
               </ScrollView>
             </View>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">รายละเอียดร้านค้า</Text>
-              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
+              <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">รายละเอียดร้านค้า</Text>
+              <View className="bg-page rounded-card border border-line px-3 py-2.5">
                 <TextInput
-                  className="text-slate-800 font-ibm-bold text-sm p-0"
+                  className="text-ink font-kanit-medium text-body p-0"
                   placeholder="แนะนำร้านค้าของคุณสั้นๆ"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   value={description}
                   onChangeText={setDescription}
                   multiline
@@ -384,12 +378,12 @@ export default function ApplyShopScreen() {
             </View>
 
             <View className="mb-4">
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">ที่อยู่ร้านค้า <Text className="text-red-500">*</Text></Text>
-              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
+              <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">ที่อยู่ร้านค้า <Text className="text-sale">*</Text></Text>
+              <View className="bg-page rounded-card border border-line px-3 py-2.5">
                 <TextInput
-                  className="text-slate-800 font-ibm-bold text-sm p-0"
+                  className="text-ink font-kanit-medium text-body p-0"
                   placeholder="บ้านเลขที่ ตำบล อำเภอ จังหวัด"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   value={address}
                   onChangeText={setAddress}
                   multiline
@@ -401,12 +395,12 @@ export default function ApplyShopScreen() {
 
             <View className="flex-row">
               <View className="flex-1 mr-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อายุ <Text className="text-red-500">*</Text></Text>
-                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">อายุ <Text className="text-sale">*</Text></Text>
+                <View className="bg-page rounded-card border border-line px-3">
                   <TextInput
-                    className="text-slate-800 font-ibm-bold text-sm h-11"
+                    className="text-ink font-kanit-medium text-body h-11"
                     placeholder="เช่น 35"
-                    placeholderTextColor="#a0aec0"
+                    placeholderTextColor={colors.ink4}
                     value={age}
                     onChangeText={setAge}
                     keyboardType="number-pad"
@@ -414,12 +408,12 @@ export default function ApplyShopScreen() {
                 </View>
               </View>
               <View className="flex-1 ml-2">
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">จำนวนสมาชิกร่วมทำ</Text>
-                <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+                <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">จำนวนสมาชิกร่วมทำ</Text>
+                <View className="bg-page rounded-card border border-line px-3">
                   <TextInput
-                    className="text-slate-800 font-ibm-bold text-sm h-11"
+                    className="text-ink font-kanit-medium text-body h-11"
                     placeholder="เช่น 3"
-                    placeholderTextColor="#a0aec0"
+                    placeholderTextColor={colors.ink4}
                     value={memberCount}
                     onChangeText={setMemberCount}
                     keyboardType="number-pad"
@@ -429,25 +423,25 @@ export default function ApplyShopScreen() {
             </View>
           </View>
 
-          <View className="bg-white rounded-xl border border-slate-200 p-4 mb-4">
-            <Text className="text-sm font-ibm-bold text-slate-800 mb-1 border-b border-slate-100 pb-2">
+          <View className="bg-white rounded-card border border-line p-4 mb-4">
+            <Text className="text-body font-kanit-medium text-ink mb-1 border-b border-line pb-2">
               บันทึกข้อตกลงผู้ขาย (MOU)
             </Text>
             {mouLoading ? (
               <View className="py-4 items-center">
-                <ActivityIndicator size="small" color="#5b8c4d" />
+                <ActivityIndicator size="small" color={colors.brand} />
               </View>
             ) : mouError || !mou ? (
               <View className="items-start mt-3">
-                <Text className="text-[11px] font-ibm-bold text-red-600">{mouError ?? 'ยังไม่มีบันทึกข้อตกลงที่เผยแพร่'}</Text>
+                <Text className="text-caption font-kanit-medium text-sale">{mouError ?? 'ยังไม่มีบันทึกข้อตกลงที่เผยแพร่'}</Text>
                 <TouchableOpacity onPress={() => void loadMou()} className="mt-2">
-                  <Text className="text-xs font-ibm-bold text-[#5b8c4d] underline">ลองใหม่</Text>
+                  <Text className="text-small font-kanit-medium text-brand underline">ลองใหม่</Text>
                 </TouchableOpacity>
               </View>
             ) : mouAccepted ? (
               <View className="flex-row items-center mt-3">
-                <FontAwesome name="check-circle" size={16} color="#5b8c4d" />
-                <Text className="text-xs font-ibm-bold text-slate-700 ml-2">
+                <Ionicons name="checkmark-circle" size={16} color={colors.brand} />
+                <Text className="text-small font-kanit-medium text-ink-2 ml-2">
                   ยอมรับ {mou.title} เวอร์ชัน {mou.version} แล้ว
                 </Text>
               </View>
@@ -459,13 +453,13 @@ export default function ApplyShopScreen() {
                   accessibilityRole="button"
                   accessibilityState={{ expanded: mouExpanded }}
                 >
-                  <Text className="text-xs font-ibm-bold text-slate-700 flex-1 pr-2">
+                  <Text className="text-small font-kanit-medium text-ink-2 flex-1 pr-2">
                     {mou.title} (เวอร์ชัน {mou.version} · เผยแพร่ {formatDate(mou.published_at)})
                   </Text>
-                  <FontAwesome name={mouExpanded ? 'chevron-up' : 'chevron-down'} size={12} color="#b1c2a3" />
+                  <Ionicons name={mouExpanded ? 'chevron-up' : 'chevron-down'} size={12} color={colors.ink4} />
                 </TouchableOpacity>
                 {mouExpanded && (
-                  <View className="border border-slate-200 rounded-xl p-3 mt-1 mb-3">
+                  <View className="border border-line rounded-card p-3 mt-1 mb-3">
                     <MarkdownView source={mou.content_md} />
                   </View>
                 )}
@@ -476,13 +470,13 @@ export default function ApplyShopScreen() {
                   accessibilityState={{ checked: mouTicked, disabled: isSubmitting }}
                   className="flex-row items-start mt-2"
                 >
-                  <FontAwesome
-                    name={mouTicked ? 'check-square' : 'square-o'}
+                  <Ionicons
+                    name={mouTicked ? 'checkbox' : 'square-outline'}
                     size={20}
-                    color={mouTicked ? '#5b8c4d' : '#94a3b8'}
+                    color={mouTicked ? colors.brand : colors.ink4}
                     style={{ marginTop: 1 }}
                   />
-                  <Text className="flex-1 text-xs font-ibm text-slate-600 ml-2.5 leading-5">
+                  <Text className="flex-1 text-small font-kanit text-ink-2 ml-2.5 leading-5">
                     ฉันได้อ่านและยอมรับบันทึกข้อตกลงผู้ขาย (MOU) ฉบับนี้
                   </Text>
                 </TouchableOpacity>
@@ -490,11 +484,11 @@ export default function ApplyShopScreen() {
             )}
           </View>
 
-          <View className="bg-white rounded-xl border border-slate-200 p-4 mb-4">
-            <Text className="text-sm font-ibm-bold text-slate-800 mb-1 border-b border-slate-100 pb-2">
+          <View className="bg-white rounded-card border border-line p-4 mb-4">
+            <Text className="text-body font-kanit-medium text-ink mb-1 border-b border-line pb-2">
               เอกสารยืนยันตัวตน
             </Text>
-            <Text className="text-[11px] font-ibm-bold text-slate-400 mt-2 mb-3">
+            <Text className="text-caption font-kanit-medium text-ink-3 mt-2 mb-3">
               จำเป็นสำหรับการเปิดร้านค้าออนไลน์ เพื่อยืนยันตัวตนผู้ขายและป้องกันการฉ้อโกง
             </Text>
 
@@ -524,14 +518,14 @@ export default function ApplyShopScreen() {
           <TouchableOpacity
             onPress={handleSubmit}
             disabled={isSubmitting || mouLoading || (!mouAccepted && !mouTicked)}
-            className={`rounded-xl py-3.5 items-center justify-center ${
-              isSubmitting || mouLoading || (!mouAccepted && !mouTicked) ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'
+            className={`rounded-card py-3.5 items-center justify-center ${
+              isSubmitting || mouLoading || (!mouAccepted && !mouTicked) ? 'bg-slate-300' : 'bg-brand active:bg-brand'
             }`}
           >
             {isSubmitting ? (
-              <ActivityIndicator size="small" color="#ffffff" />
+              <ActivityIndicator size="small" color={colors.card} />
             ) : (
-              <Text className="text-base font-ibm-bold text-white">
+              <Text className="text-title font-kanit-medium text-white">
                 {status === 'rejected' ? 'ส่งใบสมัครใหม่' : 'ส่งใบสมัครเปิดร้านค้า'}
               </Text>
             )}

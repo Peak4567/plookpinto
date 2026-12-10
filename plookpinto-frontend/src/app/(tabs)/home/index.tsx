@@ -1,19 +1,21 @@
-import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Dimensions,
-  FlatList,
-  Image,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Dimensions, ScrollView, View } from 'react-native';
 import BottomNavigation from '../../../components/BottomNavigation';
 import Header from '../../../components/Header';
 import ProductSlideSheet from '../../../components/ProductSlideSheet';
+import {
+  CategoryCircle,
+  EmptyState,
+  IconShortcut,
+  ProductCard,
+  PromoTile,
+  Screen,
+  Section,
+  Skeleton,
+  TabBar,
+} from '../../../components/ui';
+import { useInbox } from '../../../context/InboxContext';
 import { listProducts } from '../../../lib/api/products';
 import { getShopRatings } from '../../../lib/api/reviews';
 import { openProductDetail } from '../../../lib/navigation';
@@ -21,10 +23,14 @@ import { getPublicSettings } from '../../../lib/settings';
 import { supabase } from '../../../lib/supabase';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const BANNER_WIDTH = SCREEN_WIDTH;
-const CARD_WIDTH = (SCREEN_WIDTH - 16 * 2 - 10) / 2;
+const GRID_GAP = 10;
+const GRID_PADDING = 16;
+const CARD_WIDTH = (SCREEN_WIDTH - GRID_PADDING * 2 - GRID_GAP) / 2;
+const PROMO_GAP = 10;
+const PROMO_WIDE_WIDTH = SCREEN_WIDTH - GRID_PADDING * 2 - PROMO_GAP * 2 - 2 * 96;
+const PROMO_NARROW_WIDTH = 96;
 const ALL_CATEGORY = 'ทั้งหมด';
-const MAX_RECOMMENDED_SHOPS = 10;
+const MAX_RECOMMENDED = 10;
 
 interface Product {
   id: number;
@@ -54,33 +60,11 @@ interface Ad {
   image_url: string;
 }
 
-interface QuickAction {
-  key: string;
-  icon: React.ComponentProps<typeof FontAwesome>['name'];
-  label: string;
-  route: string;
-  accessibilityLabel?: string;
-}
-
-function SectionTitle({ title, actionLabel, onAction }: { title: string; actionLabel?: string; onAction?: () => void }) {
-  return (
-    <View className="flex-row items-center justify-between px-4 mb-2.5">
-      <View className="flex-row items-center">
-        <View className="w-1 h-4 bg-[#2E7D32] rounded-sm mr-2" />
-        <Text className="font-ibm-bold text-[#1B5E20] text-sm">{title}</Text>
-      </View>
-      {actionLabel && onAction && (
-        <TouchableOpacity onPress={onAction} accessibilityRole="link">
-          <Text className="font-ibm text-[#2E7D32] text-xs">{actionLabel}</Text>
-        </TouchableOpacity>
-      )}
-    </View>
-  );
-}
-
 export default function HomeScreen() {
   const router = useRouter();
+  const { unreadCount } = useInbox();
   const [products, setProducts] = useState<Product[]>([]);
+  const [recommended, setRecommended] = useState<Product[]>([]);
   const [shops, setShops] = useState<Shop[]>([]);
   const [shopsLoaded, setShopsLoaded] = useState(false);
   const [shopRatings, setShopRatings] = useState<Record<number, ShopRatingInfo>>({});
@@ -89,18 +73,18 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [ads, setAds] = useState<Ad[]>([]);
   const [adsLoading, setAdsLoading] = useState(true);
-  const [currentAdIndex, setCurrentAdIndex] = useState(0);
   const [sheetProduct, setSheetProduct] = useState<Product | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
-  const bannerRef = useRef<FlatList<Ad>>(null);
-  const autoScrollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const productsReqRef = useRef(0);
+  const recommendedSetRef = useRef(false);
 
   useEffect(() => {
     getPublicSettings()
       .then((s) => setAiEnabled(!!s?.ai_chat_enabled))
       .catch(() => setAiEnabled(false));
 
+    // `home_banners` has no click-through target yet: the promo row is display-only, hidden entirely
+    // when there is nothing active to show.
     (async () => {
       try {
         const { data, error } = await supabase
@@ -109,13 +93,14 @@ export default function HomeScreen() {
           .eq('is_active', true);
         if (!error && Array.isArray(data)) setAds(data as Ad[]);
       } catch {
-        // no banners: the banner area is simply hidden
+        // no banners: the promo row is simply hidden
       } finally {
         setAdsLoading(false);
       }
     })();
 
-    // Approved shops are publicly readable (RLS); the list drives the category chips and the recommended row.
+    // Approved shops are publicly readable (RLS); the list drives the category circles and still
+    // backs the per-product shop rating shown on each ProductCard.
     (async () => {
       try {
         const { data, error } = await supabase
@@ -135,7 +120,7 @@ export default function HomeScreen() {
             .catch(() => setShopRatings({}));
         }
       } catch {
-        // chips and the recommended row stay hidden
+        // category circles stay hidden
       } finally {
         setShopsLoaded(true);
       }
@@ -150,16 +135,6 @@ export default function HomeScreen() {
     }
     return [ALL_CATEGORY, ...Array.from(set)];
   }, [shops]);
-
-  const recommendedShops = useMemo(() => {
-    const score = (s: Shop) => {
-      const r = shopRatings[s.id];
-      return r && r.count > 0 && r.avg !== null ? r.avg : -1;
-    };
-    return [...shops]
-      .sort((a, b) => score(b) - score(a) || (shopRatings[b.id]?.count ?? 0) - (shopRatings[a.id]?.count ?? 0))
-      .slice(0, MAX_RECOMMENDED_SHOPS);
-  }, [shops, shopRatings]);
 
   useEffect(() => {
     if (!shopsLoaded) return;
@@ -179,7 +154,14 @@ export default function HomeScreen() {
           limit: 20,
         });
         if (reqId !== productsReqRef.current) return;
-        setProducts(!error && data ? (data as unknown as Product[]) : []);
+        const rows = !error && data ? (data as unknown as Product[]) : [];
+        setProducts(rows);
+        // Seed "สินค้าแนะนำ" once from the first (unfiltered) popularity-ordered load, so switching
+        // category chips afterwards doesn't need another request just for the recommended rail.
+        if (!recommendedSetRef.current && selectedCategory === ALL_CATEGORY) {
+          recommendedSetRef.current = true;
+          setRecommended(rows.slice(0, MAX_RECOMMENDED));
+        }
       } catch {
         if (reqId === productsReqRef.current) setProducts([]);
       } finally {
@@ -189,302 +171,192 @@ export default function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shopsLoaded, selectedCategory]);
 
-  useEffect(() => {
-    if (ads.length <= 1) return;
-    autoScrollRef.current = setInterval(() => {
-      setCurrentAdIndex((prev) => {
-        const next = (prev + 1) % ads.length;
-        bannerRef.current?.scrollToIndex({ index: next, animated: true });
-        return next;
-      });
-    }, 3000);
-    return () => { if (autoScrollRef.current) clearInterval(autoScrollRef.current); };
-  }, [ads]);
+  const tabItems = useMemo(() => categories.map((c) => ({ key: c, label: c })), [categories]);
 
-  const quickActions: QuickAction[] = [
-    { key: 'shops', icon: 'shopping-bag', label: 'ร้านค้า', route: '/(tabs)/manage-shop' },
-    { key: 'coupons', icon: 'ticket', label: 'คูปอง', route: '/(tabs)/coupons' },
-    { key: 'promotions', icon: 'tags', label: 'โปรโมชั่น', route: '/(tabs)/promotions' },
-    { key: 'video', icon: 'play-circle', label: 'วิดีโอ', route: '/(tabs)/video' },
-    ...(aiEnabled
-      ? [{
-          key: 'ai',
-          icon: 'magic' as const,
-          label: 'ถาม AI',
-          route: '/(tabs)/ai-chat',
-          accessibilityLabel: 'ถามผู้ช่วย AI ซื้อของ',
-        }]
-      : []),
-  ];
+  const ratingFor = (shopId: number | null) => (shopId != null ? shopRatings[shopId] : undefined);
+
+  const leftColumn: Product[] = [];
+  const rightColumn: Product[] = [];
+  products.forEach((p, i) => (i % 2 === 0 ? leftColumn : rightColumn).push(p));
+
+  const renderProductCard = (item: Product) => {
+    const r = ratingFor(item.shop_id);
+    const hasRating = !!r && r.count > 0 && r.avg !== null;
+    return (
+      <View key={item.id} style={{ marginBottom: GRID_GAP }}>
+        <ProductCard
+          variant="grid"
+          name={item.name}
+          imageUrl={item.image_url}
+          price={Number(item.price) || 0}
+          shopName={item.shop_name}
+          rating={hasRating ? r!.avg : undefined}
+          ratingCount={hasRating ? r!.count : undefined}
+          sold={item.sold}
+          stock={item.stock}
+          onPress={() => openProductDetail(router, item)}
+          onAddToCart={() => {
+            setSheetProduct(item);
+            setSheetVisible(true);
+          }}
+        />
+      </View>
+    );
+  };
 
   return (
-    <View className="flex-1 bg-[#F1F8F2]">
-      <Header />
-
+    <Screen background="page" scroll={false} edges={['left', 'right']}>
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingBottom: 24 }}
+        style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={[2]}
+        contentContainerStyle={{ paddingBottom: 24 }}
       >
-        {/* ── Banner ── */}
-        {adsLoading ? (
-          <View style={{ height: 160 }} className="items-center justify-center bg-slate-100">
-            <ActivityIndicator size="small" color="#2E7D32" />
-          </View>
-        ) : ads.length > 0 ? (
-          <View style={{ height: 160 }}>
-            <FlatList
-              ref={bannerRef}
-              data={ads}
-              keyExtractor={(item) => String(item.id)}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              getItemLayout={(_, index) => ({
-                length: BANNER_WIDTH,
-                offset: BANNER_WIDTH * index,
-                index,
-              })}
-              onMomentumScrollEnd={(e) => {
-                const index = Math.round(e.nativeEvent.contentOffset.x / BANNER_WIDTH);
-                setCurrentAdIndex(index);
-              }}
-              renderItem={({ item }) => (
-                <Image
-                  source={{ uri: item.image_url }}
-                  style={{ width: BANNER_WIDTH, height: 160 }}
-                  resizeMode="cover"
+        {/* ── Header + quick shortcuts (shares the header's gradient background) ── */}
+        <Header
+          tail={170}
+          footer={
+            <View className="flex-row justify-around px-2 pb-3" style={{ gap: 4 }}>
+              <IconShortcut icon="receipt-outline" label="คำสั่งซื้อ" onPress={() => router.push('/history')} />
+              <IconShortcut icon="pricetags-outline" label="คูปอง" onPress={() => router.push('/coupons')} />
+              <IconShortcut
+                icon="notifications-outline"
+                label="แจ้งเตือน"
+                count={unreadCount}
+                onPress={() => router.push('/notification')}
+              />
+              <IconShortcut icon="play-circle-outline" label="วิดีโอ" onPress={() => router.push('/video')} />
+              <IconShortcut icon="megaphone-outline" label="โปรโมชั่น" onPress={() => router.push('/promotions')} />
+              {aiEnabled && (
+                <IconShortcut
+                  icon="sparkles-outline"
+                  label="ถาม AI"
+                  accessibilityLabel="ถามผู้ช่วย AI ซื้อของ"
+                  onPress={() => router.push('/ai-chat')}
                 />
               )}
-            />
-            {ads.length > 1 && (
-              <View style={{
-                position: 'absolute', bottom: 8, left: 0, right: 0,
-                flexDirection: 'row', justifyContent: 'center', gap: 5,
-              }}>
-                {ads.map((ad, i) => (
-                  <View key={ad.id} style={{
-                    width: i === currentAdIndex ? 16 : 5,
-                    height: 5, borderRadius: 3,
-                    backgroundColor: i === currentAdIndex ? '#2E7D32' : 'rgba(255,255,255,0.6)',
-                  }} />
-                ))}
-              </View>
-            )}
-          </View>
-        ) : null}
+            </View>
+          }
+        />
 
-        {/* ── Quick Actions ── */}
-        <View className="bg-white flex-row justify-around py-3.5 px-2 mb-2">
-          {quickActions.map((action) => (
-            <TouchableOpacity
-              key={action.key}
-              activeOpacity={0.7}
-              onPress={() => router.push(action.route as any)}
-              accessibilityRole="button"
-              accessibilityLabel={action.accessibilityLabel ?? action.label}
-              className="items-center"
-              style={{ width: (SCREEN_WIDTH - 16) / 5 }}
-            >
-              <View className="w-11 h-11 rounded-2xl bg-[#E8F5E9] items-center justify-center mb-1">
-                <FontAwesome name={action.icon} size={19} color="#2E7D32" />
-              </View>
-              <Text className="font-ibm text-[#2E7D32] text-center" style={{ fontSize: 10.5 }} numberOfLines={1}>
-                {action.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
+        {/* ── Promo tiles on the gradient, then white section boxes ── */}
+        <View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            className="pt-1"
+            contentContainerStyle={{ paddingHorizontal: GRID_PADDING, gap: PROMO_GAP }}
+          >
+            <PromoTile
+              width={PROMO_WIDE_WIDTH}
+              tone="green"
+              kicker="ผักสดส่งตรงจากสวน"
+              title="ราคาดี"
+              caption="จากแปลงผักของโรงเรียน"
+              cta="ดูเลย"
+              onPress={() => router.push('/search')}
+            />
+            <PromoTile
+              width={PROMO_NARROW_WIDTH}
+              tone="yellow"
+              kicker="คูปอง"
+              title="ส่วนลด"
+              caption="เก็บไว้ใช้ได้"
+              onPress={() => router.push('/coupons')}
+            />
+            <PromoTile
+              width={PROMO_NARROW_WIDTH}
+              tone="pink"
+              kicker="โปรโมชั่น"
+              title="วันนี้"
+              caption="ดูโปรทั้งหมด"
+              onPress={() => router.push('/promotions')}
+            />
+            {!adsLoading &&
+              ads.map((ad) => <PromoTile key={ad.id} imageUrl={ad.image_url} width={PROMO_WIDE_WIDTH} />)}
+          </ScrollView>
+
+          {categories.length > 1 && (
+            <Section title="หมวดหมู่" padding={0} style={{ marginTop: 12 }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 12, gap: 6 }}
+              >
+                {categories
+                  .filter((c) => c !== ALL_CATEGORY)
+                  .map((cat) => (
+                    <CategoryCircle
+                      key={cat}
+                      label={cat}
+                      selected={selectedCategory === cat}
+                      onPress={() => setSelectedCategory(cat)}
+                    />
+                  ))}
+              </ScrollView>
+            </Section>
+          )}
+
+          {recommended.length > 0 && (
+            <Section title="แนะนำผักสด" padding={0} style={{ marginTop: 12, marginBottom: 12 }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 12, gap: 10 }}
+              >
+                {recommended.map((item) => {
+                  const r = ratingFor(item.shop_id);
+                  const hasRating = !!r && r.count > 0 && r.avg !== null;
+                  return (
+                    <ProductCard
+                      key={item.id}
+                      variant="rail"
+                      name={item.name}
+                      imageUrl={item.image_url}
+                      price={Number(item.price) || 0}
+                      shopName={item.shop_name}
+                      rating={hasRating ? r!.avg : undefined}
+                      ratingCount={hasRating ? r!.count : undefined}
+                      sold={item.sold}
+                      stock={item.stock}
+                      onPress={() => openProductDetail(router, item)}
+                      onAddToCart={() => {
+                        setSheetProduct(item);
+                        setSheetVisible(true);
+                      }}
+                    />
+                  );
+                })}
+              </ScrollView>
+            </Section>
+          )}
         </View>
 
-        {/* ── Recommended Shops ── */}
-        {recommendedShops.length > 0 && (
-          <View className="bg-white py-3.5 mb-2">
-            <SectionTitle
-              title="ร้านค้าแนะนำ"
-              actionLabel="ดูร้านทั้งหมด >"
-              onAction={() => router.push('/(tabs)/manage-shop' as any)}
-            />
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 14, gap: 12 }}
-            >
-              {recommendedShops.map((shop) => {
-                const r = shopRatings[shop.id];
-                const hasRating = !!r && r.count > 0 && r.avg !== null;
-                return (
-                  <TouchableOpacity
-                    key={shop.id}
-                    activeOpacity={0.85}
-                    onPress={() =>
-                      router.push({ pathname: '/(tabs)/manage-shop', params: { shop_id: String(shop.id) } })
-                    }
-                    accessibilityRole="button"
-                    accessibilityLabel={`ร้าน ${shop.shop_name}`}
-                    className="bg-[#FAFCFA] rounded-xl p-3 border border-[#E8F5E9]"
-                    style={{ width: 200 }}
-                  >
-                    <View className="flex-row items-center">
-                      <View className="w-10 h-10 rounded-full bg-[#E8F5E9] items-center justify-center mr-2.5">
-                        <FontAwesome name="leaf" size={16} color="#2E7D32" />
-                      </View>
-                      <View className="flex-1">
-                        <Text className="font-ibm-bold text-[#1B5E20] text-xs" numberOfLines={1}>
-                          {shop.shop_name}
-                        </Text>
-                        {hasRating ? (
-                          <View
-                            className="flex-row items-center mt-0.5"
-                            accessibilityLabel={`คะแนนร้าน ${r.avg!.toFixed(1)} จาก 5 ดาว จาก ${r.count} รีวิว`}
-                          >
-                            <FontAwesome name="star" size={9} color="#f59e0b" />
-                            <Text className="font-ibm text-slate-500 text-[10px] ml-0.5">
-                              {r.avg!.toFixed(1)} ({r.count})
-                            </Text>
-                          </View>
-                        ) : shop.category ? (
-                          <Text className="font-ibm text-slate-400 text-[10px] mt-0.5" numberOfLines={1}>
-                            {shop.category}
-                          </Text>
-                        ) : null}
-                      </View>
-                    </View>
-                    {!!shop.description && (
-                      <Text className="font-ibm text-slate-500 text-[11px] leading-4 mt-2" numberOfLines={2}>
-                        {shop.description}
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* ── Category chips ── */}
-        {categories.length > 1 && (
-          <View className="bg-white py-3 mb-2">
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 14, gap: 10 }}
-            >
-              {categories.map((cat) => {
-                const isSelected = selectedCategory === cat;
-                return (
-                  <TouchableOpacity
-                    key={cat}
-                    onPress={() => setSelectedCategory(cat)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected }}
-                    className={`px-3.5 py-1.5 rounded-full border ${
-                      isSelected ? 'bg-[#E8F5E9] border-[#2E7D32]' : 'bg-[#F7FAF7] border-[#E0EAE1]'
-                    }`}
-                  >
-                    <Text className={`font-ibm text-xs ${isSelected ? 'text-[#2E7D32]' : 'text-[#4E6852]'}`}>
-                      {cat}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        )}
+        {/* ── Sticky category tabs ── */}
+        {/* Always render one child here so stickyHeaderIndices={[2]} keeps pointing at the tabs. */}
+        <View>
+          {tabItems.length > 1 && (
+            <TabBar items={tabItems} selectedKey={selectedCategory} onSelect={setSelectedCategory} />
+          )}
+        </View>
 
         {/* ── Product grid ── */}
-        <View>
-          <SectionTitle title={selectedCategory === ALL_CATEGORY ? 'สินค้ายอดนิยม' : selectedCategory} />
-
+        <View className="pt-3" style={{ paddingHorizontal: GRID_PADDING }}>
           {loading ? (
-            <View className="py-10 items-center">
-              <ActivityIndicator size="small" color="#2E7D32" />
+            <View className="flex-row" style={{ gap: GRID_GAP }}>
+              {[0, 1].map((col) => (
+                <View key={col} style={{ width: CARD_WIDTH, gap: GRID_GAP }}>
+                  <Skeleton height={CARD_WIDTH} borderRadius={8} />
+                  <Skeleton height={CARD_WIDTH} borderRadius={8} />
+                </View>
+              ))}
             </View>
           ) : products.length === 0 ? (
-            <View className="py-10 items-center">
-              <Text className="font-ibm text-slate-400 text-sm">ยังไม่มีสินค้าในหมวดนี้</Text>
-            </View>
+            <EmptyState icon="leaf-outline" title="ยังไม่มีสินค้าในหมวดนี้" />
           ) : (
-            <View className="flex-row flex-wrap justify-between px-4">
-              {products.map((item) => {
-                const r = item.shop_id != null ? shopRatings[item.shop_id] : undefined;
-                const outOfStock = typeof item.stock === 'number' && item.stock <= 0;
-                return (
-                  <View
-                    key={item.id}
-                    className="bg-white rounded-xl overflow-hidden border border-[#E8F2E8]"
-                    style={{ width: CARD_WIDTH, marginBottom: 10 }}
-                  >
-                    <TouchableOpacity
-                      activeOpacity={0.9}
-                      onPress={() => openProductDetail(router, item)}
-                      accessibilityRole="button"
-                      accessibilityLabel={item.name}
-                    >
-                      {item.image_url ? (
-                        <Image
-                          source={{ uri: item.image_url }}
-                          style={{ width: '100%', height: CARD_WIDTH }}
-                          resizeMode="cover"
-                          className="bg-slate-100"
-                        />
-                      ) : (
-                        <View
-                          style={{ width: '100%', height: CARD_WIDTH }}
-                          className="bg-slate-100 items-center justify-center"
-                        >
-                          <FontAwesome name="image" size={24} color="#b1c2a3" />
-                        </View>
-                      )}
-                      {outOfStock && (
-                        <View className="absolute top-1.5 left-1.5 bg-red-500 rounded px-1.5 py-0.5">
-                          <Text className="font-ibm text-white text-[9px]">สินค้าหมด</Text>
-                        </View>
-                      )}
-                    </TouchableOpacity>
-
-                    <View className="p-2.5">
-                      <Text className="font-ibm-bold text-[#1B5E20] text-xs leading-4" numberOfLines={2} style={{ minHeight: 32 }}>
-                        {item.name}
-                      </Text>
-                      <Text className="font-ibm text-[#68886A] text-[10px] mt-1" numberOfLines={1}>
-                        {item.shop_name}
-                      </Text>
-                      {!!r && r.count > 0 && r.avg !== null && (
-                        <View
-                          className="flex-row items-center mt-0.5"
-                          accessibilityLabel={`คะแนนร้าน ${r.avg.toFixed(1)} จาก 5 ดาว จาก ${r.count} รีวิว`}
-                        >
-                          <FontAwesome name="star" size={9} color="#f59e0b" />
-                          <Text className="font-ibm text-slate-500 text-[10px] ml-0.5">
-                            {r.avg.toFixed(1)} ({r.count})
-                          </Text>
-                        </View>
-                      )}
-                      <Text className="font-ibm-bold text-[#2E7D32] text-base mt-1.5">
-                        ฿{Number(item.price).toLocaleString()}
-                      </Text>
-                      <View className="flex-row items-center justify-between mt-1.5">
-                        <Text className="font-ibm text-[#5C7A5E] text-[10px]">
-                          {item.sold && item.sold > 0 ? `ขายแล้ว ${item.sold.toLocaleString()} ชิ้น` : ''}
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() => {
-                            setSheetProduct(item);
-                            setSheetVisible(true);
-                          }}
-                          disabled={outOfStock}
-                          accessibilityRole="button"
-                          accessibilityLabel={`เลือกซื้อ ${item.name}`}
-                          className="bg-[#E8F5E9] w-7 h-7 rounded-full border border-[#2E7D32] items-center justify-center"
-                          style={outOfStock ? { opacity: 0.4 } : undefined}
-                        >
-                          <FontAwesome name="cart-plus" size={13} color="#2E7D32" />
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  </View>
-                );
-              })}
+            <View className="flex-row" style={{ gap: GRID_GAP, paddingBottom: 16 }}>
+              <View style={{ width: CARD_WIDTH }}>{leftColumn.map(renderProductCard)}</View>
+              <View style={{ width: CARD_WIDTH }}>{rightColumn.map(renderProductCard)}</View>
             </View>
           )}
         </View>
@@ -497,6 +369,6 @@ export default function HomeScreen() {
       />
 
       <BottomNavigation />
-    </View>
+    </Screen>
   );
 }

@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
@@ -12,6 +12,8 @@ import {
 import YoutubePlayer from 'react-native-youtube-iframe';
 import { VIDEOS } from './index';
 
+import { colors } from '../../../theme/tokens';
+import { ScreenHeader } from '../../../components/ui';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 export default function VideoPlayerScreen() {
@@ -38,14 +40,7 @@ export default function VideoPlayerScreen() {
   return (
     <View className="flex-1 bg-white">
       {/* ─── Top bar ─── */}
-      <View className="pt-14 pb-2 px-4 flex-row items-center bg-white border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="mr-3">
-          <FontAwesome name="arrow-left" size={18} color="#5b8c4d" />
-        </TouchableOpacity>
-        <Text className="font-ibm-bold text-slate-800 text-base flex-1" numberOfLines={1}>
-          {params.title}
-        </Text>
-      </View>
+      <ScreenHeader title={params.title} variant="plain" />
 
       <ScrollView showsVerticalScrollIndicator={false} className="flex-1 bg-white">
         {/* ─── YouTube Player ─── */}
@@ -59,55 +54,55 @@ export default function VideoPlayerScreen() {
         </View>
 
         {/* ─── Video Info ─── */}
-        <View className="px-4 pt-3 pb-3 border-b border-slate-100">
-          <View className="bg-[#eaf4e2] self-start rounded-full px-3 py-0.5 mb-2">
-            <Text className="font-ibm text-[#5b8c4d] text-xs">{params.category}</Text>
+        <View className="px-4 pt-3 pb-3 border-b border-line">
+          <View className="bg-brand-soft self-start rounded-full px-3 py-0.5 mb-2">
+            <Text className="font-kanit text-brand text-small">{params.category}</Text>
           </View>
-          <Text className="font-ibm-bold text-slate-800 text-base leading-6">
+          <Text className="font-kanit-medium text-ink text-title leading-6">
             {params.title}
           </Text>
 
           {/* Channel */}
           <View className="flex-row items-center mt-3">
             <View className="mr-3">
-              <FontAwesome name="leaf" size={14} color="#fff" />
+              <Ionicons name="leaf-outline" size={14} color={colors.card} />
             </View>
             <View className="flex-1">
-              <Text className="font-ibm-bold text-slate-700 text-sm">{params.channel}</Text>
+              <Text className="font-kanit-medium text-ink-2 text-body">{params.channel}</Text>
             </View>
           </View>
 
           {/* Action buttons */}
-          <View className="flex-row mt-3 border-t border-slate-100 pt-3" style={{ gap: 24 }}>
+          <View className="flex-row mt-3 border-t border-line pt-3" style={{ gap: 24 }}>
             <TouchableOpacity
               onPress={() => setLiked((l) => !l)}
               className="flex-row items-center"
             >
-              <FontAwesome
-                name={liked ? 'thumbs-up' : 'thumbs-o-up'}
+              <Ionicons
+                name={liked ? 'thumbs-up' : 'thumbs-up-outline'}
                 size={18}
-                color={liked ? '#5b8c4d' : '#94a3b8'}
+                color={liked ? colors.brand : colors.ink4}
               />
               <Text
-                className={`font-ibm text-xs ml-2 ${liked ? 'text-[#5b8c4d]' : 'text-slate-400'}`}
+                className={`font-kanit text-small ml-2 ${liked ? 'text-brand' : 'text-ink-3'}`}
               >
                 ถูกใจ
               </Text>
             </TouchableOpacity>
             <TouchableOpacity className="flex-row items-center">
-              <FontAwesome name="share" size={16} color="#94a3b8" />
-              <Text className="font-ibm text-slate-400 text-xs ml-2">แชร์</Text>
+              <Ionicons name="share-outline" size={16} color={colors.ink4} />
+              <Text className="font-kanit text-ink-3 text-small ml-2">แชร์</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setPlaying((p) => !p)}
               className="flex-row items-center"
             >
-              <FontAwesome
+              <Ionicons
                 name={playing ? 'pause' : 'play'}
                 size={16}
-                color="#94a3b8"
+                color={colors.ink4}
               />
-              <Text className="font-ibm text-slate-400 text-xs ml-2">
+              <Text className="font-kanit text-ink-3 text-small ml-2">
                 {playing ? 'หยุดชั่วคราว' : 'เล่น'}
               </Text>
             </TouchableOpacity>
@@ -116,7 +111,7 @@ export default function VideoPlayerScreen() {
 
         {/* ─── Related Videos ─── */}
         <View className="px-4 pt-4">
-          <Text className="font-ibm-bold text-slate-700 text-sm mb-3">วิดีโอที่เกี่ยวข้อง</Text>
+          <Text className="font-kanit-medium text-ink-2 text-body mb-3">วิดีโอที่เกี่ยวข้อง</Text>
           {related.map((video) => (
             <TouchableOpacity
               key={video.id}
@@ -142,7 +137,7 @@ export default function VideoPlayerScreen() {
                   source={{ uri: `https://img.youtube.com/vi/${video.id}/mqdefault.jpg` }}
                   style={{ width: 140, height: 82, borderRadius: 8 }}
                   resizeMode="cover"
-                  className="bg-slate-100"
+                  className="bg-page"
                 />
                 <View
                   style={{
@@ -155,21 +150,21 @@ export default function VideoPlayerScreen() {
                     paddingVertical: 2,
                   }}
                 >
-                  <Text className="font-ibm text-white text-[10px]">{video.duration}</Text>
+                  <Text className="font-kanit text-white text-caption">{video.duration}</Text>
                 </View>
               </View>
 
               {/* Info */}
               <View className="flex-1 ml-3 justify-center">
-                <Text className="font-ibm-bold text-slate-800 text-xs leading-4" numberOfLines={2}>
+                <Text className="font-kanit-medium text-ink text-small leading-4" numberOfLines={2}>
                   {video.title}
                 </Text>
-                <Text className="font-ibm text-slate-400 text-[11px] mt-1">{video.channel}</Text>
+                <Text className="font-kanit text-ink-3 text-caption mt-1">{video.channel}</Text>
                 <View className="flex-row items-center mt-0.5" style={{ gap: 4 }}>
-                  <FontAwesome name="eye" size={9} color="#94a3b8" />
-                  <Text className="font-ibm text-slate-400 text-[10px]">{video.views}</Text>
-                  <View className="bg-[#eaf4e2] rounded px-1.5 py-0.5 ml-1">
-                    <Text className="font-ibm text-[#5b8c4d] text-[9px]">{video.category}</Text>
+                  <Ionicons name="eye-outline" size={9} color={colors.ink4} />
+                  <Text className="font-kanit text-ink-3 text-caption">{video.views}</Text>
+                  <View className="bg-brand-soft rounded px-1.5 py-0.5 ml-1">
+                    <Text className="font-kanit text-brand text-caption">{video.category}</Text>
                   </View>
                 </View>
               </View>

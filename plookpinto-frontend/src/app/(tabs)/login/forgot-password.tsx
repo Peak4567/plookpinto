@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -15,6 +15,8 @@ import {
 import { authRecoverComplete, authRecoverStart } from '../../../lib/api/auth';
 import { toThaiMessage } from '../../../lib/errors';
 
+import { colors } from '../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const RESEND_COOLDOWN_SECONDS = 60;
 const OTP_LENGTH = 6;
 const MIN_PASSWORD_LENGTH = 8;
@@ -109,35 +111,24 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity
-          onPress={() => (step === 'reset' ? setStep('identifier') : router.back())}
-          className="flex-row items-center p-1"
-          accessibilityRole="button"
-        >
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <Text className="text-lg font-ibm-bold text-slate-800">กู้คืนรหัสผ่าน</Text>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader tone="main" tail={240} title={'กู้คืนรหัสผ่าน'}/>
 
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
           {step === 'identifier' ? (
-            <View className="bg-white rounded-xl border border-slate-200 p-5 mb-6">
-              <Text className="text-xl font-ibm-bold text-[#5b8c4d] mb-1">พบปัญหาในการเข้าสู่ระบบ?</Text>
-              <Text className="text-xs font-ibm-bold text-slate-400 mb-5">
+            <View className="bg-white rounded-card border border-line p-5 mb-6">
+              <Text className="text-h2 font-kanit-medium text-brand mb-1">พบปัญหาในการเข้าสู่ระบบ?</Text>
+              <Text className="text-small font-kanit-medium text-ink-3 mb-5">
                 กรอกชื่อผู้ใช้หรืออีเมลของบัญชี เราจะส่งรหัส OTP ไปที่อีเมลของบัญชีนั้น
               </Text>
 
-              <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 mb-4">
-                <FontAwesome name="user" size={16} color="#5b8c4d" />
+              <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden px-3 mb-4">
+                <Ionicons name="person-outline" size={16} color={colors.brand} />
                 <TextInput
-                  className="flex-1 text-slate-800 font-ibm-bold text-sm h-12 ml-2.5"
+                  className="flex-1 text-ink font-kanit-medium text-body h-12 ml-2.5"
                   placeholder="ชื่อผู้ใช้หรืออีเมล"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   value={identifier}
                   onChangeText={setIdentifier}
                   autoCapitalize="none"
@@ -152,27 +143,27 @@ export default function ForgotPasswordScreen() {
                 disabled={busy}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: busy, busy }}
-                className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c]"
+                className="bg-brand rounded-card py-3.5 items-center justify-center active:bg-brand"
               >
                 {busy ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
+                  <ActivityIndicator size="small" color={colors.card} />
                 ) : (
-                  <Text className="text-base font-ibm-bold text-white">ขอรหัส OTP</Text>
+                  <Text className="text-title font-kanit-medium text-white">ขอรหัส OTP</Text>
                 )}
               </TouchableOpacity>
             </View>
           ) : (
-            <View className="bg-white rounded-xl border border-slate-200 p-5 mb-6">
-              <Text className="text-xl font-ibm-bold text-[#5b8c4d] mb-1">ตั้งรหัสผ่านใหม่</Text>
-              <Text className="text-xs font-ibm-bold text-slate-400 mb-5">
+            <View className="bg-white rounded-card border border-line p-5 mb-6">
+              <Text className="text-h2 font-kanit-medium text-brand mb-1">ตั้งรหัสผ่านใหม่</Text>
+              <Text className="text-small font-kanit-medium text-ink-3 mb-5">
                 กรอกรหัส OTP ที่ส่งไปยังอีเมลของบัญชี และตั้งรหัสผ่านใหม่
               </Text>
 
-              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 overflow-hidden px-3 mb-4">
+              <View className="bg-page rounded-card border border-line overflow-hidden px-3 mb-4">
                 <TextInput
-                  className="text-slate-800 font-ibm-bold text-xl h-12 text-center tracking-[8px]"
+                  className="text-ink font-kanit-medium text-h2 h-12 text-center tracking-[8px]"
                   placeholder="------"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   keyboardType="number-pad"
                   maxLength={OTP_LENGTH}
                   value={code}
@@ -183,12 +174,12 @@ export default function ForgotPasswordScreen() {
                 />
               </View>
 
-              <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 mb-4">
-                <FontAwesome name="lock" size={16} color="#5b8c4d" />
+              <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden px-3 mb-4">
+                <Ionicons name="lock-closed-outline" size={16} color={colors.brand} />
                 <TextInput
-                  className="flex-1 text-slate-800 font-ibm-bold text-sm h-12 ml-2.5"
+                  className="flex-1 text-ink font-kanit-medium text-body h-12 ml-2.5"
                   placeholder="รหัสผ่านใหม่"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   secureTextEntry
                   value={newPassword}
                   onChangeText={setNewPassword}
@@ -199,12 +190,12 @@ export default function ForgotPasswordScreen() {
                 />
               </View>
 
-              <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 mb-5">
-                <FontAwesome name="check-square-o" size={16} color="#5b8c4d" />
+              <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden px-3 mb-5">
+                <Ionicons name="checkbox-outline" size={16} color={colors.brand} />
                 <TextInput
-                  className="flex-1 text-slate-800 font-ibm-bold text-sm h-12 ml-2.5"
+                  className="flex-1 text-ink font-kanit-medium text-body h-12 ml-2.5"
                   placeholder="ยืนยันรหัสผ่านใหม่"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   secureTextEntry
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
@@ -220,12 +211,12 @@ export default function ForgotPasswordScreen() {
                 disabled={busy}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: busy, busy }}
-                className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c]"
+                className="bg-brand rounded-card py-3.5 items-center justify-center active:bg-brand"
               >
                 {busy ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
+                  <ActivityIndicator size="small" color={colors.card} />
                 ) : (
-                  <Text className="text-base font-ibm-bold text-white">ตั้งรหัสผ่านใหม่</Text>
+                  <Text className="text-title font-kanit-medium text-white">ตั้งรหัสผ่านใหม่</Text>
                 )}
               </TouchableOpacity>
 
@@ -236,12 +227,13 @@ export default function ForgotPasswordScreen() {
                 accessibilityState={{ disabled: busy || cooldown > 0 }}
                 className="items-center mt-4 py-2"
               >
-                <Text className={`text-xs font-ibm-bold ${cooldown > 0 ? 'text-slate-400' : 'text-[#5b8c4d]'}`}>
+                <Text className={`text-small font-kanit-medium ${cooldown > 0 ? 'text-ink-3' : 'text-brand'}`}>
                   {cooldown > 0 ? `ส่งรหัสใหม่ได้อีกใน ${cooldown} วินาที` : 'ไม่ได้รับรหัส? ส่งรหัสใหม่'}
                 </Text>
               </TouchableOpacity>
             </View>
           )}
+          <DoodleFill />
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

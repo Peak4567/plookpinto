@@ -1,21 +1,32 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Href, useNavigation, usePathname, useRouter } from 'expo-router';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../context/AuthContext';
+import { colors } from '../theme/tokens';
 
 // `route` is the screen name in the (tabs) Stack, used to find an already-open instance of the tab.
-const TABS: { label: string; icon: React.ComponentProps<typeof FontAwesome>['name']; href: Href; route: string; base: string }[] = [
-  { label: 'หน้าแรก',      icon: 'home',          href: '/(tabs)/home',        route: 'home/index',        base: '/home' },
-  { label: 'ร้านปลูกปิ่นโต', icon: 'shopping-bag',  href: '/(tabs)/manage-shop', route: 'manage-shop/index', base: '/manage-shop' },
-  { label: 'แชท',           icon: 'comment-o',     href: '/(tabs)/chat',        route: 'chat/index',        base: '/chat' },
-  { label: 'วิดีโอ',        icon: 'play-circle-o', href: '/(tabs)/video',       route: 'video/index',       base: '/video' },
-  { label: 'บัญชี',         icon: 'user-o',        href: '/(tabs)/account',     route: 'account/index',     base: '/account' },
+const TABS: {
+  label: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  iconActive: React.ComponentProps<typeof Ionicons>['name'];
+  href: Href;
+  route: string;
+  base: string;
+}[] = [
+  { label: 'หน้าแรก', icon: 'home-outline', iconActive: 'home', href: '/(tabs)/home', route: 'home/index', base: '/home' },
+  { label: 'ร้านค้า', icon: 'storefront-outline', iconActive: 'storefront', href: '/(tabs)/manage-shop', route: 'manage-shop/index', base: '/manage-shop' },
+  { label: 'ข้อความ', icon: 'chatbubble-ellipses-outline', iconActive: 'chatbubble-ellipses', href: '/(tabs)/chat', route: 'chat/index', base: '/chat' },
+  { label: 'บัญชี', icon: 'person-outline', iconActive: 'person', href: '/(tabs)/account', route: 'account/index', base: '/account' },
 ];
 
 export default function BottomNavigation() {
   const pathname = usePathname();
   const router = useRouter();
   const navigation = useNavigation();
+  const { status } = useAuth();
+  const insets = useSafeAreaInsets();
 
   const isActive = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
@@ -28,44 +39,78 @@ export default function BottomNavigation() {
     else router.push(tab.href);
   };
 
+  const handleAddPress = () => {
+    if (status !== 'signedIn') {
+      router.push('/login');
+      return;
+    }
+    // `/account/open-shop` already decides approved (-> manage, i.e. can add a product) vs. not yet
+    // open (-> application form) without an extra request here.
+    if (pathname === '/account/open-shop' || pathname.startsWith('/account/open-shop/')) return;
+    router.push('/account/open-shop');
+  };
+
+  const firstHalf = TABS.slice(0, 2);
+  const secondHalf = TABS.slice(2);
+
+  const renderTab = (tab: (typeof TABS)[number]) => {
+    const active = isActive(tab.base);
+    return (
+      <TouchableOpacity
+        key={tab.label}
+        className="flex-1 items-center"
+        activeOpacity={0.7}
+        onPress={() => goToTab(tab)}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: active }}
+        accessibilityLabel={tab.label}
+      >
+        <Ionicons name={active ? tab.iconActive : tab.icon} size={22} color={active ? colors.brand : colors.ink3} />
+        <Text
+          className="text-caption mt-1"
+          style={{ fontFamily: active ? 'Kanit-Medium' : 'Kanit-Regular', color: active ? colors.brand : colors.ink3 }}
+          numberOfLines={1}
+        >
+          {tab.label}
+        </Text>
+      </TouchableOpacity>
+    );
+  };
+
   return (
-    <View style={{
-      backgroundColor: '#ffffff',
-      borderTopWidth: 1,
-      borderTopColor: '#E8F5E9',
-      flexDirection: 'row',
-      paddingBottom: 16,
-      paddingTop: 10,
-    }}>
-      {TABS.map((tab) => {
-        const active = isActive(tab.base);
-        return (
-          <TouchableOpacity key={tab.label} className="flex-1 items-center" activeOpacity={0.7} onPress={() => goToTab(tab)}>
-            <FontAwesome
-              name={tab.icon}
-              size={22}
-              color={active ? '#2E7D32' : '#7A9A7E'}
-            />
-            <Text
-              style={{
-                fontFamily: active ? 'IBM-Bold' : 'IBM-Regular',
-                fontSize: 9,
-                marginTop: 3,
-                color: active ? '#2E7D32' : '#6A8B6E',
-              }}
-              numberOfLines={1}
-            >
-              {tab.label}
-            </Text>
-            {active && (
-              <View style={{
-                width: 4, height: 4, borderRadius: 2,
-                backgroundColor: '#2E7D32', marginTop: 2,
-              }} />
-            )}
-          </TouchableOpacity>
-        );
-      })}
+    <View
+      className="bg-card flex-row items-center"
+      style={{
+        paddingBottom: Math.max(insets.bottom, 10),
+        paddingTop: 8,
+        // soft shadow on top instead of a hairline, so the raised + button stands out
+        elevation: 8,
+        shadowColor: colors.ink,
+        shadowOpacity: 0.06,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: -2 },
+      }}
+      accessibilityRole="tablist"
+    >
+      {firstHalf.map(renderTab)}
+
+      <View className="flex-1 items-center">
+        <TouchableOpacity
+          onPress={handleAddPress}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="ลงขาย"
+          className="bg-brand rounded-full items-center justify-center"
+          style={{ width: 48, height: 48, marginTop: -22, elevation: 3, shadowColor: colors.ink, shadowOpacity: 0.15, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } }}
+        >
+          <Ionicons name="add" size={26} color={colors.card} />
+        </TouchableOpacity>
+        <Text className="text-caption mt-1" style={{ color: colors.ink3 }} numberOfLines={1}>
+          ลงขาย
+        </Text>
+      </View>
+
+      {secondHalf.map(renderTab)}
     </View>
   );
 }

@@ -1,4 +1,3 @@
-import { FontAwesome } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -7,6 +6,8 @@ import { useRequireAuth } from '../../../hooks/useRequireAuth';
 import { supabase } from '../../../lib/supabase';
 import { toThaiMessage } from '../../../lib/errors';
 
+import { colors } from '../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 function AddressField({
   label,
   placeholder,
@@ -20,12 +21,12 @@ function AddressField({
 }) {
   return (
     <View className="mb-4">
-      <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">{label}</Text>
-      <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+      <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">{label}</Text>
+      <View className="bg-page rounded-card border border-line px-3">
         <TextInput
-          className="text-slate-800 font-ibm-bold text-sm h-11"
+          className="text-ink font-kanit-medium text-body h-11"
           placeholder={placeholder}
-          placeholderTextColor="#a0aec0"
+          placeholderTextColor={colors.ink4}
           value={value}
           onChangeText={onChangeText}
         />
@@ -118,25 +119,16 @@ export default function EditAddressScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">ยกเลิก</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">แก้ไขที่อยู่จัดส่ง</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'แก้ไขที่อยู่จัดส่ง'}/>
 
       {!ready ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false}>
-          <View className="bg-white rounded-xl border border-slate-200 p-4 mb-6">
+        <ScrollView className="flex-1 p-4" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+          <View className="bg-white rounded-card border border-line p-4 mb-6">
             <AddressField label="บ้านเลขที่" placeholder="เช่น 123/4" value={houseNumber} onChangeText={setHouseNumber} />
             <AddressField label="หมู่บ้าน / หมู่ที่" placeholder="เช่น หมู่บ้านพฤกษา หมู่ 5" value={village} onChangeText={setVillage} />
             <AddressField label="ซอย" placeholder="กรอกซอย (ถ้ามี)" value={soi} onChangeText={setSoi} />
@@ -145,12 +137,12 @@ export default function EditAddressScreen() {
             <AddressField label="อำเภอ / เขต" placeholder="กรอกอำเภอ" value={district} onChangeText={setDistrict} />
             <AddressField label="จังหวัด" placeholder="กรอกจังหวัด" value={province} onChangeText={setProvince} />
             <View>
-              <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">รหัสไปรษณีย์</Text>
-              <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3">
+              <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">รหัสไปรษณีย์</Text>
+              <View className="bg-page rounded-card border border-line px-3">
                 <TextInput
-                  className="text-slate-800 font-ibm-bold text-sm h-11"
+                  className="text-ink font-kanit-medium text-body h-11"
                   placeholder="กรอกรหัสไปรษณีย์"
-                  placeholderTextColor="#a0aec0"
+                  placeholderTextColor={colors.ink4}
                   value={postalCode}
                   onChangeText={setPostalCode}
                   keyboardType="number-pad"
@@ -163,14 +155,15 @@ export default function EditAddressScreen() {
           <TouchableOpacity
             onPress={handleSaveAddress}
             disabled={isSaving}
-            className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c]"
+            className="bg-brand rounded-card py-3.5 items-center justify-center active:bg-brand"
           >
             {isSaving ? (
-              <ActivityIndicator size="small" color="#ffffff" />
+              <ActivityIndicator size="small" color={colors.card} />
             ) : (
-              <Text className="text-base font-ibm-bold text-white">บันทึกที่อยู่</Text>
+              <Text className="text-title font-kanit-medium text-white">บันทึกที่อยู่</Text>
             )}
           </TouchableOpacity>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

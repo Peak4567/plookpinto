@@ -1,5 +1,3 @@
-import { FontAwesome } from '@expo/vector-icons';
-import { Link } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +18,8 @@ import { toThaiMessage } from '../../../lib/errors';
 import { supabase } from '../../../lib/supabase';
 import { parseIntStrict } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const LOW_STOCK_THRESHOLD = 5;
 const MAX_DELTA = 100000;
 const MAX_NOTE = 200;
@@ -205,86 +205,75 @@ export default function ProductStockScreen() {
   const lowCount = items.filter((i) => i.stock <= LOW_STOCK_THRESHOLD).length;
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <Link href="/account" asChild>
-          <TouchableOpacity className="flex-row items-center">
-            <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-            <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-          </TouchableOpacity>
-        </Link>
-        <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-xl font-ibm-bold text-[#5b8c4d]">สินค้าคงเหลือ</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader tone="work" title={'สินค้าคงเหลือ'}/>
 
       {isLoading ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#5b8c4d" />
+          <ActivityIndicator size="large" color={colors.brand} />
         </View>
       ) : hasError ? (
         <View className="flex-1 items-center justify-center px-6">
-          <Text className="font-ibm-bold text-slate-500 text-center">โหลดข้อมูลสินค้าไม่สำเร็จ</Text>
-          <TouchableOpacity onPress={load} className="mt-4 bg-[#5b8c4d] px-6 py-2.5 rounded-xl">
-            <Text className="font-ibm-bold text-white text-sm">ลองอีกครั้ง</Text>
+          <Text className="font-kanit-medium text-ink-3 text-center">โหลดข้อมูลสินค้าไม่สำเร็จ</Text>
+          <TouchableOpacity onPress={load} className="mt-4 bg-brand px-6 py-2.5 rounded-card">
+            <Text className="font-kanit-medium text-white text-body">ลองอีกครั้ง</Text>
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
-          <View className="mx-4 bg-white rounded-xl border border-slate-200 p-4 mb-4">
-            <Text className="text-xs font-ibm-bold text-slate-400 uppercase tracking-wider mb-2">สรุปคลังสินค้า</Text>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: 120, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
+          <View className="mx-4 bg-white rounded-card border border-line p-4 mb-4">
+            <Text className="text-small font-kanit-medium text-ink-3 uppercase tracking-wider mb-2">สรุปคลังสินค้า</Text>
             <View className="flex-row justify-between pt-2">
-              <View className="items-center flex-1 border-r border-slate-100">
-                <Text className="text-xs font-ibm-bold text-slate-500">รายการทั้งหมด</Text>
-                <Text className="text-xl font-ibm-bold text-slate-800 mt-1">{items.length}</Text>
+              <View className="items-center flex-1 border-r border-line">
+                <Text className="text-small font-kanit-medium text-ink-3">รายการทั้งหมด</Text>
+                <Text className="text-h2 font-kanit-medium text-ink mt-1">{items.length}</Text>
               </View>
               <View className="items-center flex-1">
-                <Text className="text-xs font-ibm-bold text-amber-500">สินค้าใกล้หมด</Text>
-                <Text className="text-xl font-ibm-bold text-amber-500 mt-1">{lowCount}</Text>
+                <Text className="text-small font-kanit-medium text-amber-500">สินค้าใกล้หมด</Text>
+                <Text className="text-h2 font-kanit-medium text-amber-500 mt-1">{lowCount}</Text>
               </View>
             </View>
           </View>
 
           {items.length === 0 ? (
-            <View className="mx-4 bg-white rounded-xl border border-slate-200 p-8 items-center">
-              <Text className="font-ibm-bold text-slate-400">ยังไม่มีสินค้าในคลัง</Text>
+            <View className="mx-4 bg-white rounded-card border border-line p-8 items-center">
+              <Text className="font-kanit-medium text-ink-3">ยังไม่มีสินค้าในคลัง</Text>
             </View>
           ) : (
-            <View className="mx-4 bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <View className="mx-4 bg-white rounded-card border border-line overflow-hidden">
               {items.map((item, index) => {
                 const isLow = item.stock <= LOW_STOCK_THRESHOLD;
                 return (
                   <View
                     key={item.id}
-                    className={`p-4 ${index !== items.length - 1 ? 'border-b border-slate-100' : ''}`}
+                    className={`p-4 ${index !== items.length - 1 ? 'border-b border-line' : ''}`}
                   >
                     <View className="flex-row items-center justify-between">
                       <View className="flex-1 pr-3">
-                        <Text className="text-xs font-ibm-bold text-slate-800" numberOfLines={1}>{item.name}</Text>
-                        <Text className="text-[10px] font-ibm-bold text-slate-400 mt-0.5">
+                        <Text className="text-small font-kanit-medium text-ink" numberOfLines={1}>{item.name}</Text>
+                        <Text className="text-caption font-kanit-medium text-ink-3 mt-0.5">
                           ราคา: ฿{item.price.toLocaleString()} · {item.status}
                         </Text>
                       </View>
                       <View className="items-end">
-                        <Text className={`text-sm font-ibm-bold ${isLow ? 'text-rose-500' : 'text-slate-800'}`}>
+                        <Text className={`text-body font-kanit-medium ${isLow ? 'text-rose-500' : 'text-ink'}`}>
                           {item.stock} ชิ้น
                         </Text>
-                        {isLow && <Text className="text-[9px] font-ibm-bold text-rose-500 mt-0.5">ใกล้หมดแล้ว</Text>}
+                        {isLow && <Text className="text-caption font-kanit-medium text-rose-500 mt-0.5">ใกล้หมดแล้ว</Text>}
                       </View>
                     </View>
                     <View className="flex-row mt-3" style={{ gap: 8 }}>
                       <TouchableOpacity
                         onPress={() => openAdjust(item)}
-                        className="flex-1 bg-[#5b8c4d] rounded-lg py-2 items-center"
+                        className="flex-1 bg-brand rounded-card py-2 items-center"
                       >
-                        <Text className="font-ibm-bold text-white text-xs">ปรับสต็อก</Text>
+                        <Text className="font-kanit-medium text-white text-small">ปรับสต็อก</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => openHistory(item)}
-                        className="flex-1 bg-slate-100 rounded-lg py-2 items-center"
+                        className="flex-1 bg-page rounded-card py-2 items-center"
                       >
-                        <Text className="font-ibm-bold text-slate-600 text-xs">ประวัติสต็อก</Text>
+                        <Text className="font-kanit-medium text-ink-2 text-small">ประวัติสต็อก</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -292,6 +281,7 @@ export default function ProductStockScreen() {
               })}
             </View>
           )}
+          <DoodleFill />
         </ScrollView>
       )}
 
@@ -302,9 +292,9 @@ export default function ProductStockScreen() {
           className="flex-1 items-center justify-center px-6"
           style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
         >
-          <View className="bg-white rounded-2xl p-5 w-full">
-            <Text className="font-ibm-bold text-base text-slate-800">ปรับสต็อก</Text>
-            <Text className="font-ibm text-xs text-slate-400 mt-1" numberOfLines={1}>
+          <View className="bg-white rounded-sheet p-5 w-full">
+            <Text className="font-kanit-medium text-title text-ink">ปรับสต็อก</Text>
+            <Text className="font-kanit text-small text-ink-3 mt-1" numberOfLines={1}>
               {adjustTarget?.name} · คงเหลือ {adjustTarget?.stock} ชิ้น
             </Text>
 
@@ -313,52 +303,52 @@ export default function ProductStockScreen() {
                 <TouchableOpacity
                   key={mode}
                   onPress={() => setAdjustMode(mode)}
-                  className={`flex-1 rounded-lg py-2 items-center ${adjustMode === mode ? 'bg-[#5b8c4d]' : 'bg-slate-100'}`}
+                  className={`flex-1 rounded-card py-2 items-center ${adjustMode === mode ? 'bg-brand' : 'bg-page'}`}
                 >
-                  <Text className={`font-ibm-bold text-xs ${adjustMode === mode ? 'text-white' : 'text-slate-600'}`}>
+                  <Text className={`font-kanit-medium text-small ${adjustMode === mode ? 'text-white' : 'text-ink-2'}`}>
                     {mode === 'restock' ? 'เติมสต็อก' : 'ปรับ (+/-)'}
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
 
-            <Text className="font-ibm-bold text-xs text-slate-600 mt-4 mb-1">
+            <Text className="font-kanit-medium text-small text-ink-2 mt-4 mb-1">
               {adjustMode === 'restock' ? 'จำนวนที่เติม' : 'จำนวนที่ปรับ (ใส่ - นำหน้าเพื่อลด)'}
             </Text>
             <TextInput
-              className="border border-slate-200 rounded-xl px-3 py-2 font-ibm text-slate-800"
+              className="border border-line rounded-card px-3 py-2 font-kanit text-ink"
               value={amountText}
               onChangeText={setAmountText}
               keyboardType="numbers-and-punctuation"
               placeholder={adjustMode === 'restock' ? 'เช่น 10' : 'เช่น 5 หรือ -3'}
-              placeholderTextColor="#a0aec0"
+              placeholderTextColor={colors.ink4}
               editable={!isSaving}
             />
 
-            <Text className="font-ibm-bold text-xs text-slate-600 mt-4 mb-1">หมายเหตุ (ไม่บังคับ)</Text>
+            <Text className="font-kanit-medium text-small text-ink-2 mt-4 mb-1">หมายเหตุ (ไม่บังคับ)</Text>
             <TextInput
-              className="border border-slate-200 rounded-xl px-3 py-2 font-ibm text-slate-800"
+              className="border border-line rounded-card px-3 py-2 font-kanit text-ink"
               value={noteText}
               onChangeText={setNoteText}
               placeholder="เช่น ของเข้าวันนี้"
-              placeholderTextColor="#a0aec0"
+              placeholderTextColor={colors.ink4}
               maxLength={MAX_NOTE}
               editable={!isSaving}
             />
 
             <View className="flex-row justify-end mt-5" style={{ gap: 10 }}>
               <TouchableOpacity onPress={() => setAdjustTarget(null)} disabled={isSaving} className="px-4 py-2">
-                <Text className="font-ibm-bold text-slate-500">ยกเลิก</Text>
+                <Text className="font-kanit-medium text-ink-3">ยกเลิก</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={submitAdjust}
                 disabled={isSaving}
-                className="bg-[#5b8c4d] rounded-xl px-5 py-2"
+                className="bg-brand rounded-card px-5 py-2"
               >
                 {isSaving ? (
-                  <ActivityIndicator size="small" color="#fff" />
+                  <ActivityIndicator size="small" color={colors.card} />
                 ) : (
-                  <Text className="font-ibm-bold text-white">บันทึก</Text>
+                  <Text className="font-kanit-medium text-white">บันทึก</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -369,47 +359,47 @@ export default function ProductStockScreen() {
       {/* ── History modal ── */}
       <Modal visible={historyTarget !== null} transparent animationType="fade" onRequestClose={() => setHistoryTarget(null)}>
         <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}>
-          <View className="bg-white rounded-2xl p-5 w-full" style={{ maxHeight: '80%' }}>
-            <Text className="font-ibm-bold text-base text-slate-800">ประวัติสต็อก</Text>
-            <Text className="font-ibm text-xs text-slate-400 mt-1" numberOfLines={1}>{historyTarget?.name}</Text>
+          <View className="bg-white rounded-sheet p-5 w-full" style={{ maxHeight: '80%' }}>
+            <Text className="font-kanit-medium text-title text-ink">ประวัติสต็อก</Text>
+            <Text className="font-kanit text-small text-ink-3 mt-1" numberOfLines={1}>{historyTarget?.name}</Text>
 
             {historyLoading ? (
               <View className="py-8 items-center">
-                <ActivityIndicator size="small" color="#5b8c4d" />
+                <ActivityIndicator size="small" color={colors.brand} />
               </View>
             ) : historyError ? (
               <View className="py-8 items-center">
-                <Text className="font-ibm text-sm text-slate-500">โหลดประวัติไม่สำเร็จ</Text>
+                <Text className="font-kanit text-body text-ink-3">โหลดประวัติไม่สำเร็จ</Text>
                 <TouchableOpacity
                   onPress={() => historyTarget && loadHistory(historyTarget)}
-                  className="mt-3 bg-[#5b8c4d] px-5 py-2 rounded-xl"
+                  className="mt-3 bg-brand px-5 py-2 rounded-card"
                 >
-                  <Text className="font-ibm-bold text-white text-xs">ลองอีกครั้ง</Text>
+                  <Text className="font-kanit-medium text-white text-small">ลองอีกครั้ง</Text>
                 </TouchableOpacity>
               </View>
             ) : movements.length === 0 ? (
               <View className="py-8 items-center">
-                <Text className="font-ibm text-sm text-slate-400">ยังไม่มีประวัติการเปลี่ยนแปลง</Text>
+                <Text className="font-kanit text-body text-ink-3">ยังไม่มีประวัติการเปลี่ยนแปลง</Text>
               </View>
             ) : (
               <ScrollView className="mt-3" showsVerticalScrollIndicator={false}>
                 {movements.map((m) => (
-                  <View key={m.id} className="py-2.5 border-b border-slate-100">
+                  <View key={m.id} className="py-2.5 border-b border-line">
                     <View className="flex-row justify-between items-center">
-                      <Text className="font-ibm-bold text-xs text-slate-800 flex-1 pr-2">
+                      <Text className="font-kanit-medium text-small text-ink flex-1 pr-2">
                         {REASON_LABEL[m.reason] ?? m.reason}
                       </Text>
-                      <Text className={`font-ibm-bold text-xs ${m.delta < 0 ? 'text-rose-500' : 'text-[#5b8c4d]'}`}>
+                      <Text className={`font-kanit-medium text-small ${m.delta < 0 ? 'text-rose-500' : 'text-brand'}`}>
                         {m.delta > 0 ? `+${m.delta}` : m.delta}
                       </Text>
                     </View>
-                    <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">
+                    <Text className="font-kanit text-caption text-ink-3 mt-0.5">
                       {formatDateTime(m.created_at)}
                       {m.actor_name ? ` · ${m.actor_name}` : ''}
                       {m.order_id ? ` · คำสั่งซื้อ #${m.order_id}` : ''}
                     </Text>
-                    {m.note ? <Text className="font-ibm text-[10px] text-slate-500 mt-0.5">หมายเหตุ: {m.note}</Text> : null}
-                    <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">คงเหลือหลังรายการ: {m.stock_after} ชิ้น</Text>
+                    {m.note ? <Text className="font-kanit text-caption text-ink-3 mt-0.5">หมายเหตุ: {m.note}</Text> : null}
+                    <Text className="font-kanit text-caption text-ink-3 mt-0.5">คงเหลือหลังรายการ: {m.stock_after} ชิ้น</Text>
                   </View>
                 ))}
               </ScrollView>
@@ -417,7 +407,7 @@ export default function ProductStockScreen() {
 
             <View className="flex-row justify-end mt-4">
               <TouchableOpacity onPress={() => setHistoryTarget(null)} className="px-4 py-2">
-                <Text className="font-ibm-bold text-slate-500">ปิด</Text>
+                <Text className="font-kanit-medium text-ink-3">ปิด</Text>
               </TouchableOpacity>
             </View>
           </View>

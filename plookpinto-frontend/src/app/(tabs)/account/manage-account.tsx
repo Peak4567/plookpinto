@@ -1,6 +1,6 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { Link, useFocusEffect, useRouter, type Href } from 'expo-router';
+import { Link, useFocusEffect, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../../../context/AuthContext';
@@ -10,6 +10,8 @@ import { toThaiMessage } from '../../../lib/errors';
 import { supabase, uploadPublicFile } from '../../../lib/supabase';
 import type { ProfileGender } from '../../../types/api';
 
+import { colors } from '../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 type Gender = ProfileGender;
 type Tab = 'profile' | 'address';
 
@@ -76,15 +78,15 @@ function Field({
 }) {
   return (
     <View className="flex-1">
-      <Text className="text-xs font-ibm-bold text-slate-500 mb-1">
+      <Text className="text-small font-kanit-medium text-ink-3 mb-1">
         {label}
         {required ? ' *' : ''}
       </Text>
-      <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2">
+      <View className="bg-page rounded-card border border-line px-3 py-2">
         <TextInput
-          className="text-slate-800 font-ibm-bold text-sm p-0"
+          className="text-ink font-kanit-medium text-body p-0"
           placeholder={placeholder}
-          placeholderTextColor="#a0aec0"
+          placeholderTextColor={colors.ink4}
           value={value}
           onChangeText={onChangeText}
           keyboardType={keyboardType}
@@ -98,19 +100,18 @@ function Field({
 
 function getRoleDisplay(level: string) {
   if (level === 'admin') {
-    return { badgeText: 'แอดมิน', badgeBg: 'bg-amber-100 border-amber-300', badgeTextColor: 'text-amber-700' };
+    return { badgeText: 'แอดมิน', badgeBg: 'bg-warn-soft border-amber-300', badgeTextColor: 'text-warn' };
   }
   if (level === 'staff') {
-    return { badgeText: 'ทีมงาน', badgeBg: 'bg-blue-100 border-blue-300', badgeTextColor: 'text-blue-700' };
+    return { badgeText: 'ทีมงาน', badgeBg: 'bg-info-soft border-blue-300', badgeTextColor: 'text-info' };
   }
   if (level === 'user') {
-    return { badgeText: 'ผู้ใช้ทั่วไป', badgeBg: 'bg-green-100 border-green-300', badgeTextColor: 'text-[#5b8c4d]' };
+    return { badgeText: 'ผู้ใช้ทั่วไป', badgeBg: 'bg-brand-soft border-green-300', badgeTextColor: 'text-brand' };
   }
-  return { badgeText: 'ไม่ระบุ', badgeBg: 'bg-slate-100 border-slate-300', badgeTextColor: 'text-slate-500' };
+  return { badgeText: 'ไม่ระบุ', badgeBg: 'bg-page border-line', badgeTextColor: 'text-ink-3' };
 }
 
 export default function ManageAccountScreen() {
-  const router = useRouter();
   const { ready, profile: baseProfile } = useRequireAuth();
   const { refreshProfile } = useAuth();
   const profile = baseProfile;
@@ -281,70 +282,56 @@ export default function ManageAccountScreen() {
     .join(' ');
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center border-b border-slate-100">
-        <TouchableOpacity
-          onPress={() => router.back()}
-          className="flex-row items-center"
-          accessibilityRole="button"
-          accessibilityLabel="ย้อนกลับ"
-        >
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">ย้อนกลับ</Text>
-        </TouchableOpacity>
-
-        <View className="absolute left-0 right-0 top-14 items-center -z-10">
-          <Text className="text-lg font-ibm-bold text-slate-800">จัดการบัญชี</Text>
-        </View>
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'จัดการบัญชี'}/>
 
       {!ready ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ paddingBottom: 60 }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 60 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View className="bg-white mx-4 mt-4 rounded-2xl p-4 border border-slate-200 flex-row items-center">
+          <View className="bg-white mx-4 mt-4 rounded-sheet p-4 border border-line flex-row items-center">
             <TouchableOpacity
               onPress={pickAvatar}
-              className="w-20 h-20 bg-[#e2edd9] rounded-full items-center justify-center border-2 border-white relative overflow-hidden"
+              className="w-20 h-20 bg-brand-soft rounded-full items-center justify-center border-2 border-white relative overflow-hidden"
               accessibilityRole="button"
               accessibilityLabel="เปลี่ยนรูปโปรไฟล์"
             >
               {displayAvatarUri ? (
                 <Image source={{ uri: displayAvatarUri }} className="w-full h-full" resizeMode="cover" />
               ) : (
-                <FontAwesome name="user" size={36} color="#5b8c4d" />
+                <Ionicons name="person-outline" size={36} color={colors.brand} />
               )}
-              <View className="absolute bottom-0 right-0 bg-[#5b8c4d] w-6 h-6 rounded-full items-center justify-center">
-                <FontAwesome name="camera" size={10} color="white" />
+              <View className="absolute bottom-0 right-0 bg-brand w-6 h-6 rounded-full items-center justify-center">
+                <Ionicons name="camera-outline" size={10} color="white" />
               </View>
             </TouchableOpacity>
 
             <View className="ml-4 flex-1">
-              <Text className="text-base font-ibm-bold text-slate-800" numberOfLines={1}>
+              <Text className="text-title font-kanit-medium text-ink" numberOfLines={1}>
                 {displayName}
               </Text>
-              <Text className="text-xs font-ibm text-slate-400 mt-0.5" numberOfLines={1}>
+              <Text className="text-small font-kanit text-ink-3 mt-0.5" numberOfLines={1}>
                 @{username}
               </Text>
               <View className={`mt-2 self-start px-2.5 py-0.5 rounded-full border ${roleDisplay.badgeBg}`}>
-                <Text className={`text-[10px] font-ibm-bold ${roleDisplay.badgeTextColor}`}>{roleDisplay.badgeText}</Text>
+                <Text className={`text-caption font-kanit-medium ${roleDisplay.badgeTextColor}`}>{roleDisplay.badgeText}</Text>
               </View>
-              <Text className="text-[11px] font-ibm text-[#5b8c4d] mt-2">แตะที่รูปเพื่อเปลี่ยนรูปโปรไฟล์</Text>
+              <Text className="text-caption font-kanit text-brand mt-2">แตะที่รูปเพื่อเปลี่ยนรูปโปรไฟล์</Text>
             </View>
           </View>
 
-          <View className="flex-row mx-4 mt-4 bg-slate-200/60 p-1 rounded-2xl">
+          <View className="flex-row mx-4 mt-4 bg-slate-200/60 p-1 rounded-sheet">
             {(
               [
-                { key: 'profile', label: 'ข้อมูลส่วนตัว', icon: 'user' },
-                { key: 'address', label: 'ที่อยู่จัดส่ง', icon: 'map-marker' },
+                { key: 'profile', label: 'ข้อมูลส่วนตัว', icon: 'person-outline' },
+                { key: 'address', label: 'ที่อยู่จัดส่ง', icon: 'location-outline' },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.key;
@@ -355,10 +342,10 @@ export default function ManageAccountScreen() {
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={tab.label}
-                  className={`flex-1 py-2.5 rounded-xl items-center flex-row justify-center ${active ? 'bg-white' : ''}`}
+                  className={`flex-1 py-2.5 rounded-card items-center flex-row justify-center ${active ? 'bg-white' : ''}`}
                 >
-                  <FontAwesome name={tab.icon} size={14} color={active ? '#5b8c4d' : '#64748b'} />
-                  <Text className={`text-xs ml-1.5 ${active ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm text-slate-600'}`}>
+                  <Ionicons name={tab.icon} size={14} color={active ? colors.brand : colors.ink3} />
+                  <Text className={`text-small ml-1.5 ${active ? 'font-kanit-medium text-brand' : 'font-kanit text-ink-2'}`}>
                     {tab.label}
                   </Text>
                 </TouchableOpacity>
@@ -368,8 +355,8 @@ export default function ManageAccountScreen() {
 
           {activeTab === 'profile' ? (
             <>
-              <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 p-4">
-                <Text className="text-sm font-ibm-bold text-slate-800 mb-4 border-b border-slate-100 pb-2">
+              <View className="mx-4 mt-4 bg-white rounded-sheet border border-line p-4">
+                <Text className="text-body font-kanit-medium text-ink mb-4 border-b border-line pb-2">
                   ข้อมูลส่วนตัว
                 </Text>
 
@@ -379,46 +366,46 @@ export default function ManageAccountScreen() {
                 </View>
 
                 <View className="mb-4">
-                  <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">อีเมล</Text>
-                  <View className="bg-slate-100 rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-2.5">
-                    <FontAwesome name="envelope-o" size={15} color="#5b8c4d" />
-                    <Text className="flex-1 text-slate-600 font-ibm-bold text-sm ml-2.5" numberOfLines={1}>
+                  <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">อีเมล</Text>
+                  <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden px-3 py-2.5">
+                    <Ionicons name="mail-outline" size={15} color={colors.brand} />
+                    <Text className="flex-1 text-ink-2 font-kanit-medium text-body ml-2.5" numberOfLines={1}>
                       {email || 'ยังไม่ได้ระบุอีเมล'}
                     </Text>
                   </View>
                   <Link href="/account/change-email" asChild>
                     <TouchableOpacity className="mt-2 self-start" accessibilityRole="link" accessibilityLabel="เปลี่ยนอีเมล">
-                      <Text className="text-xs font-ibm-bold text-[#5b8c4d]">เปลี่ยนอีเมล</Text>
+                      <Text className="text-small font-kanit-medium text-brand">เปลี่ยนอีเมล</Text>
                     </TouchableOpacity>
                   </Link>
                 </View>
 
                 <View className="mb-4">
-                  <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">เบอร์โทรศัพท์</Text>
-                  <View className="bg-slate-100 rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 py-2.5">
-                    <FontAwesome name="phone" size={16} color="#5b8c4d" />
-                    <Text className="flex-1 text-slate-600 font-ibm-bold text-sm ml-2.5" numberOfLines={1}>
+                  <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">เบอร์โทรศัพท์</Text>
+                  <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden px-3 py-2.5">
+                    <Ionicons name="call-outline" size={16} color={colors.brand} />
+                    <Text className="flex-1 text-ink-2 font-kanit-medium text-body ml-2.5" numberOfLines={1}>
                       {phone || 'ยังไม่ได้ระบุเบอร์โทรศัพท์'}
                     </Text>
                   </View>
                   <Link href={'/account/change-phone' as Href} asChild>
                     <TouchableOpacity className="mt-2 self-start" accessibilityRole="link" accessibilityLabel="เปลี่ยนเบอร์โทรศัพท์">
-                      <Text className="text-xs font-ibm-bold text-[#5b8c4d]">เปลี่ยนเบอร์โทรศัพท์</Text>
+                      <Text className="text-small font-kanit-medium text-brand">เปลี่ยนเบอร์โทรศัพท์</Text>
                     </TouchableOpacity>
                   </Link>
                 </View>
               </View>
 
-              <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 p-4">
-                <Text className="text-sm font-ibm-bold text-slate-800 mb-1 border-b border-slate-100 pb-2">
+              <View className="mx-4 mt-4 bg-white rounded-sheet border border-line p-4">
+                <Text className="text-body font-kanit-medium text-ink mb-1 border-b border-line pb-2">
                   ข้อมูลเพิ่มเติม (ไม่บังคับ)
                 </Text>
-                <Text className="text-[11px] font-ibm text-slate-400 mb-4 mt-2 leading-4">
+                <Text className="text-caption font-kanit text-ink-3 mb-4 mt-2 leading-4">
                   แสดงเฉพาะในบัญชีของคุณ ไม่แสดงให้ผู้ใช้อื่นหรือผู้ขายเห็น
                 </Text>
 
-                <Text className="text-xs font-ibm-bold text-slate-500 mb-1.5">เพศ</Text>
-                <View className="flex-row bg-[#f5f6f4] rounded-xl border border-slate-200 p-1 mb-4">
+                <Text className="text-small font-kanit-medium text-ink-3 mb-1.5">เพศ</Text>
+                <View className="flex-row bg-page rounded-card border border-line p-1 mb-4">
                   {GENDER_OPTIONS.map((g) => {
                     const selected = gender === g.key;
                     return (
@@ -428,9 +415,9 @@ export default function ManageAccountScreen() {
                         accessibilityRole="radio"
                         accessibilityState={{ selected }}
                         accessibilityLabel={`เพศ ${g.label}`}
-                        className={`flex-1 py-2 rounded-lg items-center ${selected ? 'bg-white' : ''}`}
+                        className={`flex-1 py-2 rounded-card items-center ${selected ? 'bg-white' : ''}`}
                       >
-                        <Text className={`text-xs ${selected ? 'font-ibm-bold text-[#5b8c4d]' : 'font-ibm text-slate-500'}`}>
+                        <Text className={`text-small ${selected ? 'font-kanit-medium text-brand' : 'font-kanit text-ink-3'}`}>
                           {g.label}
                         </Text>
                       </TouchableOpacity>
@@ -439,12 +426,12 @@ export default function ManageAccountScreen() {
                 </View>
 
                 <View className="mb-4">
-                  <Text className="text-xs font-ibm-bold text-slate-500 mb-1">วันเกิด (วว/ดด/ปปปป)</Text>
-                  <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2">
+                  <Text className="text-small font-kanit-medium text-ink-3 mb-1">วันเกิด (วว/ดด/ปปปป)</Text>
+                  <View className="bg-page rounded-card border border-line px-3 py-2">
                     <TextInput
-                      className="text-slate-800 font-ibm-bold text-sm p-0"
+                      className="text-ink font-kanit-medium text-body p-0"
                       placeholder="เช่น 15/08/2000"
-                      placeholderTextColor="#a0aec0"
+                      placeholderTextColor={colors.ink4}
                       value={birthDate}
                       onChangeText={(t) => setBirthDate(maskBirthDateInput(t))}
                       keyboardType="number-pad"
@@ -455,12 +442,12 @@ export default function ManageAccountScreen() {
                 </View>
 
                 <View>
-                  <Text className="text-xs font-ibm-bold text-slate-500 mb-1">แนะนำตัว</Text>
-                  <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2">
+                  <Text className="text-small font-kanit-medium text-ink-3 mb-1">แนะนำตัว</Text>
+                  <View className="bg-page rounded-card border border-line px-3 py-2">
                     <TextInput
-                      className="text-slate-800 font-ibm text-sm p-0 min-h-[56px]"
+                      className="text-ink font-kanit text-body p-0 min-h-[56px]"
                       placeholder="เช่น เกษตรกรมือใหม่ ชื่นชอบผักออร์แกนิก"
-                      placeholderTextColor="#a0aec0"
+                      placeholderTextColor={colors.ink4}
                       value={bio}
                       onChangeText={setBio}
                       multiline
@@ -469,29 +456,29 @@ export default function ManageAccountScreen() {
                       accessibilityLabel="แนะนำตัว"
                     />
                   </View>
-                  <Text className="text-[10px] font-ibm text-slate-400 mt-1 text-right">
+                  <Text className="text-caption font-kanit text-ink-3 mt-1 text-right">
                     {bio.length}/{BIO_MAX}
                   </Text>
                 </View>
               </View>
             </>
           ) : (
-            <View className="mx-4 mt-4 bg-white rounded-2xl border border-slate-200 p-4">
-              <Text className="text-sm font-ibm-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">
+            <View className="mx-4 mt-4 bg-white rounded-sheet border border-line p-4">
+              <Text className="text-body font-kanit-medium text-ink mb-3 border-b border-line pb-2">
                 ที่อยู่จัดส่งสินค้า
               </Text>
 
-              <View className="bg-[#eef5e8] border border-[#d5e6c9] rounded-xl p-3 mb-4">
+              <View className="bg-brand-soft border border-brand-line rounded-card p-3 mb-4">
                 <View className="flex-row items-center mb-1">
-                  <FontAwesome name="home" size={13} color="#5b8c4d" />
-                  <Text className="text-xs font-ibm-bold text-slate-700 ml-1.5">ตัวอย่างที่อยู่จัดส่ง</Text>
+                  <Ionicons name="home-outline" size={13} color={colors.brand} />
+                  <Text className="text-small font-kanit-medium text-ink-2 ml-1.5">ตัวอย่างที่อยู่จัดส่ง</Text>
                 </View>
                 {addressPreview ? (
-                  <Text className="text-xs font-ibm text-slate-700 leading-5">{addressPreview}</Text>
+                  <Text className="text-small font-kanit text-ink-2 leading-5">{addressPreview}</Text>
                 ) : (
-                  <Text className="text-xs font-ibm text-slate-400">ยังไม่ได้กรอกที่อยู่จัดส่ง</Text>
+                  <Text className="text-small font-kanit text-ink-3">ยังไม่ได้กรอกที่อยู่จัดส่ง</Text>
                 )}
-                {phone ? <Text className="text-[11px] font-ibm-bold text-[#5b8c4d] mt-1">เบอร์ติดต่อ: {phone}</Text> : null}
+                {phone ? <Text className="text-caption font-kanit-medium text-brand mt-1">เบอร์ติดต่อ: {phone}</Text> : null}
               </View>
 
               <View className="flex-row mb-3" style={{ columnGap: 12 }}>
@@ -526,15 +513,16 @@ export default function ManageAccountScreen() {
               disabled={isSaving}
               accessibilityRole="button"
               accessibilityLabel="บันทึกการเปลี่ยนแปลง"
-              className={`rounded-xl py-3 items-center justify-center ${isSaving ? 'bg-slate-300' : 'bg-[#6b9649] active:bg-[#587d3c]'}`}
+              className={`rounded-card py-3 items-center justify-center ${isSaving ? 'bg-slate-300' : 'bg-brand active:bg-brand'}`}
             >
               {isSaving ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+                <ActivityIndicator size="small" color={colors.card} />
               ) : (
-                <Text className="text-base font-ibm-bold text-white tracking-wide">บันทึกการเปลี่ยนแปลง</Text>
+                <Text className="text-title font-kanit-medium text-white tracking-wide">บันทึกการเปลี่ยนแปลง</Text>
               )}
             </TouchableOpacity>
           </View>
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

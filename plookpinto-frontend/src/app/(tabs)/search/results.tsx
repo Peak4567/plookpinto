@@ -1,11 +1,14 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EmptyState, ProductCard, SearchPill, Skeleton, TabBar } from '../../../components/ui';
 import { openProductDetail } from '../../../lib/navigation';
 import { supabase } from '../../../lib/supabase';
 import { escapeLike, firstParam } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
 interface Product {
   id: number;
   name: string;
@@ -15,11 +18,13 @@ interface Product {
   shop_name?: string | null;
 }
 
+const CARD_WIDTH = (Dimensions.get('window').width - 12 * 2 - 8) / 2;
 const TABS = ['ที่เกี่ยวข้อง', 'ล่าสุด', 'สินค้าขายดี', 'ราคา'] as const;
 type SortTab = (typeof TABS)[number];
 
 export default function SearchResultsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { q: rawQ } = useLocalSearchParams();
   const q = firstParam(rawQ as string | string[] | undefined).trim();
   const [activeTab, setActiveTab] = useState<SortTab>('ที่เกี่ยวข้อง');
@@ -87,88 +92,66 @@ export default function SearchResultsScreen() {
   }, [products, activeTab]);
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="pt-14 pb-2 px-4 bg-white flex-row items-center border-b border-slate-100 z-10">
-        <TouchableOpacity onPress={() => router.back()} className="mr-3">
-          <FontAwesome name="arrow-left" size={20} color="#5b8c4d" />
+    <View className="flex-1 bg-page">
+      <View className="bg-card px-3 pb-3 flex-row items-center" style={{ paddingTop: insets.top + 8 }}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="ย้อนกลับ"
+          hitSlop={8}
+          style={{ width: 36, height: 44, justifyContent: 'center' }}
+        >
+          <Ionicons name="chevron-back" size={22} color={colors.ink} />
         </TouchableOpacity>
-        <View className="flex-1 flex-row items-center bg-slate-100 rounded-xl px-4 py-2 border border-slate-200">
-          <FontAwesome name="search" size={16} color="#5b8c4d" />
-          <Text className="font-ibm-bold ml-3 text-slate-800 flex-1">{q}</Text>
-        </View>
+        <SearchPill bordered placeholder={q || 'ค้นหาสินค้า...'} onPress={() => router.back()} />
       </View>
 
-      <View className="bg-white flex-row border-b border-slate-200">
-        {TABS.map((tab) => (
-          <TouchableOpacity
-            key={tab}
-            onPress={() => setActiveTab(tab)}
-            className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-[#5b8c4d]' : 'border-transparent'}`}
-          >
-            <View className="flex-row items-center">
-              <Text className={`font-ibm-bold text-xs ${activeTab === tab ? 'text-[#5b8c4d]' : 'text-slate-500'}`}>
-                {tab}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        ))}
-      </View>
+      <TabBar
+        items={TABS.map((tab) => ({ key: tab, label: tab }))}
+        selectedKey={activeTab}
+        onSelect={(key) => setActiveTab(key as SortTab)}
+      />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 8 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 12, paddingBottom: 32 }}>
+        {!!q && !isLoading && !hasError && (
+          <Text className="text-small text-ink-3 mb-2">
+            ผลการค้นหา “{q}” {sortedProducts.length.toLocaleString('th-TH')} รายการ
+          </Text>
+        )}
         {isLoading ? (
-          <View className="py-10 items-center justify-center">
-            <ActivityIndicator size="large" color="#5b8c4d" />
+          <View className="flex-row flex-wrap justify-between">
+            {[0, 1, 2, 3].map((i) => (
+              <View key={i} style={{ width: CARD_WIDTH, marginBottom: 8 }}>
+                <Skeleton width={CARD_WIDTH} height={CARD_WIDTH + 70} borderRadius={8} />
+              </View>
+            ))}
           </View>
         ) : hasError ? (
-          <View className="py-10 items-center justify-center px-6">
-            <Text className="font-ibm-bold text-slate-500 text-center">โหลดผลการค้นหาไม่สำเร็จ</Text>
-            <TouchableOpacity
-              onPress={() => setRetryKey((k) => k + 1)}
-              className="mt-4 bg-[#5b8c4d] px-6 py-2.5 rounded-xl"
-            >
-              <Text className="font-ibm-bold text-white text-sm">ลองอีกครั้ง</Text>
-            </TouchableOpacity>
-          </View>
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="โหลดผลการค้นหาไม่สำเร็จ"
+            actionLabel="ลองอีกครั้ง"
+            onAction={() => setRetryKey((k) => k + 1)}
+          />
         ) : sortedProducts.length > 0 ? (
           <View className="flex-row flex-wrap justify-between">
             {sortedProducts.map((item) => (
-              <View key={item.id} className="w-[49%] bg-white rounded-xl mb-2 overflow-hidden border border-slate-200">
-                <TouchableOpacity
-                  activeOpacity={0.85}
+              <View key={item.id} style={{ width: CARD_WIDTH, marginBottom: 8 }}>
+                <ProductCard
+                  variant="grid"
+                  width={CARD_WIDTH}
+                  name={item.name}
+                  imageUrl={item.image_url}
+                  price={Number(item.price)}
+                  shopName={item.shop_name}
+                  sold={item.sold}
                   onPress={() => openProductDetail(router, item)}
-                >
-                  {item.image_url ? (
-                    <Image
-                      source={{ uri: item.image_url }}
-                      className="w-full h-40 bg-slate-100"
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <View className="w-full h-40 bg-slate-100 items-center justify-center">
-                      <FontAwesome name="image" size={24} color="#b1c2a3" />
-                    </View>
-                  )}
-                  <View className="p-2">
-                    <Text className="font-ibm-bold text-xs text-slate-800 mb-2" numberOfLines={2}>
-                      {item.name}
-                    </Text>
-                    <View className="flex-row items-center justify-between mt-1">
-                      <Text className="font-ibm-bold text-sm text-[#5b8c4d]">
-                        ฿{Number(item.price).toLocaleString()}
-                      </Text>
-                      <Text className="font-ibm text-[9px] text-slate-400">
-                        ขายแล้ว {item.sold || 0}
-                      </Text>
-                    </View>
-                  </View>
-                </TouchableOpacity>
+                />
               </View>
             ))}
           </View>
         ) : (
-          <View className="py-10 items-center justify-center">
-            <Text className="font-ibm-bold text-slate-400">ไม่พบสินค้าที่ค้นหา</Text>
-          </View>
+          <EmptyState icon="search-outline" title="ไม่พบสินค้าที่ค้นหา" description="ลองใช้คำค้นที่สั้นลงหรือสะกดแบบอื่น" />
         )}
       </ScrollView>
     </View>

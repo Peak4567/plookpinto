@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import {
@@ -16,6 +16,8 @@ import { authAddEmail } from '../../../lib/api/auth';
 import { toThaiMessage } from '../../../lib/errors';
 import { firstParam, isValidEmail } from '../../../lib/validate';
 
+import { colors } from '../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 /**
  * Legacy account without a real email (AUTH-MIGRATION-DESIGN §A.4). Reached from `login/index.tsx`
  * when `login_start` returns `{step:'add_email'}`. On success the OTP goes to the new address.
@@ -64,31 +66,24 @@ export default function AddEmailScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center p-1" accessibilityRole="button">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <Text className="text-lg font-ibm-bold text-slate-800">เพิ่มอีเมล</Text>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader tone="main" tail={240} title={'เพิ่มอีเมล'}/>
 
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          <View className="bg-white rounded-xl border border-slate-200 p-5 mb-6">
-            <Text className="text-xl font-ibm-bold text-[#5b8c4d] mb-1">เพิ่มอีเมลเพื่อยืนยันตัวตน</Text>
-            <Text className="text-xs font-ibm text-slate-500 mb-5">
+        <ScrollView className="flex-1 p-4 mt-4" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+          <View className="bg-white rounded-card border border-line p-5 mb-6">
+            <Text className="text-h2 font-kanit-medium text-brand mb-1">เพิ่มอีเมลเพื่อยืนยันตัวตน</Text>
+            <Text className="text-small font-kanit text-ink-3 mb-5">
               บัญชีของคุณยังไม่มีอีเมลที่ยืนยันแล้วในระบบใหม่ กรุณากรอกอีเมลที่ใช้งานได้จริง
               เราจะส่งรหัส OTP ไปยืนยันความเป็นเจ้าของอีเมลนี้
             </Text>
 
-            <View className="bg-[#f5f6f4] rounded-xl flex-row items-center border border-slate-200 overflow-hidden px-3 mb-4">
-              <FontAwesome name="envelope-o" size={16} color="#5b8c4d" />
+            <View className="bg-page rounded-card flex-row items-center border border-line overflow-hidden px-3 mb-4">
+              <Ionicons name="mail-outline" size={16} color={colors.brand} />
               <TextInput
-                className="flex-1 text-slate-800 font-ibm-bold text-sm h-12 ml-2.5"
+                className="flex-1 text-ink font-kanit-medium text-body h-12 ml-2.5"
                 placeholder="กรอกอีเมลของคุณ"
-                placeholderTextColor="#a0aec0"
+                placeholderTextColor={colors.ink4}
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
@@ -106,15 +101,16 @@ export default function AddEmailScreen() {
               disabled={isSubmitting}
               accessibilityRole="button"
               accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
-              className="bg-[#6b9649] rounded-xl py-3.5 items-center justify-center active:bg-[#587d3c]"
+              className="bg-brand rounded-card py-3.5 items-center justify-center active:bg-brand"
             >
               {isSubmitting ? (
-                <ActivityIndicator size="small" color="#ffffff" />
+                <ActivityIndicator size="small" color={colors.card} />
               ) : (
-                <Text className="text-base font-ibm-bold text-white">ส่งรหัส OTP</Text>
+                <Text className="text-title font-kanit-medium text-white">ส่งรหัส OTP</Text>
               )}
             </TouchableOpacity>
           </View>
+          <DoodleFill />
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

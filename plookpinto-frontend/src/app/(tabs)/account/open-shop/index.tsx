@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { useRequireAuth } from '../../../../hooks/useRequireAuth';
 import { callRpc } from '../../../../lib/api/core';
 
+import { colors } from '../../../../theme/tokens';
 interface MyShopRow {
   status: 'pending' | 'approved' | 'rejected';
 }
@@ -34,8 +35,8 @@ export default function OpenShopRouterScreen() {
   }, [ready, router]);
 
   return (
-    <View className="flex-1 bg-[#f8f9fa] items-center justify-center">
-      <ActivityIndicator size="small" color="#5b8c4d" />
+    <View className="flex-1 bg-page items-center justify-center">
+      <ActivityIndicator size="small" color={colors.brand} />
     </View>
   );
 }

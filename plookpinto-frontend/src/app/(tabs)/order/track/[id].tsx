@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Dimensions, Image, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -24,6 +24,8 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { getPublicSettings } from '../../../../lib/settings';
 import { supabase } from '../../../../lib/supabase';
 import type { OrderPickup } from '../../../../types/api';
+import { colors } from '../../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 const TILE_SIZE = 256;
@@ -60,9 +62,9 @@ const SCHOOL_STEP_OF: Record<string, number> = {
 const PICKUP_CODE_STATUSES: string[] = ['paid', 'preparing', 'to_school', 'ready_for_pickup', 'unclaimed'];
 const DEFAULT_SCHOOL_AUTO_CLOSE_DAYS = 3;
 const RETURN_BADGE_COLOR: Record<ReturnStatus, { color: string; bg: string }> = {
-  open: { color: '#d97706', bg: '#fffbeb' },
-  refunded: { color: '#059669', bg: '#ecfdf5' },
-  rejected: { color: '#dc2626', bg: '#fef2f2' },
+  open: { color: colors.warn, bg: colors.warnSoft },
+  refunded: { color: colors.brand, bg: colors.brandSoft },
+  rejected: { color: colors.sale, bg: colors.saleSoft },
 };
 
 function lon2px(lon: number, zoom: number) {
@@ -121,26 +123,26 @@ function OrderTimeline({ steps, currentIndex }: { steps: string[]; currentIndex:
             <View className="items-center mr-3">
               <View
                 className={`w-6 h-6 rounded-full items-center justify-center ${
-                  isDone || isCurrent ? 'bg-[#5b8c4d]' : 'bg-slate-100 border border-slate-300'
+                  isDone || isCurrent ? 'bg-brand' : 'bg-page border border-line'
                 }`}
               >
                 {isDone ? (
-                  <FontAwesome name="check" size={10} color="#ffffff" />
+                  <Ionicons name="checkmark" size={10} color={colors.card} />
                 ) : isCurrent ? (
                   <View className="w-2 h-2 rounded-full bg-white" />
                 ) : null}
               </View>
-              {!isLast && <View className={`w-0.5 flex-1 min-h-[24px] ${isDone ? 'bg-[#5b8c4d]' : 'bg-slate-200'}`} />}
+              {!isLast && <View className={`w-0.5 flex-1 min-h-[24px] ${isDone ? 'bg-brand' : 'bg-slate-200'}`} />}
             </View>
             <View className={`flex-1 pt-0.5 ${isLast ? '' : 'pb-5'}`}>
               <Text
-                className={`text-xs ${
-                  isCurrent ? 'font-ibm-bold text-[#365c2c]' : isDone ? 'font-ibm-bold text-slate-700' : 'font-ibm text-slate-400'
+                className={`text-small ${
+                  isCurrent ? 'font-kanit-medium text-brand-dark' : isDone ? 'font-kanit-medium text-ink-2' : 'font-kanit text-ink-3'
                 }`}
               >
                 {label}
               </Text>
-              {isCurrent && <Text className="text-[10px] font-ibm text-[#5b8c4d] mt-0.5">กำลังดำเนินการ</Text>}
+              {isCurrent && <Text className="text-caption font-kanit text-brand mt-0.5">กำลังดำเนินการ</Text>}
             </View>
           </View>
         );
@@ -167,16 +169,16 @@ interface SchoolPickupCardProps {
 function SchoolPickupCard({ status, pickup, failed, isArriving, onArrive, onRetry }: SchoolPickupCardProps) {
   if (!pickup) {
     return (
-      <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4 items-center">
+      <View className="mx-4 mt-4 bg-white rounded-card border border-line p-4 items-center">
         {failed ? (
           <>
-            <Text className="font-ibm text-xs text-red-500 mb-3">โหลดรายละเอียดการรับสินค้าไม่สำเร็จ</Text>
-            <TouchableOpacity onPress={onRetry} accessibilityRole="button" className="bg-[#5b8c4d] rounded-xl px-5 py-2">
-              <Text className="font-ibm-bold text-xs text-white">ลองใหม่</Text>
+            <Text className="font-kanit text-small text-sale mb-3">โหลดรายละเอียดการรับสินค้าไม่สำเร็จ</Text>
+            <TouchableOpacity onPress={onRetry} accessibilityRole="button" className="bg-brand rounded-card px-5 py-2">
+              <Text className="font-kanit-medium text-small text-white">ลองใหม่</Text>
             </TouchableOpacity>
           </>
         ) : (
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         )}
       </View>
     );
@@ -189,54 +191,54 @@ function SchoolPickupCard({ status, pickup, failed, isArriving, onArrive, onRetr
   const waitingForDate = status === 'ready_for_pickup' && !!pickup.pickup_date && pickup.pickup_date > bkkTodayIso();
 
   return (
-    <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4">
+    <View className="mx-4 mt-4 bg-white rounded-card border border-line p-4">
       <View className="flex-row items-center mb-3">
-        <View className="w-9 h-9 rounded-full bg-[#eef4ea] items-center justify-center">
-          <FontAwesome name="graduation-cap" size={15} color="#365c2c" />
+        <View className="w-9 h-9 rounded-full bg-brand-soft items-center justify-center">
+          <Ionicons name="school-outline" size={15} color={colors.brandDark} />
         </View>
-        <Text className="font-ibm-bold text-sm text-slate-800 ml-3 flex-1">การรับสินค้าที่โรงเรียน</Text>
+        <Text className="font-kanit-medium text-body text-ink ml-3 flex-1">การรับสินค้าที่โรงเรียน</Text>
       </View>
 
       <View className="flex-row items-start mb-2">
-        <FontAwesome name="map-marker" size={12} color="#64748b" style={{ marginTop: 2, width: 18 }} />
-        <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1 leading-5">{pickup.location}</Text>
+        <Ionicons name="location-outline" size={12} color={colors.ink3} style={{ marginTop: 2, width: 18 }} />
+        <Text className="font-kanit text-small text-ink-2 ml-1 flex-1 leading-5">{pickup.location}</Text>
       </View>
       <View className="flex-row items-start mb-2">
-        <FontAwesome name="calendar" size={12} color="#64748b" style={{ marginTop: 2, width: 18 }} />
-        <Text className="font-ibm-bold text-xs text-slate-700 ml-1 flex-1 leading-5">
+        <Ionicons name="calendar-outline" size={12} color={colors.ink3} style={{ marginTop: 2, width: 18 }} />
+        <Text className="font-kanit-medium text-small text-ink-2 ml-1 flex-1 leading-5">
           {pickup.pickup_date ? formatPickupDateThai(pickup.pickup_date) : 'ยังไม่กำหนดวันรับ (แอดมินจะกำหนดให้)'}
         </Text>
       </View>
       <View className="flex-row items-start">
-        <FontAwesome name="clock-o" size={12} color="#64748b" style={{ marginTop: 2, width: 18 }} />
-        <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1 leading-5">
+        <Ionicons name="time-outline" size={12} color={colors.ink3} style={{ marginTop: 2, width: 18 }} />
+        <Text className="font-kanit text-small text-ink-2 ml-1 flex-1 leading-5">
           เวลารับ {formatTimeThai(pickup.pickup_start_time)} – {formatTimeThai(pickup.pickup_deadline_time)}
         </Text>
       </View>
 
       {showCode && code && (
         <View
-          className="items-center bg-[#f1f5f2] rounded-xl py-5 mt-4"
+          className="items-center bg-brand-soft rounded-card py-5 mt-4"
           accessible
           accessibilityLabel={`รหัสรับสินค้า ${code.split('').join(' ')}`}
         >
-          <Text className="font-ibm text-[11px] text-slate-500">รหัสรับสินค้า (แสดงให้เจ้าหน้าที่)</Text>
-          <Text className="font-ibm-bold mt-1" style={{ fontSize: 40, letterSpacing: 8, color: '#365c2c' }} selectable>
+          <Text className="font-kanit text-caption text-ink-3">รหัสรับสินค้า (แสดงให้เจ้าหน้าที่)</Text>
+          <Text className="font-kanit-medium mt-1" style={{ fontSize: 40, letterSpacing: 8, color: colors.brandDark }} selectable>
             {code}
           </Text>
         </View>
       )}
 
       {waitingForDate && pickup.pickup_date && (
-        <Text className="font-ibm text-[11px] text-slate-500 mt-3 leading-4">
+        <Text className="font-kanit text-caption text-ink-3 mt-3 leading-4">
           มารับได้ตั้งแต่วัน {formatPickupDateThai(pickup.pickup_date)}
         </Text>
       )}
 
       {arrivedAt ? (
-        <View className="flex-row items-center bg-emerald-50 rounded-xl px-3 py-2.5 mt-4">
-          <FontAwesome name="check-circle" size={13} color="#059669" />
-          <Text className="font-ibm-bold text-xs text-emerald-700 ml-2 flex-1">
+        <View className="flex-row items-center bg-brand-soft rounded-card px-3 py-2.5 mt-4">
+          <Ionicons name="checkmark-circle" size={13} color={colors.brand} />
+          <Text className="font-kanit-medium text-small text-brand ml-2 flex-1">
             แจ้งว่าถึงแล้วเมื่อ {formatBkkDateTimeThai(arrivedAt)}
           </Text>
         </View>
@@ -247,33 +249,33 @@ function SchoolPickupCard({ status, pickup, failed, isArriving, onArrive, onRetr
               onPress={onArrive}
               disabled={isArriving}
               accessibilityRole="button"
-              className="bg-[#5b8c4d] py-3.5 rounded-xl items-center flex-row justify-center"
+              className="bg-brand py-3.5 rounded-card items-center flex-row justify-center"
             >
               {isArriving ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={colors.card} />
               ) : (
                 <>
-                  <FontAwesome name="map-marker" size={13} color="#fff" />
-                  <Text className="font-ibm-bold text-white text-sm ml-2">ฉันถึงแล้ว</Text>
+                  <Ionicons name="location-outline" size={13} color={colors.card} />
+                  <Text className="font-kanit-medium text-white text-body ml-2">ฉันถึงแล้ว</Text>
                 </>
               )}
             </TouchableOpacity>
-            <Text className="font-ibm text-[10px] text-slate-400 text-center mt-2">กดเมื่อคุณมาถึงจุดรับสินค้าแล้ว</Text>
+            <Text className="font-kanit text-caption text-ink-3 text-center mt-2">กดเมื่อคุณมาถึงจุดรับสินค้าแล้ว</Text>
           </View>
         )
       )}
 
       {isUnclaimed && (
-        <View className="bg-amber-50 border border-amber-200 rounded-xl p-3 mt-4">
+        <View className="bg-warn-soft border border-amber-200 rounded-card p-3 mt-4">
           <View className="flex-row items-center">
-            <FontAwesome name="exclamation-triangle" size={12} color="#b45309" />
-            <Text className="font-ibm-bold text-xs text-amber-800 ml-2 flex-1">เลยกำหนดรับของวันนี้แล้ว</Text>
+            <Ionicons name="warning-outline" size={12} color={colors.warn} />
+            <Text className="font-kanit-medium text-small text-warn ml-2 flex-1">เลยกำหนดรับของวันนี้แล้ว</Text>
           </View>
-          <Text className="font-ibm text-[11px] text-amber-800 mt-1.5 leading-4">
+          <Text className="font-kanit text-caption text-warn mt-1.5 leading-4">
             คุณยังรับสินค้าได้ในวันเปิดทำการถัดไป (ไม่รับประกันความสดใหม่) หากมีข้อสงสัยกรุณาติดต่อเจ้าหน้าที่
           </Text>
           {pickup.postponed_count > 0 && (
-            <Text className="font-ibm text-[11px] text-amber-700 mt-1">เลื่อนวันรับแล้ว {pickup.postponed_count} ครั้ง</Text>
+            <Text className="font-kanit text-caption text-warn mt-1">เลื่อนวันรับแล้ว {pickup.postponed_count} ครั้ง</Text>
           )}
         </View>
       )}
@@ -481,26 +483,21 @@ export default function OrderTrackScreen() {
   const returnBadge = order?.return_status ? RETURN_BADGE_COLOR[order.return_status] : null;
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="pr-3">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-        </TouchableOpacity>
-        <Text className="text-base font-ibm-bold text-slate-800">ติดตามการจัดส่ง</Text>
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title={'ติดตามการจัดส่ง'}/>
 
       {isLoading || !order ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {isSchool ? (
-            <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4 flex-row items-start">
-              <View className="w-9 h-9 rounded-full bg-[#eef4ea] items-center justify-center">
-                <FontAwesome name="graduation-cap" size={15} color="#365c2c" />
+            <View className="mx-4 mt-4 bg-white rounded-card border border-line p-4 flex-row items-start">
+              <View className="w-9 h-9 rounded-full bg-brand-soft items-center justify-center">
+                <Ionicons name="school-outline" size={15} color={colors.brandDark} />
               </View>
-              <Text className="font-ibm-bold text-xs text-slate-800 ml-3 flex-1 leading-5">
+              <Text className="font-kanit-medium text-small text-ink ml-3 flex-1 leading-5">
                 {pickup
                   ? `จุดรับสินค้า: ${pickup.location} · ${formatTimeThai(pickup.pickup_start_time)}–${formatTimeThai(pickup.pickup_deadline_time)}`
                   : 'จุดรับสินค้า: โรงเรียนชลประทานวิทยา (ประตู 7)'}
@@ -515,7 +512,7 @@ export default function OrderTrackScreen() {
                 marginTop: 16,
                 borderRadius: 16,
                 overflow: 'hidden',
-                backgroundColor: '#e2e8f0',
+                backgroundColor: colors.line,
               }}
             >
               <View
@@ -541,7 +538,7 @@ export default function OrderTrackScreen() {
                     top: (layout.startLocal.y + layout.endLocal.y) / 2 - 1,
                     width: lineLength,
                     height: 2,
-                    backgroundColor: '#5b8c4d',
+                    backgroundColor: colors.brand,
                     opacity: 0.6,
                     borderRadius: 2,
                     transform: [{ rotate: `${lineAngle}deg` }],
@@ -549,10 +546,10 @@ export default function OrderTrackScreen() {
                 />
 
                 <View style={{ position: 'absolute', left: layout.startLocal.x - 12, top: layout.startLocal.y - 24 }}>
-                  <FontAwesome name="map-marker" size={26} color="#365c2c" />
+                  <Ionicons name="location-outline" size={26} color={colors.brandDark} />
                 </View>
                 <View style={{ position: 'absolute', left: layout.endLocal.x - 12, top: layout.endLocal.y - 24 }}>
-                  <FontAwesome name="flag-checkered" size={22} color="#d97706" />
+                  <Ionicons name="flag-outline" size={22} color={colors.warn} />
                 </View>
 
                 <Animated.View
@@ -564,12 +561,12 @@ export default function OrderTrackScreen() {
                     width: 28,
                     height: 28,
                     borderRadius: 14,
-                    backgroundColor: '#5b8c4d',
+                    backgroundColor: colors.brand,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <FontAwesome name="motorcycle" size={14} color="#ffffff" />
+                  <Ionicons name="bicycle-outline" size={14} color={colors.card} />
                 </Animated.View>
               </View>
             </View>
@@ -586,36 +583,36 @@ export default function OrderTrackScreen() {
             />
           )}
 
-          <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4">
+          <View className="mx-4 mt-4 bg-white rounded-card border border-line p-4">
             <View className="flex-row items-center justify-between mb-3">
-              <Text className="font-ibm-bold text-sm text-slate-800">{order.order_no}</Text>
-              <View className="bg-[#eef4ea] rounded-full px-3 py-1">
-                <Text className="font-ibm-bold text-[11px] text-[#365c2c]">{STATUS_LABEL[order.status] || order.status}</Text>
+              <Text className="font-kanit-medium text-body text-ink">{order.order_no}</Text>
+              <View className="bg-brand-soft rounded-full px-3 py-1">
+                <Text className="font-kanit-medium text-caption text-brand-dark">{STATUS_LABEL[order.status] || order.status}</Text>
               </View>
             </View>
 
             {!isSchool && (
               <>
                 <View className="flex-row items-start mb-2">
-                  <FontAwesome name="map-marker" size={14} color="#365c2c" style={{ marginTop: 2, width: 18 }} />
-                  <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1">{START.label}</Text>
+                  <Ionicons name="location-outline" size={14} color={colors.brandDark} style={{ marginTop: 2, width: 18 }} />
+                  <Text className="font-kanit text-small text-ink-2 ml-1 flex-1">{START.label}</Text>
                 </View>
                 <View className="flex-row items-start mb-4">
-                  <FontAwesome name="flag-checkered" size={14} color="#d97706" style={{ marginTop: 2, width: 18 }} />
-                  <Text className="font-ibm text-xs text-slate-600 ml-1 flex-1">{order.shipping_address || 'ที่อยู่จัดส่ง'}</Text>
+                  <Ionicons name="flag-outline" size={14} color={colors.warn} style={{ marginTop: 2, width: 18 }} />
+                  <Text className="font-kanit text-small text-ink-2 ml-1 flex-1">{order.shipping_address || 'ที่อยู่จัดส่ง'}</Text>
                 </View>
 
-                <View className="bg-[#f1f5f2] rounded-full h-2 overflow-hidden">
+                <View className="bg-brand-soft rounded-full h-2 overflow-hidden">
                   <Animated.View
                     style={{
                       height: '100%',
                       borderRadius: 999,
-                      backgroundColor: '#5b8c4d',
+                      backgroundColor: colors.brand,
                       width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
                     }}
                   />
                 </View>
-                <Text className="font-ibm text-[11px] text-slate-400 mt-1.5">{progressPct}% ของเส้นทาง</Text>
+                <Text className="font-kanit text-caption text-ink-3 mt-1.5">{progressPct}% ของเส้นทาง</Text>
               </>
             )}
 
@@ -626,30 +623,30 @@ export default function OrderTrackScreen() {
                   const url = trackingUrl(order.carrier, order.tracking_number!);
                   if (url) Linking.openURL(url);
                 }}
-                className="flex-row items-center justify-between bg-[#f5f3ff] rounded-xl px-3 py-2.5 mt-3"
+                className="flex-row items-center justify-between bg-info-soft rounded-card px-3 py-2.5 mt-3"
               >
                 <View className="flex-row items-center">
-                  <FontAwesome name="truck" size={13} color="#7c3aed" />
-                  <Text className="font-ibm-bold text-xs text-[#7c3aed] ml-2">
+                  <Ionicons name="car-outline" size={13} color={colors.info} />
+                  <Text className="font-kanit-medium text-small text-info ml-2">
                     {CARRIER_LABEL[order.carrier || ''] || order.carrier} · {order.tracking_number}
                   </Text>
                 </View>
                 {trackingUrl(order.carrier, order.tracking_number) && (
-                  <Text className="font-ibm-bold text-[11px] text-[#7c3aed]">ติดตามพัสดุ ›</Text>
+                  <Text className="font-kanit-medium text-caption text-info">ติดตามพัสดุ ›</Text>
                 )}
               </TouchableOpacity>
             )}
 
-            <View className="border-t border-slate-100 mt-4 pt-3">
+            <View className="border-t border-line mt-4 pt-3">
               {order.items.map((item) => (
                 <View key={item.id} className="flex-row justify-between mb-1">
-                  <Text className="font-ibm text-xs text-slate-600 flex-1" numberOfLines={1}>{item.product_name}</Text>
-                  <Text className="font-ibm text-xs text-slate-400 ml-2">x{item.qty}</Text>
+                  <Text className="font-kanit text-small text-ink-2 flex-1" numberOfLines={1}>{item.product_name}</Text>
+                  <Text className="font-kanit text-small text-ink-3 ml-2">x{item.qty}</Text>
                 </View>
               ))}
               <View className="flex-row justify-between mt-2">
-                <Text className="font-ibm-bold text-xs text-slate-700">ยอดชำระ</Text>
-                <Text className="font-ibm-bold text-xs text-[#5b8c4d]">฿{Number(order.total_amount).toLocaleString()}</Text>
+                <Text className="font-kanit-medium text-small text-ink-2">ยอดชำระ</Text>
+                <Text className="font-kanit-medium text-small text-brand">฿{Number(order.total_amount).toLocaleString()}</Text>
               </View>
             </View>
           </View>
@@ -663,29 +660,29 @@ export default function OrderTrackScreen() {
           ) : null}
 
           {order.status === 'cancelled' ? (
-            <View className="mx-4 mt-4 bg-red-50 border border-red-200 rounded-xl p-4 flex-row items-center">
-              <FontAwesome name="times-circle" size={16} color="#dc2626" />
+            <View className="mx-4 mt-4 bg-sale-soft border border-sale rounded-card p-4 flex-row items-center">
+              <Ionicons name="close-circle-outline" size={16} color={colors.sale} />
               <View className="ml-2.5 flex-1">
-                <Text className="font-ibm-bold text-xs text-red-600">คำสั่งซื้อนี้ถูกยกเลิก</Text>
+                <Text className="font-kanit-medium text-small text-sale">คำสั่งซื้อนี้ถูกยกเลิก</Text>
                 {order.cancel_reason && (
-                  <Text className="font-ibm text-[11px] text-red-500 mt-0.5">{order.cancel_reason}</Text>
+                  <Text className="font-kanit text-caption text-sale mt-0.5">{order.cancel_reason}</Text>
                 )}
               </View>
             </View>
           ) : (
-            <View className="mx-4 mt-4 bg-white rounded-xl border border-slate-200 p-4">
-              <Text className="font-ibm-bold text-sm text-slate-800 mb-4">ขั้นตอนคำสั่งซื้อ</Text>
+            <View className="mx-4 mt-4 bg-white rounded-card border border-line p-4">
+              <Text className="font-kanit-medium text-body text-ink mb-4">ขั้นตอนคำสั่งซื้อ</Text>
               <OrderTimeline steps={steps} currentIndex={currentIndex} />
             </View>
           )}
 
           {returnBadge && order.return_status && (
             <View
-              className="mx-4 mt-4 flex-row items-center rounded-xl px-4 py-3"
+              className="mx-4 mt-4 flex-row items-center rounded-card px-4 py-3"
               style={{ backgroundColor: returnBadge.bg }}
             >
-              <FontAwesome name="undo" size={13} color={returnBadge.color} />
-              <Text className="font-ibm-bold text-xs ml-2 flex-1" style={{ color: returnBadge.color }}>
+              <Ionicons name="arrow-undo-outline" size={13} color={returnBadge.color} />
+              <Text className="font-kanit-medium text-small ml-2 flex-1" style={{ color: returnBadge.color }}>
                 {RETURN_STATUS_LABEL[order.return_status]}
               </Text>
             </View>
@@ -694,17 +691,17 @@ export default function OrderTrackScreen() {
           {order.status === 'pending_payment' && order.payment_id != null && (
             <TouchableOpacity
               onPress={() => router.push(`/payment/${order.payment_id}` as any)}
-              className="mx-4 mt-4 bg-[#5b8c4d] py-3.5 rounded-xl items-center flex-row justify-center"
+              className="mx-4 mt-4 bg-brand py-3.5 rounded-card items-center flex-row justify-center"
             >
-              <FontAwesome name="qrcode" size={14} color="#fff" />
-              <Text className="font-ibm-bold text-white text-sm ml-2">ชำระเงิน</Text>
+              <Ionicons name="qr-code-outline" size={14} color={colors.card} />
+              <Text className="font-kanit-medium text-white text-body ml-2">ชำระเงิน</Text>
             </TouchableOpacity>
           )}
 
           {awaitingHandover && (
-            <View className="mx-4 mt-4 bg-amber-50 border border-amber-200 rounded-xl p-3 flex-row items-center">
-              <FontAwesome name="clock-o" size={13} color="#b45309" />
-              <Text className="font-ibm-bold text-xs text-amber-800 ml-2 flex-1">รอเจ้าหน้าที่ส่งมอบสินค้า</Text>
+            <View className="mx-4 mt-4 bg-warn-soft border border-amber-200 rounded-card p-3 flex-row items-center">
+              <Ionicons name="time-outline" size={13} color={colors.warn} />
+              <Text className="font-kanit-medium text-small text-warn ml-2 flex-1">รอเจ้าหน้าที่ส่งมอบสินค้า</Text>
             </View>
           )}
 
@@ -713,18 +710,18 @@ export default function OrderTrackScreen() {
               <TouchableOpacity
                 onPress={confirmReceived}
                 disabled={isConfirming}
-                className="bg-[#5b8c4d] py-3.5 rounded-xl items-center flex-row justify-center"
+                className="bg-brand py-3.5 rounded-card items-center flex-row justify-center"
               >
                 {isConfirming ? (
-                  <ActivityIndicator size="small" color="#fff" />
+                  <ActivityIndicator size="small" color={colors.card} />
                 ) : (
                   <>
-                    <FontAwesome name="check" size={13} color="#fff" />
-                    <Text className="font-ibm-bold text-white text-sm ml-2">ได้รับสินค้าแล้ว</Text>
+                    <Ionicons name="checkmark" size={13} color={colors.card} />
+                    <Text className="font-kanit-medium text-white text-body ml-2">ได้รับสินค้าแล้ว</Text>
                   </>
                 )}
               </TouchableOpacity>
-              <Text className="font-ibm text-[10px] text-slate-400 text-center mt-2">
+              <Text className="font-kanit text-caption text-ink-3 text-center mt-2">
                 {autoCloseNote(order.status, autoCloseDays)}
               </Text>
             </View>
@@ -734,10 +731,10 @@ export default function OrderTrackScreen() {
             <TouchableOpacity
               onPress={() => router.push(`/review/${orderId}` as any)}
               accessibilityRole="button"
-              className="mx-4 mt-3 bg-white border border-amber-400 py-3.5 rounded-xl items-center flex-row justify-center"
+              className="mx-4 mt-3 bg-white border border-amber-400 py-3.5 rounded-card items-center flex-row justify-center"
             >
-              <FontAwesome name="star" size={13} color="#d97706" />
-              <Text className="font-ibm-bold text-sm text-amber-600 ml-2">
+              <Ionicons name="star" size={13} color={colors.warn} />
+              <Text className="font-kanit-medium text-body text-warn ml-2">
                 {reviewInfo.reviewed > 0 ? 'ดู/แก้ไขรีวิว' : 'รีวิวสินค้า'}
               </Text>
             </TouchableOpacity>
@@ -746,12 +743,13 @@ export default function OrderTrackScreen() {
           {canReturn && (
             <TouchableOpacity
               onPress={() => setReturnModalVisible(true)}
-              className="mx-4 mt-3 flex-row items-center justify-center border border-slate-300 bg-white rounded-xl py-3"
+              className="mx-4 mt-3 flex-row items-center justify-center border border-line bg-white rounded-card py-3"
             >
-              <FontAwesome name="undo" size={13} color="#475569" />
-              <Text className="font-ibm-bold text-xs text-slate-600 ml-2">ขอคืนสินค้า</Text>
+              <Ionicons name="arrow-undo-outline" size={13} color={colors.ink2} />
+              <Text className="font-kanit-medium text-small text-ink-2 ml-2">ขอคืนสินค้า</Text>
             </TouchableOpacity>
           )}
+          <DoodleFill />
         </ScrollView>
       )}
 

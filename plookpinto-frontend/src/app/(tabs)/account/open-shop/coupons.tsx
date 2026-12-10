@@ -1,5 +1,5 @@
-import { FontAwesome } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -26,6 +26,8 @@ import { toThaiMessage } from '../../../../lib/errors';
 import { supabase } from '../../../../lib/supabase';
 import { parseIntStrict, parseMoney, roundMoney } from '../../../../lib/validate';
 
+import { colors } from '../../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../../components/ui';
 /**
  * Seller limits (PORT-V3-PLAN §1 / §8.3). The server enforces them in `seller_create_coupon` and
  * `seller_set_coupon_active`; these values only drive the hints and client-side validation.
@@ -72,7 +74,6 @@ const EMPTY_FORM: FormState = {
 const countsAsActive = (c: Coupon) => c.is_active && c.status !== 'expired' && c.status !== 'voided';
 
 export default function SellerCouponsScreen() {
-  const router = useRouter();
   const { ready, profile } = useRequireAuth();
   const [limits, setLimits] = useState<SellerLimits>(DEFAULT_LIMITS);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -214,31 +215,22 @@ export default function SellerCouponsScreen() {
     }
   };
 
-  const inputClass = 'bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 font-ibm text-sm text-slate-800';
-  const labelClass = 'font-ibm-bold text-xs text-slate-600 mb-1.5 mt-3';
+  const inputClass = 'bg-page border border-line rounded-card px-4 py-3 font-kanit text-body text-ink';
+  const labelClass = 'font-kanit-medium text-small text-ink-2 mb-1.5 mt-3';
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={() => router.back()} className="flex-row items-center" accessibilityRole="button">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">คูปองส่วนลดของร้าน</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader tone="work" title={'คูปองส่วนลดของร้าน'}/>
 
       {isLoading ? (
         <View className="items-center mt-10">
-          <ActivityIndicator size="small" color="#5b8c4d" />
+          <ActivityIndicator size="small" color={colors.brand} />
         </View>
       ) : (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
-          <View className="bg-white rounded-xl border border-slate-200 p-4 mb-3">
-            <Text className="font-ibm-bold text-xs text-slate-700 mb-2">เงื่อนไขการสร้างคูปอง</Text>
-            <Text className="font-ibm text-[11px] text-slate-500 leading-5">
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+          <View className="bg-white rounded-card border border-line p-4 mb-3">
+            <Text className="font-kanit-medium text-small text-ink-2 mb-2">เงื่อนไขการสร้างคูปอง</Text>
+            <Text className="font-kanit text-caption text-ink-3 leading-5">
               • ส่วนลดจากคูปองของร้านจะถูกหักจากยอดรับเงินของร้านคุณ{'\n'}
               • ใช้ได้เฉพาะสินค้าของร้านคุณ{'\n'}
               • ส่วนลดไม่เกิน ฿{limits.maxAmount.toLocaleString('th-TH')} หรือ {limits.maxPercent}%{'\n'}
@@ -248,24 +240,24 @@ export default function SellerCouponsScreen() {
           </View>
 
           {!limits.enabled && (
-            <View className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3">
-              <Text className="font-ibm-bold text-xs text-amber-700">
+            <View className="bg-warn-soft border border-amber-200 rounded-card p-3 mb-3">
+              <Text className="font-kanit-medium text-small text-warn">
                 ขณะนี้ระบบปิดการสร้างคูปองของผู้ขายชั่วคราว คูปองที่มีอยู่ยังคงใช้งานตามปกติ
               </Text>
             </View>
           )}
 
           {error ? (
-            <View className="bg-white rounded-xl border border-red-100 p-5 items-center mb-3">
-              <Text className="text-xs font-ibm-bold text-slate-600 text-center">{error}</Text>
+            <View className="bg-white rounded-card border border-red-100 p-5 items-center mb-3">
+              <Text className="text-small font-kanit-medium text-ink-2 text-center">{error}</Text>
               <TouchableOpacity
                 onPress={() => {
                   setIsLoading(true);
                   load();
                 }}
-                className="mt-3 bg-[#5b8c4d] rounded-xl px-5 py-2"
+                className="mt-3 bg-brand rounded-card px-5 py-2"
               >
-                <Text className="text-xs font-ibm-bold text-white">ลองอีกครั้ง</Text>
+                <Text className="text-small font-kanit-medium text-white">ลองอีกครั้ง</Text>
               </TouchableOpacity>
             </View>
           ) : null}
@@ -275,24 +267,24 @@ export default function SellerCouponsScreen() {
               onPress={() => setShowForm((v) => !v)}
               disabled={!showForm && atCap}
               accessibilityRole="button"
-              className={`flex-row items-center justify-center py-3 rounded-xl mb-3 ${!showForm && atCap ? 'bg-slate-200' : 'bg-[#5b8c4d]'}`}
+              className={`flex-row items-center justify-center py-3 rounded-card mb-3 ${!showForm && atCap ? 'bg-slate-200' : 'bg-brand'}`}
             >
-              <FontAwesome name={showForm ? 'times' : 'plus'} size={12} color="#ffffff" />
-              <Text className="font-ibm-bold text-sm text-white ml-2">
+              <Ionicons name={showForm ? 'close' : 'add'} size={12} color={colors.card} />
+              <Text className="font-kanit-medium text-body text-white ml-2">
                 {showForm ? 'ยกเลิกการสร้าง' : atCap ? `ครบ ${limits.maxActive} ใบแล้ว` : 'สร้างคูปองใหม่'}
               </Text>
             </TouchableOpacity>
           )}
 
           {showForm && (
-            <View className="bg-white rounded-xl border border-slate-200 p-4 mb-3">
+            <View className="bg-white rounded-card border border-line p-4 mb-3">
               <Text className={labelClass}>รหัสคูปอง (A-Z 0-9 _ - ไม่เกิน 30 ตัว)</Text>
               <TextInput
                 value={form.code}
                 onChangeText={(t) => setField('code', t.toUpperCase())}
                 autoCapitalize="characters"
                 placeholder="เช่น SHOP10"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={colors.ink4}
                 maxLength={30}
                 className={inputClass}
               />
@@ -305,9 +297,9 @@ export default function SellerCouponsScreen() {
                     onPress={() => setField('type', t)}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: form.type === t }}
-                    className={`flex-1 py-2.5 rounded-xl border items-center ${form.type === t ? 'bg-[#e2edd9] border-[#5b8c4d]' : 'bg-white border-slate-200'}`}
+                    className={`flex-1 py-2.5 rounded-card border items-center ${form.type === t ? 'bg-brand-soft border-brand' : 'bg-white border-line'}`}
                   >
-                    <Text className={`font-ibm-bold text-xs ${form.type === t ? 'text-[#5b8c4d]' : 'text-slate-500'}`}>
+                    <Text className={`font-kanit-medium text-small ${form.type === t ? 'text-brand' : 'text-ink-3'}`}>
                       {t === 'amount' ? 'ลดเป็นบาท' : 'ลดเป็น %'}
                     </Text>
                   </TouchableOpacity>
@@ -322,7 +314,7 @@ export default function SellerCouponsScreen() {
                 onChangeText={(t) => setField('value', t)}
                 keyboardType="decimal-pad"
                 placeholder={form.type === 'amount' ? 'เช่น 20' : 'เช่น 10'}
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={colors.ink4}
                 className={inputClass}
               />
 
@@ -334,7 +326,7 @@ export default function SellerCouponsScreen() {
                     onChangeText={(t) => setField('maxDiscount', t)}
                     keyboardType="decimal-pad"
                     placeholder={`ไม่เกิน ${limits.maxAmount}`}
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor={colors.ink4}
                     className={inputClass}
                   />
                 </>
@@ -378,7 +370,7 @@ export default function SellerCouponsScreen() {
                 onChangeText={(t) => setField('note', t)}
                 maxLength={200}
                 placeholder="เช่น โปรสิ้นเดือน"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={colors.ink4}
                 className={inputClass}
               />
 
@@ -386,56 +378,56 @@ export default function SellerCouponsScreen() {
                 onPress={handleCreate}
                 disabled={isSaving}
                 accessibilityRole="button"
-                className={`mt-5 py-3.5 rounded-xl items-center ${isSaving ? 'bg-slate-300' : 'bg-[#6b9649]'}`}
+                className={`mt-5 py-3.5 rounded-card items-center ${isSaving ? 'bg-slate-300' : 'bg-brand'}`}
               >
                 {isSaving ? <ActivityIndicator color="white" /> : (
-                  <Text className="font-ibm-bold text-sm text-white">บันทึกคูปอง</Text>
+                  <Text className="font-kanit-medium text-body text-white">บันทึกคูปอง</Text>
                 )}
               </TouchableOpacity>
             </View>
           )}
 
-          <Text className="font-ibm-bold text-sm text-slate-800 mt-3 mb-2">คูปองทั้งหมดของร้าน</Text>
+          <Text className="font-kanit-medium text-body text-ink mt-3 mb-2">คูปองทั้งหมดของร้าน</Text>
           {coupons.length === 0 ? (
-            <View className="bg-white rounded-xl border border-dashed border-slate-300 p-8 items-center">
-              <FontAwesome name="ticket" size={26} color="#b1c2a3" />
-              <Text className="text-xs font-ibm-bold text-slate-400 mt-2 text-center">ยังไม่มีคูปองของร้าน</Text>
+            <View className="bg-white rounded-card border border-dashed border-line p-8 items-center">
+              <Ionicons name="ticket-outline" size={26} color={colors.ink4} />
+              <Text className="text-small font-kanit-medium text-ink-3 mt-2 text-center">ยังไม่มีคูปองของร้าน</Text>
             </View>
           ) : (
             coupons.map((c) => {
               const st = COUPON_STATUS_COLOR[c.status] ?? COUPON_STATUS_COLOR.inactive;
               const locked = c.status === 'expired' || c.status === 'voided';
               return (
-                <View key={c.id} className="bg-white rounded-xl border border-slate-200 p-3.5 mb-3">
+                <View key={c.id} className="bg-white rounded-card border border-line p-3.5 mb-3">
                   <View className="flex-row items-center justify-between mb-1.5">
-                    <View className="border border-dashed rounded-xl px-2 py-1 border-amber-500">
-                      <Text className="text-[11px] font-ibm-bold text-amber-600">{c.code}</Text>
+                    <View className="border border-dashed rounded-card px-2 py-1 border-amber-500">
+                      <Text className="text-caption font-kanit-medium text-warn">{c.code}</Text>
                     </View>
                     <View style={{ backgroundColor: st.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
-                      <Text className="font-ibm-bold" style={{ color: st.color, fontSize: 10 }}>
+                      <Text className="font-kanit-medium" style={{ color: st.color, fontSize: 11 }}>
                         {COUPON_STATUS_LABEL[c.status] ?? c.status}
                       </Text>
                     </View>
                   </View>
-                  <Text className="font-ibm-bold text-sm text-slate-800 mt-1">{describeCouponDiscount(c)}</Text>
-                  <Text className="font-ibm text-[11px] text-slate-500 mt-1">
+                  <Text className="font-kanit-medium text-body text-ink mt-1">{describeCouponDiscount(c)}</Text>
+                  <Text className="font-kanit text-caption text-ink-3 mt-1">
                     {c.min_order_amount > 0 ? `ขั้นต่ำ ฿${Number(c.min_order_amount).toLocaleString('th-TH')} · ` : ''}
                     ใช้แล้ว {c.uses_count}/{c.max_uses_total ?? '∞'} ครั้ง · ต่อคน {c.max_uses_per_user} ครั้ง
                   </Text>
-                  <Text className="font-ibm text-[10px] text-slate-400 mt-0.5">
+                  <Text className="font-kanit text-caption text-ink-3 mt-0.5">
                     หมดเขต {new Date(c.expires_at).toLocaleDateString('th-TH')}
                   </Text>
-                  <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-slate-100">
-                    <Text className="font-ibm-bold text-xs text-slate-600">{c.is_active ? 'เปิดใช้งาน' : 'ปิดอยู่'}</Text>
+                  <View className="flex-row items-center justify-between mt-3 pt-3 border-t border-line">
+                    <Text className="font-kanit-medium text-small text-ink-2">{c.is_active ? 'เปิดใช้งาน' : 'ปิดอยู่'}</Text>
                     {busyId === c.id ? (
-                      <ActivityIndicator size="small" color="#5b8c4d" />
+                      <ActivityIndicator size="small" color={colors.brand} />
                     ) : (
                       <Switch
                         value={c.is_active}
                         disabled={locked}
                         onValueChange={(next) => handleToggle(c, next)}
-                        trackColor={{ false: '#e2e8f0', true: '#a7c99a' }}
-                        thumbColor={c.is_active ? '#5b8c4d' : '#f8fafc'}
+                        trackColor={{ false: colors.line, true: colors.brandLine }}
+                        thumbColor={c.is_active ? colors.brand : colors.page}
                         accessibilityLabel={`เปิดใช้งานคูปอง ${c.code}`}
                       />
                     )}
@@ -444,6 +436,7 @@ export default function SellerCouponsScreen() {
               );
             })
           )}
+          <DoodleFill />
         </ScrollView>
       )}
     </View>

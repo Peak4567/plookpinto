@@ -1,4 +1,4 @@
-import { FontAwesome } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -27,6 +27,8 @@ import {
 import { toThaiMessage } from '../../../lib/errors';
 import { formatThaiDateShort } from '../../../lib/format';
 
+import { colors } from '../../../theme/tokens';
+import { DoodleFill, ScreenHeader } from '../../../components/ui';
 const REASON_MAX = 500;
 
 interface PrivacyData {
@@ -139,28 +141,28 @@ export default function PrivacyScreen() {
   const renderDeletionStatus = (req: DeletionRequest) => {
     if (req.status === 'pending') {
       return (
-        <View className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3">
+        <View className="bg-warn-soft border border-amber-200 rounded-card p-3 mb-3">
           <View className="flex-row items-center">
-            <FontAwesome name="clock-o" size={16} color="#d97706" />
-            <Text className="text-xs font-ibm-bold text-amber-700 ml-2">รอตรวจสอบ</Text>
+            <Ionicons name="time-outline" size={16} color={colors.warn} />
+            <Text className="text-small font-kanit-medium text-warn ml-2">รอตรวจสอบ</Text>
           </View>
-          <Text className="text-[11px] font-ibm text-amber-700 mt-1">
+          <Text className="text-caption font-kanit text-warn mt-1">
             ส่งคำขอเมื่อ {formatThaiDateShort(req.requested_at)}
           </Text>
-          <TouchableOpacity onPress={handleCancelRequest} className="self-start mt-3 bg-white border border-amber-300 rounded-lg px-4 py-2">
-            <Text className="text-xs font-ibm-bold text-amber-700">ยกเลิกคำขอ</Text>
+          <TouchableOpacity onPress={handleCancelRequest} className="self-start mt-3 bg-white border border-amber-300 rounded-card px-4 py-2">
+            <Text className="text-small font-kanit-medium text-warn">ยกเลิกคำขอ</Text>
           </TouchableOpacity>
         </View>
       );
     }
     if (req.status === 'approved') {
       return (
-        <View className="bg-slate-100 border border-slate-200 rounded-xl p-3 mb-3">
+        <View className="bg-page border border-line rounded-card p-3 mb-3">
           <View className="flex-row items-center">
-            <FontAwesome name="check-circle" size={16} color="#5b8c4d" />
-            <Text className="text-xs font-ibm-bold text-slate-700 ml-2">อนุมัติแล้ว</Text>
+            <Ionicons name="checkmark-circle" size={16} color={colors.brand} />
+            <Text className="text-small font-kanit-medium text-ink-2 ml-2">อนุมัติแล้ว</Text>
           </View>
-          <Text className="text-[11px] font-ibm text-slate-500 mt-1">
+          <Text className="text-caption font-kanit text-ink-3 mt-1">
             ดำเนินการลบข้อมูลส่วนบุคคลแล้ว{req.decided_at ? ` เมื่อ ${formatThaiDateShort(req.decided_at)}` : ''}
           </Text>
         </View>
@@ -168,13 +170,13 @@ export default function PrivacyScreen() {
     }
     if (req.status === 'rejected') {
       return (
-        <View className="bg-red-50 border border-red-200 rounded-xl p-3 mb-3">
+        <View className="bg-sale-soft border border-sale rounded-card p-3 mb-3">
           <View className="flex-row items-center">
-            <FontAwesome name="times-circle" size={16} color="#dc2626" />
-            <Text className="text-xs font-ibm-bold text-red-700 ml-2">ไม่อนุมัติคำขอ</Text>
+            <Ionicons name="close-circle-outline" size={16} color={colors.sale} />
+            <Text className="text-small font-kanit-medium text-sale ml-2">ไม่อนุมัติคำขอ</Text>
           </View>
           {req.admin_note ? (
-            <Text className="text-[11px] font-ibm text-red-600 mt-1">เหตุผล: {req.admin_note}</Text>
+            <Text className="text-caption font-kanit text-sale mt-1">เหตุผล: {req.admin_note}</Text>
           ) : null}
         </View>
       );
@@ -183,83 +185,74 @@ export default function PrivacyScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#f8f9fa]">
-      <View className="bg-white px-4 pt-14 pb-4 flex-row items-center justify-between border-b border-slate-100">
-        <TouchableOpacity onPress={goBack} className="flex-row items-center">
-          <FontAwesome name="chevron-left" size={16} color="#5b8c4d" />
-          <Text className="text-sm font-ibm-bold text-slate-700 ml-1">กลับ</Text>
-        </TouchableOpacity>
-        <View className="absolute left-0 right-0 top-14 items-center">
-          <Text className="text-lg font-ibm-bold text-slate-800">ความเป็นส่วนตัว</Text>
-        </View>
-        <View className="w-10" />
-      </View>
+    <View className="flex-1 bg-page">
+      <ScreenHeader title="ความเป็นส่วนตัว" onBackPress={goBack} />
 
       {loading && !data ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#5b8c4d" />
+          <ActivityIndicator size="large" color={colors.brand} />
         </View>
       ) : loadError && !data ? (
         <View className="flex-1 items-center justify-center px-8">
-          <FontAwesome name="exclamation-triangle" size={28} color="#ef4444" />
-          <Text className="text-sm font-ibm-bold text-slate-700 mt-4 text-center">{loadError}</Text>
-          <TouchableOpacity onPress={load} className="bg-[#6b9649] rounded-xl px-6 py-3 mt-5 active:bg-[#587d3c]">
-            <Text className="text-sm font-ibm-bold text-white">ลองใหม่</Text>
+          <Ionicons name="warning-outline" size={28} color={colors.sale} />
+          <Text className="text-body font-kanit-medium text-ink-2 mt-4 text-center">{loadError}</Text>
+          <TouchableOpacity onPress={load} className="bg-brand rounded-card px-6 py-3 mt-5 active:bg-brand">
+            <Text className="text-body font-kanit-medium text-white">ลองใหม่</Text>
           </TouchableOpacity>
         </View>
       ) : data ? (
-        <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView className="flex-1" contentContainerStyle={{ flexGrow: 1, padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           {/* Current documents */}
-          <View className="bg-white rounded-xl border border-slate-200 mb-4 overflow-hidden">
-            <Text className="text-sm font-ibm-bold text-slate-800 px-4 pt-4 pb-2">เอกสารที่ใช้บังคับ</Text>
+          <View className="bg-white rounded-card border border-line mb-4 overflow-hidden">
+            <Text className="text-body font-kanit-medium text-ink px-4 pt-4 pb-2">เอกสารที่ใช้บังคับ</Text>
             {data.docs.map((doc, index) => (
               <TouchableOpacity
                 key={doc.doc_type}
                 onPress={() => router.push(`/legal/${doc.doc_type}` as Href)}
-                className={`flex-row items-center justify-between px-4 py-3.5 active:bg-slate-50 ${
-                  index !== data.docs.length - 1 ? 'border-t border-slate-100' : 'border-t border-slate-100'
+                className={`flex-row items-center justify-between px-4 py-3.5 active:bg-page ${
+                  index !== data.docs.length - 1 ? 'border-t border-line' : 'border-t border-line'
                 }`}
               >
                 <View className="flex-1 pr-3">
-                  <Text className="text-xs font-ibm-bold text-slate-800">{LEGAL_DOC_LABEL[doc.doc_type]}</Text>
-                  <Text className="text-[11px] font-ibm text-slate-500 mt-0.5">
+                  <Text className="text-small font-kanit-medium text-ink">{LEGAL_DOC_LABEL[doc.doc_type]}</Text>
+                  <Text className="text-caption font-kanit text-ink-3 mt-0.5">
                     เวอร์ชัน {doc.version} · เผยแพร่ {formatThaiDateShort(doc.published_at)}
                   </Text>
                 </View>
-                <FontAwesome name="chevron-right" size={12} color="#b1c2a3" />
+                <Ionicons name="chevron-forward" size={12} color={colors.ink4} />
               </TouchableOpacity>
             ))}
           </View>
 
           {/* Acceptance history */}
-          <View className="bg-white rounded-xl border border-slate-200 mb-4 overflow-hidden">
-            <Text className="text-sm font-ibm-bold text-slate-800 px-4 pt-4 pb-2">ประวัติการยอมรับ</Text>
+          <View className="bg-white rounded-card border border-line mb-4 overflow-hidden">
+            <Text className="text-body font-kanit-medium text-ink px-4 pt-4 pb-2">ประวัติการยอมรับ</Text>
             {data.consents.pending.map((item) => (
-              <View key={`pending-${item.doc_type}-${item.version}`} className="px-4 py-3 border-t border-slate-100">
-                <Text className="text-xs font-ibm-bold text-amber-700">รอการยอมรับ: {item.title}</Text>
-                <Text className="text-[11px] font-ibm text-slate-500 mt-0.5">
+              <View key={`pending-${item.doc_type}-${item.version}`} className="px-4 py-3 border-t border-line">
+                <Text className="text-small font-kanit-medium text-warn">รอการยอมรับ: {item.title}</Text>
+                <Text className="text-caption font-kanit text-ink-3 mt-0.5">
                   {LEGAL_DOC_LABEL[item.doc_type]} · เวอร์ชัน {item.version}
                 </Text>
               </View>
             ))}
             {data.consents.accepted.length === 0 ? (
-              <View className="px-4 py-4 border-t border-slate-100">
-                <Text className="text-xs font-ibm text-slate-500">ยังไม่มีประวัติการยอมรับ</Text>
+              <View className="px-4 py-4 border-t border-line">
+                <Text className="text-small font-kanit text-ink-3">ยังไม่มีประวัติการยอมรับ</Text>
               </View>
             ) : (
               data.consents.accepted.map((row) => (
                 <View
                   key={`${row.doc_type}-${row.version}-${row.accepted_at}`}
-                  className="flex-row items-center justify-between px-4 py-3 border-t border-slate-100"
+                  className="flex-row items-center justify-between px-4 py-3 border-t border-line"
                 >
                   <View className="flex-1 pr-3">
-                    <Text className="text-xs font-ibm-bold text-slate-800">{row.title}</Text>
-                    <Text className="text-[11px] font-ibm text-slate-500 mt-0.5">
+                    <Text className="text-small font-kanit-medium text-ink">{row.title}</Text>
+                    <Text className="text-caption font-kanit text-ink-3 mt-0.5">
                       เวอร์ชัน {row.version} · ยอมรับเมื่อ {formatThaiDateShort(row.accepted_at)}
                     </Text>
                   </View>
-                  <View className={`rounded-full px-2.5 py-1 ${row.is_current ? 'bg-emerald-50' : 'bg-slate-100'}`}>
-                    <Text className={`text-[10px] font-ibm-bold ${row.is_current ? 'text-emerald-700' : 'text-slate-500'}`}>
+                  <View className={`rounded-full px-2.5 py-1 ${row.is_current ? 'bg-brand-soft' : 'bg-page'}`}>
+                    <Text className={`text-caption font-kanit-medium ${row.is_current ? 'text-brand' : 'text-ink-3'}`}>
                       {row.is_current ? 'ฉบับปัจจุบัน' : 'ฉบับเก่า'}
                     </Text>
                   </View>
@@ -269,9 +262,9 @@ export default function PrivacyScreen() {
           </View>
 
           {/* Account deletion */}
-          <View className="bg-white rounded-xl border border-slate-200 p-4">
-            <Text className="text-sm font-ibm-bold text-slate-800">ขอลบบัญชี</Text>
-            <Text className="text-[11px] font-ibm text-slate-500 mt-1.5 leading-5">
+          <View className="bg-white rounded-card border border-line p-4">
+            <Text className="text-body font-kanit-medium text-ink">ขอลบบัญชี</Text>
+            <Text className="text-caption font-kanit text-ink-3 mt-1.5 leading-5">
               ข้อมูลส่วนบุคคลของคุณจะถูกลบหรือทำให้ไม่สามารถระบุตัวตนได้หลังผู้ดูแลระบบอนุมัติ
               ประวัติคำสั่งซื้อและการเงินที่กฎหมายกำหนดจะถูกเก็บไว้โดยไม่ระบุตัวตน
             </Text>
@@ -280,29 +273,29 @@ export default function PrivacyScreen() {
               {request && renderDeletionStatus(request)}
 
               {blockedDetail && (
-                <View className="bg-red-50 border border-red-200 rounded-xl p-3 mb-3">
-                  <Text className="text-xs font-ibm-bold text-red-700">ยังลบบัญชีไม่ได้</Text>
-                  <Text className="text-[11px] font-ibm text-red-600 mt-1">{blockedDetail}</Text>
+                <View className="bg-sale-soft border border-sale rounded-card p-3 mb-3">
+                  <Text className="text-small font-kanit-medium text-sale">ยังลบบัญชีไม่ได้</Text>
+                  <Text className="text-caption font-kanit text-sale mt-1">{blockedDetail}</Text>
                 </View>
               )}
 
               {canRequest && !showReasonForm && (
                 <TouchableOpacity
                   onPress={handleStartDeletion}
-                  className="bg-red-500 rounded-xl py-3 items-center justify-center active:bg-red-600"
+                  className="bg-sale rounded-card py-3 items-center justify-center active:bg-sale"
                 >
-                  <Text className="text-sm font-ibm-bold text-white">ขอลบบัญชี</Text>
+                  <Text className="text-body font-kanit-medium text-white">ขอลบบัญชี</Text>
                 </TouchableOpacity>
               )}
 
               {canRequest && showReasonForm && (
                 <View>
-                  <Text className="text-xs font-ibm-bold text-slate-600 mb-1.5">เหตุผล (ไม่บังคับ)</Text>
-                  <View className="bg-[#f5f6f4] rounded-xl border border-slate-200 px-3 py-2.5">
+                  <Text className="text-small font-kanit-medium text-ink-2 mb-1.5">เหตุผล (ไม่บังคับ)</Text>
+                  <View className="bg-page rounded-card border border-line px-3 py-2.5">
                     <TextInput
-                      className="text-slate-800 font-ibm-bold text-sm p-0"
+                      className="text-ink font-kanit-medium text-body p-0"
                       placeholder="บอกเหตุผลที่ต้องการลบบัญชี"
-                      placeholderTextColor="#a0aec0"
+                      placeholderTextColor={colors.ink4}
                       value={reason}
                       onChangeText={(t) => setReason(t.slice(0, REASON_MAX))}
                       multiline
@@ -311,28 +304,28 @@ export default function PrivacyScreen() {
                       editable={!submitting}
                     />
                   </View>
-                  <Text className="text-[10px] font-ibm text-slate-400 mt-1 text-right">
+                  <Text className="text-caption font-kanit text-ink-3 mt-1 text-right">
                     {reason.length}/{REASON_MAX}
                   </Text>
                   <View className="flex-row mt-3" style={{ gap: 10 }}>
                     <TouchableOpacity
                       onPress={() => setShowReasonForm(false)}
                       disabled={submitting}
-                      className="flex-1 border border-slate-300 rounded-xl py-3 items-center justify-center"
+                      className="flex-1 border border-line rounded-card py-3 items-center justify-center"
                     >
-                      <Text className="text-sm font-ibm-bold text-slate-700">ยกเลิก</Text>
+                      <Text className="text-body font-kanit-medium text-ink-2">ยกเลิก</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={doSubmitDeletion}
                       disabled={submitting}
-                      className={`flex-1 rounded-xl py-3 items-center justify-center ${
-                        submitting ? 'bg-slate-300' : 'bg-red-500 active:bg-red-600'
+                      className={`flex-1 rounded-card py-3 items-center justify-center ${
+                        submitting ? 'bg-slate-300' : 'bg-sale active:bg-sale'
                       }`}
                     >
                       {submitting ? (
-                        <ActivityIndicator size="small" color="#ffffff" />
+                        <ActivityIndicator size="small" color={colors.card} />
                       ) : (
-                        <Text className="text-sm font-ibm-bold text-white">ส่งคำขอลบบัญชี</Text>
+                        <Text className="text-body font-kanit-medium text-white">ส่งคำขอลบบัญชี</Text>
                       )}
                     </TouchableOpacity>
                   </View>
@@ -340,6 +333,7 @@ export default function PrivacyScreen() {
               )}
             </View>
           </View>
+          <DoodleFill />
         </ScrollView>
       ) : null}
     </View>
